@@ -1,0 +1,32 @@
+# Environment and secrets (only .env.example is committed)
+.env*
+!.env.example
+
+# Raw third-party datasets (downloaded by scripts/seed/download.ts)
+data/raw/
+
+# Dependencies
+node_modules/
+
+# Build output
+.next/
+out/
+build/
+dist/
+*.tsbuildinfo
+next-env.d.ts
+
+# Test output
+coverage/
+playwright-report/
+test-results/
+blob-report/
+playwright/.cache/
+
+# Misc
+.DS_Store
+*.log
+.vercel/
+
+# Database CA certificates (local copies)
+certs/
