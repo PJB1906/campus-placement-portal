@@ -1,10 +1,13 @@
 /**
  * The only place in the app allowed to write logs.
- * Everything passed in is redacted first: email addresses and Indian phone
- * numbers inside any string, and the whole value under keys that hold
- * personal data or secrets. Output is one JSON line per call.
+ * Everything passed in is redacted first: URL credentials (user:pass@), email
+ * addresses and Indian phone numbers inside any string, and the whole value
+ * under keys that hold personal data or secrets. Output is one JSON line per call.
  */
 
+// scheme://user:pass@ -- greedy up to the last "@" before a "/" or whitespace,
+// so passwords containing "@" or other symbols are fully covered.
+const URL_CREDENTIALS = /\b([A-Za-z][A-Za-z0-9+.-]*:\/\/)[^\s/]*@/g;
 const EMAIL = /[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}/g;
 // Optional +91 or 0 prefix, then a 10-digit mobile number starting 6-9,
 // optionally written as 5 + 5 digits. Not part of a longer digit run.
@@ -28,6 +31,18 @@ const SENSITIVE_KEYS = new Set([
   "secret",
   "authorization",
   "cookie",
+  "setcookie",
+  "session",
+  "username",
+  "dob",
+  "dateofbirth",
+  "address",
+  "rollno",
+  "rollnumber",
+  "connectionstring",
+  "databaseurl",
+  "key",
+  "privatekey",
 ]);
 
 function isSensitiveKey(key: string): boolean {
@@ -35,7 +50,7 @@ function isSensitiveKey(key: string): boolean {
 }
 
 function redactString(s: string): string {
-  return s.replace(EMAIL, "[email]").replace(PHONE, "[phone]");
+  return s.replace(URL_CREDENTIALS, "$1[credentials]@").replace(EMAIL, "[email]").replace(PHONE, "[phone]");
 }
 
 export function redact(value: unknown, seen: WeakSet<object> = new WeakSet()): unknown {
