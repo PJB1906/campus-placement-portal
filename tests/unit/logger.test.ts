@@ -73,6 +73,37 @@ describe("redact", () => {
     expect(redact(input)).toEqual(Object.fromEntries(keys.map((k) => [k, "[redacted]"])));
   });
 
+  it("redacts keys that contain or end in a sensitive word", () => {
+    const input = { studentName: "x", passwordHash: "x", recruiterEmail: "x", resetToken: "x", homeAddress: "x" };
+    for (const v of Object.values(redact(input) as Record<string, unknown>)) expect(v).toBe("[redacted]");
+  });
+
+  it("masks credentials in a local database URL without a dotted host", () => {
+    expect(redact("postgresql://postgres:hunter2@localhost:5432/db")).toBe(
+      "postgresql://[credentials]@localhost:5432/db",
+    );
+  });
+
+  it("masks 3-3-4 grouped and unseparated +91 numbers, but not numbers starting 0-5", () => {
+    expect(redact("call +91 900 000 0001 or +919000000001")).toBe("call [phone] or [phone]");
+    expect(redact("ref 5000000001")).toBe("ref 5000000001");
+  });
+
+  it("turns BigInt, Date, Map and Set into loggable values", () => {
+    const at = new Date("2026-01-02T03:04:05.000Z");
+    expect(redact({ n: 10n, at, m: new Map([["email", "x"]]), s: new Set(["a"]) })).toEqual({
+      n: "10",
+      at: "2026-01-02T03:04:05.000Z",
+      m: { email: "[redacted]" },
+      s: ["a"],
+    });
+  });
+
+  it("logs an object seen twice (not a cycle) in full both times", () => {
+    const shared = { role: "STUDENT" };
+    expect(redact({ a: shared, b: shared })).toEqual({ a: { role: "STUDENT" }, b: { role: "STUDENT" } });
+  });
+
   it("does not mutate its input", () => {
     const input = { email: "student.one@example.test" };
     redact(input);
@@ -97,6 +128,17 @@ describe("createLogger", () => {
       msg: "signup by [email]",
       ctx: { user: { email: "[redacted]", role: "STUDENT" } },
     });
+  });
+
+  it("never throws, even when the context cannot be serialised", () => {
+    const spy = vi.spyOn(console, "info").mockImplementation(() => {});
+    const bad = {
+      toJSON: () => {
+        throw new Error("boom");
+      },
+    };
+    expect(() => createLogger("test").info("m", { n: 10n, bad })).not.toThrow();
+    expect(JSON.parse(String(spy.mock.calls[0]?.[0]))).toMatchObject({ level: "info", scope: "test" });
   });
 
   it("routes error level to console.error", () => {
