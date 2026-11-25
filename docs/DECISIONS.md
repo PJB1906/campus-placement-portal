@@ -46,3 +46,9 @@ A benchmark source loads only when every figure from it has been extracted twice
 - Prisma is pinned to 7.10.1, the newest stable release. The npm `latest` tag pointed at an 8.0 release candidate when the project was set up.
 - `@types/node` is pinned to 24.x to match the Node 24 runtime (Vitest 5 requires it).
 - Known audit finding: `npm audit` reports a ReDoS issue in `effect`, pulled in by the Prisma CLI (dev dependency only). The only suggested fix is downgrading Prisma by two majors. Accepted for now because the CLI only reads this repo's own schema and config; revisit when Prisma ships a patched release.
+
+## D11. Phase 0 scaffold details
+
+- Local and CI test databases use Postgres 17, not 16 as first planned, to match the Supabase server's major version (17.x), so migrations are dry-run against the same major version they will run on.
+- The `migrate:safe` and `seed` npm scripts are added in Phase 1 (PR 1.1 and PR 1.4) together with the scripts they run, so no command points at a missing file.
+- The integration test job runs with `--passWithNoTests` until the first integration test lands in PR 1.1, which removes the flag.
