@@ -73,3 +73,7 @@ loader must use the same checks (`validateBenchmarks` with the pinned files, the
 `npm run benchmarks:record-spotcheck` records the owner's result for one source; a recorded check
 stores a fingerprint of that source's figures, so editing them afterwards blocks the source again.
 A failed check sends every figure of that source back to unverified.
+
+Current state (2026-11-26): the owner delegated the spot-check. All 45 figures were checked by a
+third, separate machine reading of the PDFs and all matched (value and page). The record says
+`checked_by: "agent, delegated by owner"`; no figure is marked as checked by a person.
