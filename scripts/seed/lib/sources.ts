@@ -7,10 +7,13 @@
 export type OpenMlSource = {
   id: string;
   kind: "openml";
+  format: "arff";
   datasetId: number;
   md5: string;
   licence: string;
   path: string;
+  /** Exact file size in bytes; downloads are cut off beyond it. */
+  bytes: number;
   columns: string[];
   rows: number;
 };
@@ -18,12 +21,15 @@ export type OpenMlSource = {
 export type MendeleySource = {
   id: string;
   kind: "mendeley";
+  format: "csv";
   datasetId: string;
   version: number;
   fileName: string;
   sha256: string;
   licence: string;
   path: string;
+  /** Exact file size in bytes; downloads are cut off beyond it. */
+  bytes: number;
   columns: string[];
   rows: number;
 };
@@ -59,20 +65,24 @@ export const SOURCES: readonly Source[] = [
   {
     id: "openml-43307",
     kind: "openml",
+    format: "arff",
     datasetId: 43307,
     md5: "b7189671dc0c08ada5a6ad2fa5d9aed4",
     licence: "CC0: Public Domain",
     path: "data/raw/openml-43307/Campus-Recruitment.arff",
+    bytes: 20_980,
     columns: PLACEMENT_COLUMNS,
     rows: 215,
   },
   {
     id: "openml-45952",
     kind: "openml",
+    format: "arff",
     datasetId: 45952,
     md5: "dfcd8cb9d824076c831b3d74a96b8175",
     licence: "Attribution-ShareAlike (CC BY-SA)",
     path: "data/raw/openml-45952/Linkedin_Job_Postings.arff",
+    bytes: 521_840_572,
     columns: [
       "job_id",
       "company_name",
@@ -108,12 +118,14 @@ export const SOURCES: readonly Source[] = [
   {
     id: "mendeley-795k59sg3z",
     kind: "mendeley",
+    format: "csv",
     datasetId: "795k59sg3z",
     version: 1,
     fileName: "Placement_Data_Full_Class.csv",
     sha256: "f4f6ad9e13313a7edd12a71d88adfcec3e5153bf45469199c44e6d47c5de4bd3",
     licence: "CC BY 4.0",
     path: "data/raw/mendeley-795k59sg3z/Placement_Data_Full_Class.csv",
+    bytes: 19_712,
     columns: PLACEMENT_COLUMNS,
     rows: 215,
   },
@@ -121,7 +133,7 @@ export const SOURCES: readonly Source[] = [
 
 const isRecord = (v: unknown): v is Record<string, unknown> => typeof v === "object" && v !== null;
 
-function requireHttpsHost(url: unknown, hosts: string[], what: string): string {
+export function requireHttpsHost(url: unknown, hosts: string[], what: string): string {
   if (typeof url !== "string") throw new SourceMismatchError(`${what}: url is missing`);
   let parsed: URL;
   try {
@@ -130,7 +142,9 @@ function requireHttpsHost(url: unknown, hosts: string[], what: string): string {
     throw new SourceMismatchError(`${what}: url is not a valid URL`);
   }
   if (parsed.protocol !== "https:" || !hosts.includes(parsed.hostname)) {
-    throw new SourceMismatchError(`${what}: url must be https on ${hosts.join(" or ")}, got ${parsed.host}`);
+    throw new SourceMismatchError(
+      `${what}: url must be https on an approved host (${hosts.join(" or ")}), got ${parsed.host}`,
+    );
   }
   return url;
 }

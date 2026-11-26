@@ -4,132 +4,111 @@
  *   npm run seed:download            # dry run: re-checks each source's API, prints URL, size, licence
  *   npm run seed:download -- --yes   # downloads, verifies checksums, rows and columns, writes the manifest
  *
- * Stops with a clear message on any change of licence, checksum, host, size, row count or columns,
- * or if the Mendeley copy differs from the OpenML data. Nothing personal is logged.
+ * Every request and redirect hop must be https on an approved host. Each file is cut off at its
+ * approved size and kept only if its checksum matches. Stops with a clear message on any change of
+ * licence, checksum, host, size, row count or columns, or if the Mendeley copy differs from the
+ * OpenML data. Nothing personal is logged.
  */
-import { createHash } from "node:crypto";
-import {
-  createReadStream,
-  createWriteStream,
-  existsSync,
-  mkdirSync,
-  readFileSync,
-  renameSync,
-  rmSync,
-  writeFileSync,
-} from "node:fs";
-import { dirname } from "node:path";
+import { existsSync, readFileSync, writeFileSync } from "node:fs";
 import { Readable } from "node:stream";
-import { pipeline } from "node:stream/promises";
 import { parseArff } from "../../src/lib/arff";
 import { compareCohorts } from "./lib/cross-check";
 import { parseCsv } from "./lib/csv";
+import { fetchApproved } from "./lib/fetch-approved";
+import { assertRepoRoot, matchesApproved, verifiedPresent } from "./lib/local-files";
 import { checkRawFile } from "./lib/raw-checks";
 import {
   checkMendeleyMetadata,
   checkOpenMlDescription,
   MENDELEY_DOWNLOAD_HOSTS,
+  MENDELEY_HOSTS,
   OPENML_HOSTS,
   SOURCES,
   type Source,
 } from "./lib/sources";
+import { storeVerified, type FileHashes } from "./lib/store-verified";
 
 // A generic client name; no personal or project details go to outside services.
-const HEADERS = { "user-agent": "dataset-downloader/1.0", accept: "application/json" };
+const USER_AGENT = "dataset-downloader/1.0";
+const API_TIMEOUT_MS = 60_000;
+const FILE_TIMEOUT_MS = 30 * 60_000;
+const MANIFEST = "data/raw/manifest.json";
 
-type Resolved = {
-  src: Source;
-  fileUrl: string;
-  apiUrl: string;
-  landingPage: string;
-  size: number | null;
-  hosts: string[];
-};
+type Resolved = { src: Source; fileUrl: string; apiUrl: string; landingPage: string; hosts: string[] };
+type ManifestEntry = { id: string; accessed_at: string } & Record<string, unknown>;
 
-async function getJson(url: string): Promise<unknown> {
-  const res = await fetch(url, { headers: HEADERS });
-  if (!res.ok) throw new Error(`${url} returned HTTP ${res.status}`);
+async function getJson(url: string, hosts: string[]): Promise<unknown> {
+  const res = await fetchApproved(url, hosts, {
+    headers: { "user-agent": USER_AGENT, accept: "application/json" },
+    timeoutMs: API_TIMEOUT_MS,
+  });
+  if (!res.ok) throw new Error(`${new URL(url).host} API returned HTTP ${res.status}`);
   return res.json();
-}
-
-function assertHost(url: string, hosts: string[], what: string): void {
-  const u = new URL(url);
-  if (u.protocol !== "https:" || !hosts.includes(u.hostname)) {
-    throw new Error(`${what}: redirected to ${u.host}, which is not an approved host`);
-  }
-}
-
-async function contentLength(url: string, hosts: string[], what: string): Promise<number | null> {
-  const res = await fetch(url, { method: "HEAD", headers: HEADERS, redirect: "follow" });
-  assertHost(res.url, hosts, what);
-  if (!res.ok) throw new Error(`${what}: HEAD returned HTTP ${res.status}`);
-  const len = res.headers.get("content-length");
-  return len ? Number(len) : null;
 }
 
 async function resolve(src: Source): Promise<Resolved> {
   if (src.kind === "openml") {
     const apiUrl = `https://www.openml.org/api/v1/json/data/${src.datasetId}`;
-    const { url } = checkOpenMlDescription(await getJson(apiUrl), src);
-    const size = await contentLength(url, OPENML_HOSTS, src.id);
+    const { url } = checkOpenMlDescription(await getJson(apiUrl, OPENML_HOSTS), src);
+    const head = await fetchApproved(url, OPENML_HOSTS, {
+      method: "HEAD",
+      headers: { "user-agent": USER_AGENT },
+      timeoutMs: API_TIMEOUT_MS,
+    });
+    const size = Number(head.headers.get("content-length"));
+    if (!head.ok || size !== src.bytes) {
+      throw new Error(`${src.id}: server reports ${size || "no"} bytes, approved ${src.bytes}; stop and ask`);
+    }
     const landingPage = `https://www.openml.org/d/${src.datasetId}`;
-    return { src, fileUrl: url, apiUrl, landingPage, size, hosts: OPENML_HOSTS };
+    return { src, fileUrl: url, apiUrl, landingPage, hosts: OPENML_HOSTS };
   }
   const apiUrl = `https://data.mendeley.com/public-api/datasets/${src.datasetId}?version=${src.version}`;
   const filesUrl = `https://data.mendeley.com/public-api/datasets/${src.datasetId}/files?folder_id=root&version=${src.version}`;
-  const { url, size } = checkMendeleyMetadata(await getJson(apiUrl), await getJson(filesUrl), src);
+  const meta = checkMendeleyMetadata(
+    await getJson(apiUrl, MENDELEY_HOSTS),
+    await getJson(filesUrl, MENDELEY_HOSTS),
+    src,
+  );
+  if (meta.size !== src.bytes) throw new Error(`${src.id}: API reports ${meta.size} bytes, approved ${src.bytes}`);
   const landingPage = `https://data.mendeley.com/datasets/${src.datasetId}/${src.version}`;
-  return { src, fileUrl: url, apiUrl, landingPage, size, hosts: MENDELEY_DOWNLOAD_HOSTS };
+  return { src, fileUrl: meta.url, apiUrl, landingPage, hosts: MENDELEY_DOWNLOAD_HOSTS };
 }
 
-async function hashes(path: string): Promise<{ md5: string; sha256: string; bytes: number }> {
-  const md5 = createHash("md5");
-  const sha256 = createHash("sha256");
-  let bytes = 0;
-  for await (const chunk of createReadStream(path)) {
-    md5.update(chunk as Buffer);
-    sha256.update(chunk as Buffer);
-    bytes += (chunk as Buffer).length;
-  }
-  return { md5: md5.digest("hex"), sha256: sha256.digest("hex"), bytes };
+async function download(r: Resolved): Promise<FileHashes> {
+  const res = await fetchApproved(r.fileUrl, r.hosts, {
+    headers: { "user-agent": USER_AGENT },
+    timeoutMs: FILE_TIMEOUT_MS,
+  });
+  if (!res.ok || !res.body) throw new Error(`${r.src.id}: download returned HTTP ${res.status}`);
+  const body = Readable.fromWeb(res.body as import("node:stream/web").ReadableStream<Uint8Array>);
+  return storeVerified(body, r.src.path, {
+    maxBytes: r.src.bytes,
+    exactBytes: true,
+    accept: (h) => matchesApproved(r.src, h),
+  });
 }
 
-function expectedHashOk(src: Source, h: { md5: string; sha256: string }): boolean {
-  return src.kind === "openml" ? h.md5 === src.md5 : h.sha256 === src.sha256;
-}
-
-async function download(r: Resolved): Promise<void> {
-  const { src } = r;
-  mkdirSync(dirname(src.path), { recursive: true });
-  const partial = `${src.path}.partial`;
-  const res = await fetch(r.fileUrl, { headers: { "user-agent": HEADERS["user-agent"] }, redirect: "follow" });
-  assertHost(res.url, r.hosts, src.id);
-  if (!res.ok || !res.body) throw new Error(`${src.id}: download returned HTTP ${res.status}`);
-  await pipeline(Readable.fromWeb(res.body as import("node:stream/web").ReadableStream), createWriteStream(partial));
-  const h = await hashes(partial);
-  if (r.size !== null && h.bytes !== r.size) {
-    rmSync(partial, { force: true });
-    throw new Error(`${src.id}: downloaded ${h.bytes} bytes, expected ${r.size}`);
+function previousManifest(): Map<string, ManifestEntry> {
+  if (!existsSync(MANIFEST)) return new Map();
+  try {
+    const entries = JSON.parse(readFileSync(MANIFEST, "utf8")) as ManifestEntry[];
+    return new Map(entries.map((e) => [e.id, e]));
+  } catch {
+    return new Map();
   }
-  if (!expectedHashOk(src, h)) {
-    rmSync(partial, { force: true });
-    throw new Error(`${src.id}: checksum does not match the approved value; file discarded`);
-  }
-  renameSync(partial, src.path);
 }
 
 async function main() {
+  assertRepoRoot();
   const apply = process.argv.includes("--yes");
   console.log("== Sources (checked against their official APIs)");
   const resolved: Resolved[] = [];
   for (const src of SOURCES) {
     const r = await resolve(src);
-    const present = existsSync(src.path) && expectedHashOk(src, await hashes(src.path));
+    const present = (await verifiedPresent(src)) !== null;
     resolved.push(r);
-    const mb = r.size === null ? "unknown size" : `${r.size.toLocaleString("en-US")} bytes`;
-    console.log(
-      `  ${src.id}: ${mb}, licence "${src.licence}", ${present ? "already present and verified" : "to download"}`,
-    );
+    const state = present ? "already present and verified" : "to download";
+    console.log(`  ${src.id}: ${src.bytes.toLocaleString("en-US")} bytes, licence "${src.licence}", ${state}`);
     console.log(`    from ${r.fileUrl}`);
     console.log(`    to   ${src.path}`);
   }
@@ -139,19 +118,26 @@ async function main() {
   }
 
   console.log("\n== Download");
+  const hashes = new Map<string, FileHashes>();
+  const downloadedNow = new Set<string>();
   for (const r of resolved) {
-    if (existsSync(r.src.path) && expectedHashOk(r.src, await hashes(r.src.path))) {
+    const existing = await verifiedPresent(r.src);
+    if (existing) {
+      hashes.set(r.src.id, existing);
       console.log(`  ${r.src.id}: already present, checksum ok`);
       continue;
     }
-    await download(r);
+    hashes.set(r.src.id, await download(r));
+    downloadedNow.add(r.src.id);
     console.log(`  ${r.src.id}: downloaded, checksum ok`);
   }
 
   console.log("\n== Rows and columns");
+  const rows = new Map<string, number | null>();
   let failed = false;
   for (const src of SOURCES) {
-    const result = await checkRawFile({ ...src, format: src.kind === "openml" ? "arff" : "csv" });
+    const result = await checkRawFile(src);
+    rows.set(src.id, result.rows);
     console.log(`  ${src.id}: ${result.ok ? "ok" : "FAILED"} (${result.rows ?? "?"} rows)`);
     for (const p of result.problems) console.log(`    ${p}`);
     failed ||= !result.ok;
@@ -168,29 +154,30 @@ async function main() {
   for (const d of cross.differences.slice(0, 20)) console.log(`    ${d}`);
   if (cross.differences.length > 0) throw new Error("the Mendeley copy differs from OpenML; stop and ask");
 
-  const accessedAt = new Date().toISOString();
-  const manifest = [];
-  for (const r of resolved) {
-    const h = await hashes(r.src.path);
-    const check = await checkRawFile({ ...r.src, format: r.src.kind === "openml" ? "arff" : "csv" });
-    manifest.push({
+  // accessed_at is when each file was actually downloaded; files kept from an earlier run keep their date.
+  const previous = previousManifest();
+  const now = new Date().toISOString();
+  const manifest = resolved.map((r) => {
+    const h = hashes.get(r.src.id);
+    return {
       id: r.src.id,
       landing_page: r.landingPage,
       metadata_api: r.apiUrl,
       file_url: r.fileUrl,
       licence: r.src.licence,
-      accessed_at: accessedAt,
-      bytes: h.bytes,
-      rows: check.rows,
+      accessed_at: downloadedNow.has(r.src.id) ? now : (previous.get(r.src.id)?.accessed_at ?? now),
+      bytes: h?.bytes,
+      rows: rows.get(r.src.id),
       columns: r.src.columns.length,
-      md5: h.md5,
-      sha256: h.sha256,
-    });
-  }
-  writeFileSync("data/raw/manifest.json", `${JSON.stringify(manifest, null, 2)}\n`);
-  console.log("\nWrote data/raw/manifest.json");
+      md5: h?.md5,
+      sha256: h?.sha256,
+    };
+  });
+  writeFileSync(MANIFEST, `${JSON.stringify(manifest, null, 2)}\n`);
+  console.log(`\nWrote ${MANIFEST}`);
   console.log(
-    "Licences: OpenML 43307 CC0; OpenML 45952 CC BY-SA (credit and share-alike apply); Mendeley CC BY 4.0 (cross-check only).",
+    "Licences: OpenML 43307 CC0; OpenML 45952 CC BY-SA (credit and share-alike apply); " +
+      "Mendeley CC BY 4.0 (cross-check only).",
   );
 }
 

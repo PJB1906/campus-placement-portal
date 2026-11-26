@@ -18,10 +18,12 @@ const OPENML_URL = "https://openml.org/data/v1/download/22102132/Campus-Recruitm
 const openMlSrc: OpenMlSource = {
   id: "openml-test",
   kind: "openml",
+  format: "arff",
   datasetId: 43307,
   md5: MD5,
   licence: "CC0: Public Domain",
   path: "data/raw/test-openml.arff",
+  bytes: 100,
   columns: ["sl_no", "status"],
   rows: 3,
 };
@@ -139,12 +141,14 @@ const CSV_URL = "https://data.mendeley.com/public-files/datasets/795k59sg3z/file
 const mendeleySrc: MendeleySource = {
   id: "mendeley-test",
   kind: "mendeley",
+  format: "csv",
   datasetId: "795k59sg3z",
   version: 1,
   fileName: "Placement_Data_Full_Class.csv",
   sha256: SHA,
   licence: "CC BY 4.0",
   path: "data/raw/test-mendeley.csv",
+  bytes: 100,
   columns: ["sl_no", "status"],
   rows: 3,
 };
@@ -342,11 +346,20 @@ describe("SOURCES", () => {
 });
 
 describe("download redirect hosts", () => {
-  it("allow Mendeley's S3 file storage for Mendeley only, never for OpenML", () => {
+  it("lists Mendeley's S3 file storage only in the Mendeley download hosts", () => {
     expect(MENDELEY_DOWNLOAD_HOSTS).toEqual([
       "data.mendeley.com",
       "prod-dcd-datasets-public-files-eu-west-1.s3.eu-west-1.amazonaws.com",
     ]);
     expect(OPENML_HOSTS).toEqual(["openml.org", "www.openml.org"]);
+  });
+});
+
+describe("pinned file sizes and formats", () => {
+  it("records the exact byte size and format of every source", () => {
+    const byId = Object.fromEntries(SOURCES.map((s) => [s.id, s]));
+    expect(byId["openml-43307"]).toMatchObject({ bytes: 20_980, format: "arff" });
+    expect(byId["openml-45952"]).toMatchObject({ bytes: 521_840_572, format: "arff" });
+    expect(byId["mendeley-795k59sg3z"]).toMatchObject({ bytes: 19_712, format: "csv" });
   });
 });
