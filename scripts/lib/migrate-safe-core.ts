@@ -79,10 +79,14 @@ export async function runVerifyQueries(client: Client, m: Migration): Promise<vo
   await client.query("release savepoint msafe_verify");
 }
 
+export const LOCK_TIMEOUT = "5s";
+
 export async function applyMigration(client: Client, m: Migration, earlier: Migration[]): Promise<ApplyResult> {
   refuseTransactionControl(m);
   await client.query("begin");
   try {
+    // Fail fast instead of queueing behind a long transaction (and blocking other queries behind us).
+    await client.query(`set local lock_timeout = '${LOCK_TIMEOUT}'`);
     await client.query(`select pg_advisory_xact_lock(${LOCK_KEY})`);
     await client.query(LEDGER_SETUP);
     const ledgerRows = await client.query<{ name: string; checksum: string }>(
