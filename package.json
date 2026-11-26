@@ -17,7 +17,9 @@
     "migrate:safe": "tsx scripts/migrate-safe.ts",
     "check:migrations": "tsx scripts/check-migrations.ts",
     "seed:download": "tsx scripts/seed/download.ts",
-    "seed:check": "tsx scripts/seed/check-raw.ts"
+    "seed:check": "tsx scripts/seed/check-raw.ts",
+    "benchmarks:compare": "tsx scripts/seed/compare-benchmarks.ts",
+    "benchmarks:check": "tsx scripts/seed/check-benchmarks.ts"
   },
   "dependencies": {
     "@prisma/adapter-pg": "7.10.1",
