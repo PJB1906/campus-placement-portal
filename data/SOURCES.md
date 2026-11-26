@@ -40,4 +40,21 @@ which the owner approved on 2026-11-26 as a redirect target for that one file.
 - ICAR Krishi record for "Placement Data": host did not resolve; kept as a provenance note only.
 - Kaggle originals: need a login and API key, which this project does not use.
 
-NIRF benchmark files for real institutes are added separately, each figure with its source and page.
+## NIRF benchmark files
+
+Official "data submitted for India Rankings" PDFs, downloaded from each institute's own NIRF page on
+2026-11-26 and pinned by size and sha256. Only aggregate figures are taken from them (graduating,
+placed and median salary per programme and year), into `data/benchmarks.json`, each with its page.
+
+| Institute   | File                                                                                                                                                                          | Edition   | Bytes   | sha256                                                             |
+| ----------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | --------- | ------- | ------------------------------------------------------------------ |
+| IIT Madras  | [NIRF_Engineering_2026.pdf](https://www.iitm.ac.in/sites/default/files/NIRF/NIRF_Engineering_2026.pdf) (Engineering)                                                          | NIRF 2026 | 218,482 | `2ff699c6b1491a8b8e3fa31786e1105000bd8406c146c00bdd9b51ab81e93e1c` |
+| IIM Lucknow | [Data submitted to India Rankings 2026](https://iiml.ac.in/sites/default/files/2026-04/Data%20submitted%20to%20India%20Rankings%202026%20by%20IIM%20Lucknow.pdf) (Management) | NIRF 2026 | 53,092  | `d107c7620d29458493c19bdb3431d2f0bfe9d973176842d4b310ac52d1c6a4f5` |
+| NIT Delhi   | [NIRF-DATA-2024.pdf](https://media.nitdelhi.ac.in/uploads/web_media/NIRF-DATA-2024@nitdelhi4150d3f8-7c55-48f7-aa4c-d5772b99eafd.pdf) (newest on its page)                     | NIRF 2024 | 8,674   | `40dde8d09562b4a07a1cc7d0fac2bcf3bb19bf1f8d0e3667a2addde956dcfab4` |
+
+How figures are checked (DECISIONS D9): a first extraction (`data/benchmarks.json`) and an
+independent second extraction (`data/benchmarks.verify.json`) are compared by
+`npm run benchmarks:compare`; figures that agree are marked `agent`. The owner then spot-checks each
+source against the PDF and records it in `data/benchmarks.spotcheck.json`. `npm run benchmarks:check`
+shows which sources may be loaded. Agreement between two extractions reduces errors; it does not
+prove correctness.
