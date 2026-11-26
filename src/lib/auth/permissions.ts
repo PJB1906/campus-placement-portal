@@ -13,6 +13,7 @@ const PERMISSIONS = {
   // Phase 3: recruiter flows
   "job.create": ["RECRUITER"],
   "job.update": ["RECRUITER"],
+  "job.delete": ["RECRUITER"],
   "drive.request": ["RECRUITER"],
   "application.changeStage": ["RECRUITER"],
   "offer.make": ["RECRUITER"],

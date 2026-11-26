@@ -15,6 +15,7 @@ const EXPECTED: Record<ActionName, Role[]> = {
   "company.update": [R],
   "job.create": [R],
   "job.update": [R],
+  "job.delete": [R],
   "drive.request": [R],
   "application.changeStage": [R],
   "offer.make": [R],
