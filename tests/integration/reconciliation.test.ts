@@ -37,7 +37,9 @@ async function applicationWithEvents(student: string, statuses: string[]): Promi
 
 beforeAll(async () => {
   db = await migratedDatabase();
-  ids.college = await id(`insert into college (name, city, kind) values ('Test College', 'Pune', 'DEMO') returning id`);
+  ids.college = await id(
+    `insert into college (name, city, kind, owner_auth_user_id) values ('Test College', 'Pune', 'DEMO', gen_random_uuid()) returning id`,
+  );
   const person = (role: string, n: number) =>
     id(`insert into profile (role, college_id, full_name, email) values ($1, $2, $3, $4) returning id`, [
       role,

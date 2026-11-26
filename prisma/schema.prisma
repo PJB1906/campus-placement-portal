@@ -55,30 +55,36 @@ enum OfferStatus {
 }
 
 model College {
-  id        String      @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
-  name      String
-  city      String
-  kind      CollegeKind
-  sourceUrl String?     @map("source_url")
-  createdAt DateTime    @default(now()) @map("created_at") @db.Timestamptz(3)
+  id              String      @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  name            String
+  city            String
+  kind            CollegeKind
+  sourceUrl       String?     @map("source_url")
+  // The visitor (Supabase Auth user) whose private demo this college belongs to (D16).
+  // Null for the real colleges (dataset cohort and NIRF benchmarks), which nobody may join.
+  ownerAuthUserId String?     @map("owner_auth_user_id") @db.Uuid
+  createdAt       DateTime    @default(now()) @map("created_at") @db.Timestamptz(3)
 
   profiles         Profile[]
   drives           Drive[]
   cohortRecords    CohortRecord[]
   benchmarkFigures BenchmarkFigure[]
 
-  @@unique([name, kind])
+  // NULLS NOT DISTINCT in SQL (0004): real colleges stay unique by name and kind.
+  @@unique([name, kind, ownerAuthUserId])
+  @@index([ownerAuthUserId])
   @@map("college")
 }
 
 model Profile {
   id         String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
-  // Supabase Auth user id. Null for seeded demo people who never sign in.
-  authUserId String?  @unique @map("auth_user_id") @db.Uuid
+  // Supabase Auth user id. One visitor may hold one profile per role (D16).
+  authUserId String?  @map("auth_user_id") @db.Uuid
   role       Role
   collegeId  String?  @map("college_id") @db.Uuid
   fullName   String   @map("full_name")
-  email      String   @unique
+  // Optional: anonymous demo visitors have no email (D15).
+  email      String?  @unique
   createdAt  DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
 
   college           College?           @relation(fields: [collegeId], references: [id])
@@ -90,6 +96,7 @@ model Profile {
   applicationEvents ApplicationEvent[]
   auditLogs         AuditLog[]
 
+  @@unique([authUserId, role])
   @@index([collegeId])
   @@map("profile")
 }
@@ -107,15 +114,18 @@ model StudentDetail {
 }
 
 model Company {
-  id       String  @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
-  name     String
+  id              String  @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  name            String
   // Nullable: not every source posting lists an industry.
-  industry String?
-  website  String?
+  industry        String?
+  website         String?
+  // The visitor whose private demo this company belongs to (D16).
+  ownerAuthUserId String? @map("owner_auth_user_id") @db.Uuid
 
   recruiters RecruiterDetail[]
   jobs       Job[]
 
+  @@index([ownerAuthUserId])
   @@map("company")
 }
 

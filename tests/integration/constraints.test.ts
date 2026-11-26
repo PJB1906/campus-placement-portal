@@ -24,7 +24,7 @@ beforeAll(async () => {
   db = await migratedDatabase();
   // A minimal valid chain: college -> profiles -> company -> job -> drive -> application -> event -> offer.
   ids.college = await insertReturningId(
-    `insert into college (name, city, kind) values ('Demo College A', 'Pune', 'DEMO') returning id`,
+    `insert into college (name, city, kind, owner_auth_user_id) values ('Demo College A', 'Pune', 'DEMO', gen_random_uuid()) returning id`,
   );
   ids.student = await insertReturningId(
     `insert into profile (role, college_id, full_name, email)
