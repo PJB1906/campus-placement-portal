@@ -3,6 +3,7 @@
 import { describe, expect, it } from "vitest";
 import {
   compareExtractions,
+  figuresFingerprint,
   loadableFigures,
   validateBenchmarks,
   type BenchmarkFigure,
@@ -89,7 +90,7 @@ describe("compareExtractions", () => {
     expect(flagged[0]?.flags.join(" ")).toMatch(/digits and words differ/);
   });
 
-  it("never downgrades a figure a person already verified", () => {
+  it("never downgrades a figure a person already verified (new disagreements are still flagged)", () => {
     const [result] = compareExtractions(
       [figure({ verified_by: "human" })],
       [{ ...key, value: 101, page: 1, flags: [] }],
@@ -99,22 +100,24 @@ describe("compareExtractions", () => {
 });
 
 describe("loadableFigures (D9 gate)", () => {
-  const passed: SpotCheck = {
+  // A passed owner check whose fingerprint matches the given figures of source A.
+  const passedFor = (figs: BenchmarkFigure[]): SpotCheck => ({
     sha256_of_source: SHA_A,
     passed: true,
     checked_by: "owner",
     date: "2026-11-26",
     figures_checked: 5,
-  };
+    figures_sha256: figuresFingerprint(figs.filter((f) => f.sha256_of_source === SHA_A)),
+  });
 
   it("loads a source only when every figure is verified and the owner's spot-check passed", () => {
     const figs = [figure({ verified_by: "agent" }), figure({ metric: "graduating", verified_by: "human" })];
-    expect(loadableFigures(figs, [passed]).load).toHaveLength(2);
+    expect(loadableFigures(figs, [passedFor(figs)]).load).toHaveLength(2);
   });
 
   it("blocks a source with any unverified figure, even if spot-checked", () => {
     const figs = [figure({ verified_by: "agent" }), figure({ metric: "graduating", verified_by: null })];
-    const result = loadableFigures(figs, [passed]);
+    const result = loadableFigures(figs, [passedFor(figs)]);
     expect(result.load).toEqual([]);
     expect(result.blocked[0]?.reason).toMatch(/1 figure/);
   });
@@ -122,12 +125,12 @@ describe("loadableFigures (D9 gate)", () => {
   it("blocks a source without a passed spot-check", () => {
     const figs = [figure({ verified_by: "agent" })];
     expect(loadableFigures(figs, []).blocked[0]?.reason).toMatch(/spot-check/);
-    expect(loadableFigures(figs, [{ ...passed, passed: false }]).load).toEqual([]);
+    expect(loadableFigures(figs, [{ ...passedFor(figs), passed: false }]).load).toEqual([]);
   });
 
   it("judges each source separately", () => {
     const figs = [figure({ verified_by: "agent" }), figure({ sha256_of_source: SHA_B, verified_by: "agent" })];
-    const result = loadableFigures(figs, [passed]);
+    const result = loadableFigures(figs, [passedFor(figs)]);
     expect(result.load).toHaveLength(1);
     expect(result.blocked.map((b) => b.sha256_of_source)).toEqual([SHA_B]);
   });

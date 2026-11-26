@@ -1,6 +1,6 @@
 /**
- * Compares data/benchmarks.json (first extraction) with data/benchmarks.verify.json (the independent
- * data-verifier extraction). Figures that agree become verified_by "agent"; the rest stay unverified
+ * Compares data/benchmarks.json (first extraction) with data/benchmarks.verify.json (an independent
+ * second extraction made from the PDFs without seeing the first). Figures that agree become verified_by "agent"; the rest stay unverified
  * and are flagged. Then prints the owner's spot-check list: every flagged figure plus a random sample
  * of at least 5 agreed figures per source, with page references.
  *
@@ -8,8 +8,14 @@
  */
 import { randomInt } from "node:crypto";
 import { readFileSync, writeFileSync } from "node:fs";
-import { compareExtractions, validateBenchmarks, type BenchmarkFigure, type VerifierFigure } from "./lib/benchmarks";
+import {
+  compareExtractions,
+  validateBenchmarks,
+  validateVerifierFigures,
+  type BenchmarkFigure,
+} from "./lib/benchmarks";
 import { assertRepoRoot } from "./lib/local-files";
+import { NIRF_FILES } from "./lib/sources";
 
 const MINE = "data/benchmarks.json";
 const THEIRS = "data/benchmarks.verify.json";
@@ -27,12 +33,13 @@ function sample<T>(items: T[], n: number): T[] {
 
 function main() {
   assertRepoRoot();
-  const mine = validateBenchmarks(JSON.parse(readFileSync(MINE, "utf8")));
-  const theirs = JSON.parse(readFileSync(THEIRS, "utf8")) as VerifierFigure[];
+  const mine = validateBenchmarks(JSON.parse(readFileSync(MINE, "utf8")), [...NIRF_FILES]);
+  const theirs = validateVerifierFigures(JSON.parse(readFileSync(THEIRS, "utf8")));
   const compared = compareExtractions(mine, theirs);
   writeFileSync(MINE, `${JSON.stringify(compared, null, 2)}\n`);
 
-  const flagged = compared.filter((f) => f.verified_by === null);
+  // Unverified figures, and owner-checked ones that picked up a new verifier note, both need a look.
+  const flagged = compared.filter((f) => f.verified_by === null || f.flags.some((x) => x.startsWith("verifier:")));
   console.log(`${compared.length} figures: ${compared.length - flagged.length} agreed, ${flagged.length} flagged.`);
   console.log("\nOwner spot-check list (check each against the PDF page):");
   for (const f of flagged) console.log(`  FLAGGED  ${describe(f)}\n           ${f.flags.join("; ")}`);
