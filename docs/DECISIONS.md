@@ -102,3 +102,10 @@ jobs, drives, applications or offers are seeded, so no invented figure can be mi
 - Reconciliation has three of the plan's four checks for now. The first ("placed in the report = students with an accepted offer") needs the placement report query and is added with the reports work. CI runs the checks against test data with injected defects; the seeded database has no applications, so passing there is trivially true.
 - `npm run seed` applies pending migrations only on the local test database. On Supabase each migration is applied with `npm run migrate:safe -- <name> --target dev --apply`, and the seed refuses to load while any are pending.
 - Application events carry an insertion-order `seq` (migration 0003), so the latest event is well defined even when two events share a timestamp.
+
+## D15. Sign-in for the demo (Phase 2)
+
+- Visitors sign in anonymously ("Try the demo"): Supabase gives each visitor a private account with no email or password, so the demo collects no personal data and visitors never see each other's records. A role is chosen once, during onboarding (PR 2.2).
+- Sessions live in cookies through `@supabase/ssr`; `src/proxy.ts` (the Next.js 16 name for middleware) refreshes them. Server code trusts only `getClaims()`, which verifies the token, and keeps just the user id and the anonymous flag.
+- Tests and CI run against Supabase's local stack in Docker (`npm run supabase:start`), never against the real project, and need no secrets (D5 still holds). The e2e setup refuses a non-local Supabase URL. The local stack allows more anonymous sign-ins per hour than the default so test runs are not rate-limited; the real project keeps Supabase's limit.
+- Turning on anonymous sign-ins in the real Supabase project is a dashboard change, done with the owner's approval when the app is deployed.
