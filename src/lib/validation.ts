@@ -64,15 +64,19 @@ export const JobDescriptionInput = z.preprocess(
     .trim()
     .min(10, "Use at least 10 characters.")
     .max(2000, "Use at most 2000 characters.")
-    .refine((v) => !/(?![\n\t])[\p{Cc}\p{Cf}]/u.test(v), "Remove control or invisible characters."),
+    // Zero-width joiners (U+200C, U+200D) stay allowed: Indic scripts need them.
+    .refine((v) => !/(?![\n\t‌‍])[\p{Cc}\p{Cf}]/u.test(v), "Remove control or invisible characters."),
 );
 
-/** Rupees per year, whole numbers, up to 10 crore. */
-const PackageInput = z.coerce
-  .number("Enter an amount in rupees.")
-  .int("Use whole rupees.")
-  .positive("Enter an amount above zero.")
-  .max(100_000_000, "Use at most 10 crore rupees.");
+/** Rupees per year, whole numbers, up to 10 crore. An empty field means "not entered", not zero. */
+const PackageInput = z.preprocess(
+  (v) => (typeof v === "string" && v.trim() === "" ? undefined : v),
+  z.coerce
+    .number("Enter an amount in rupees.")
+    .int("Use whole rupees.")
+    .positive("Enter an amount above zero.")
+    .max(100_000_000, "Use at most 10 crore rupees."),
+);
 
 /** 0 to 10 with at most two decimals; an empty field means no minimum. */
 const MinCgpaInput = z.preprocess(

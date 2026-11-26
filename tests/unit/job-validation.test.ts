@@ -43,6 +43,11 @@ describe("JobInput", () => {
     });
   });
 
+  it("asks for an amount when a package field is left empty", () => {
+    const result = JobInput.safeParse({ ...GOOD, maxPackage: "" });
+    expect(result.error?.issues.find((i) => i.path[0] === "maxPackage")?.message).toBe("Enter an amount in rupees.");
+  });
+
   it("treats an empty minimum CGPA as no minimum and no branches as every branch", () => {
     const parsed = JobInput.parse({ ...GOOD, minCgpa: "", branches: [] });
     expect(parsed.minCgpa).toBe(0);
@@ -56,6 +61,7 @@ describe("JobInput", () => {
   it.each([
     ["a maximum below the minimum", { maxPackage: "500000" }, "maxPackage"],
     ["a zero package", { minPackage: "0" }, "minPackage"],
+    ["an empty package", { minPackage: "" }, "minPackage"],
     ["a fractional package", { minPackage: "600000.5" }, "minPackage"],
     ["a package that is not a number", { minPackage: "six lakh" }, "minPackage"],
     ["an absurd package", { maxPackage: "1000000000" }, "maxPackage"],
@@ -84,6 +90,8 @@ describe("job text fields", () => {
     expect(JobDescriptionInput.safeParse("x".repeat(2001)).success).toBe(false);
     expect(JobDescriptionInput.safeParse("Hidden \u0000 null byte here").success).toBe(false);
     expect(JobDescriptionInput.safeParse("Reversed ‮ text goes here").success).toBe(false);
+    // Zero-width joiners are part of Indic scripts and stay allowed.
+    expect(JobDescriptionInput.safeParse("क्‍ष and other conjuncts here").success).toBe(true);
   });
 
   it("allows simple locations", () => {
