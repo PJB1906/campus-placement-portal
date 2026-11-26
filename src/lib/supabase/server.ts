@@ -4,12 +4,13 @@
  */
 import { createServerClient } from "@supabase/ssr";
 import { cookies } from "next/headers";
-import { supabaseConfig } from "./config";
+import { SESSION_COOKIE_OPTIONS, supabaseConfig } from "./config";
 
 export async function createSupabaseServerClient() {
   const cookieStore = await cookies();
   const { url, publishableKey } = supabaseConfig();
   return createServerClient(url, publishableKey, {
+    cookieOptions: SESSION_COOKIE_OPTIONS,
     cookies: {
       getAll() {
         return cookieStore.getAll();

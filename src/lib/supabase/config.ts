@@ -7,3 +7,14 @@ export function supabaseConfig(): { url: string; publishableKey: string } {
   }
   return { url, publishableKey };
 }
+
+/**
+ * Options for the session cookies. Only server code talks to Supabase (there is no browser client),
+ * so the cookies are httpOnly: page scripts cannot read the session token. Browsers treat
+ * http://localhost as secure, so `secure` also works for the e2e server.
+ */
+export const SESSION_COOKIE_OPTIONS = {
+  httpOnly: true,
+  sameSite: "lax",
+  secure: process.env.NODE_ENV === "production",
+} as const;
