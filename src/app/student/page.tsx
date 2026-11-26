@@ -1,6 +1,6 @@
 import { Suspense } from "react";
 import { DisplayNameForm } from "@/components/display-name-form";
-import { AreaHeader } from "@/components/fields";
+import { AreaHeader } from "@/components/area-header";
 import { requireActor } from "@/lib/auth/actor";
 import { getPrisma } from "@/lib/db";
 

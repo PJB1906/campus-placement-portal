@@ -2,7 +2,8 @@ import { Suspense } from "react";
 import { saveCollege } from "@/app/actions/settings";
 import { ActionForm } from "@/components/action-form";
 import { DisplayNameForm } from "@/components/display-name-form";
-import { AreaHeader, TextField } from "@/components/fields";
+import { AreaHeader } from "@/components/area-header";
+import { TextField } from "@/components/fields";
 import { requireActor } from "@/lib/auth/actor";
 import { getPrisma } from "@/lib/db";
 

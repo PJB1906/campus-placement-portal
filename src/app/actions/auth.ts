@@ -14,6 +14,8 @@ const log = createLogger("auth");
 export async function startDemo(): Promise<void> {
   // Already signed in: reuse the account instead of creating (and orphaning) another one.
   if (await getViewer()) redirect("/onboarding");
+  // A role cookie left over from an earlier, expired demo must not carry over.
+  await clearActiveRole();
 
   const supabase = await createSupabaseServerClient();
   const { error } = await supabase.auth.signInAnonymously();

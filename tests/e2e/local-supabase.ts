@@ -4,6 +4,7 @@
  * Keys are read from `supabase status` and never printed.
  */
 import { execSync } from "node:child_process";
+import { isLocalUrl } from "../../scripts/lib/db-connection";
 
 const LOCAL_HOSTS = new Set(["127.0.0.1", "localhost", "[::1]"]);
 
@@ -36,7 +37,8 @@ export function localSupabaseEnv(): { url: string; publishableKey: string; datab
     process.env.E2E_SUPABASE_PUBLISHABLE_KEY = publishableKey;
     process.env.E2E_DATABASE_URL = databaseUrl;
   }
-  if (!LOCAL_HOSTS.has(new URL(url).hostname) || !LOCAL_HOSTS.has(new URL(databaseUrl).hostname)) {
+  // isLocalUrl also rejects URLs whose ?host= parameter points elsewhere (pg honours it).
+  if (!LOCAL_HOSTS.has(new URL(url).hostname) || !isLocalUrl(databaseUrl)) {
     throw new Error("E2E tests must use a local Supabase stack, not a remote project.");
   }
   return { url, publishableKey, databaseUrl };

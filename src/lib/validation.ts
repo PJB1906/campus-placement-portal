@@ -13,7 +13,8 @@ function text(min: number, max: number, allowed: string, what: string) {
     .trim()
     .min(min, `Use at least ${min} characters.`)
     .max(max, `Use at most ${max} characters.`)
-    .regex(new RegExp(`^[${allowed}]+$`, "u"), `${what} can only use letters, numbers and simple punctuation.`);
+    .regex(new RegExp(`^[${allowed}]+$`, "u"), `${what} can only use letters, numbers and simple punctuation.`)
+    .transform((value) => value.replace(/ {2,}/g, " "));
 }
 
 export const DisplayNameInput = text(2, 60, `${LETTERS_DIGITS} .'\\-`, "A name");

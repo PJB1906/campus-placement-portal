@@ -74,17 +74,31 @@ describe("onboarding", () => {
     expect(await prisma.college.count({ where: { name: "Sunrise College", kind: "DEMO" } })).toBe(2);
   });
 
-  it("refuses a demo college named like a real college, in any letter case", async () => {
-    const carol = randomUUID();
-    await expectDomainError(
-      createOfficer(prisma, carol, {
-        fullName: "Test Officer",
-        collegeName: "example benchmark INSTITUTE",
-        city: "Pune",
-      }),
-      /real college/i,
-    );
-    expect(await prisma.profile.count({ where: { authUserId: carol } })).toBe(0);
+  it.each(["example benchmark INSTITUTE", "Example  Benchmark Institute.", "Example-Benchmark Institute"])(
+    "refuses a demo college named like a real college (%s)",
+    async (collegeName) => {
+      const carol = randomUUID();
+      await expectDomainError(
+        createOfficer(prisma, carol, { fullName: "Test Officer", collegeName, city: "Pune" }),
+        /real college/i,
+      );
+      expect(await prisma.profile.count({ where: { authUserId: carol } })).toBe(0);
+    },
+  );
+
+  it("turns two racing requests for the same role into one profile and a plain error", async () => {
+    const dev = randomUUID();
+    const input = { fullName: "Racing Recruiter", companyName: "Race Labs", industry: undefined };
+    const results = await Promise.allSettled([
+      createRecruiter(prisma, dev, input),
+      createRecruiter(prisma, dev, input),
+      createRecruiter(prisma, dev, input),
+    ]);
+    expect(await prisma.profile.count({ where: { authUserId: dev, role: "RECRUITER" } })).toBe(1);
+    expect(results.filter((r) => r.status === "fulfilled")).toHaveLength(1);
+    for (const r of results) {
+      if (r.status === "rejected") expect(r.reason).toBeInstanceOf(DomainError);
+    }
   });
 
   it("lists only the visitor's own demo colleges", async () => {
@@ -172,7 +186,7 @@ describe("actors and role-gated actions", () => {
         actor,
         handler: (a, data) => updateCompany(prisma, a, data),
       });
-      expect(result.status).toBe("error");
+      expect(result).toEqual({ status: "error", message: "Your current role can't do that." });
     }
     expect((await prisma.company.findFirstOrThrow({ where: { ownerAuthUserId: alice } })).name).toBe("Example Labs");
   });

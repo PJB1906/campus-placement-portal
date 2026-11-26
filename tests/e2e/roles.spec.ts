@@ -26,6 +26,17 @@ async function createStudent(page: Page) {
   await expect(page).toHaveURL(/\/student$/);
 }
 
+async function createRecruiter(page: Page) {
+  await page.goto("/onboarding");
+  const section = page.getByRole("region", { name: "Recruiter" });
+  await section.getByLabel("Your display name").fill("Test Recruiter");
+  await section.getByLabel("Company name").fill("Example Labs");
+  await section.getByRole("button", { name: "Create recruiter role" }).click();
+  await expect(page).toHaveURL(/\/recruiter$/);
+}
+
+const SECTION: Record<string, string> = { officer: "Placement officer", recruiter: "Recruiter", student: "Student" };
+
 test("one visitor can act as officer, recruiter and student, switching between them", async ({ page }) => {
   await startDemo(page);
   await expect(page.getByRole("region", { name: "Student" })).toContainText("Create one as a placement officer first");
@@ -54,15 +65,25 @@ test("one visitor can act as officer, recruiter and student, switching between t
 test("each role is kept out of the other roles' areas by the server", async ({ page }) => {
   await startDemo(page);
   await createOfficer(page);
+  await createRecruiter(page);
   await createStudent(page);
 
-  // Acting as student: the officer and recruiter areas send the visitor back with a 307.
-  for (const path of ["/officer", "/recruiter"]) {
-    const response = await page.request.get(path, { maxRedirects: 0 });
-    expect(response.status(), path).toBe(307);
-    expect(new URL(response.headers().location ?? "", "http://x").pathname, path).toBe("/student");
-    await page.goto(path);
-    await expect(page).toHaveURL(/\/student$/);
+  const areas = { officer: "/officer", recruiter: "/recruiter", student: "/student" };
+  for (const [role, home] of Object.entries(areas)) {
+    await page.goto("/onboarding");
+    // The student role was created last, so the active role is never the one being switched to.
+    await page
+      .getByRole("region", { name: SECTION[role]! })
+      .getByRole("button", { name: `Act as ${role}` })
+      .click();
+    await expect(page).toHaveURL(new RegExp(`${home}$`));
+
+    // Acting as this role: each other area sends the visitor back to their own with a 307.
+    for (const other of Object.values(areas).filter((path) => path !== home)) {
+      const response = await page.request.get(other, { maxRedirects: 0 });
+      expect(response.status(), `${role} -> ${other}`).toBe(307);
+      expect(new URL(response.headers().location ?? "", "http://x").pathname, `${role} -> ${other}`).toBe(home);
+    }
   }
 });
 

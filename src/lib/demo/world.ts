@@ -38,12 +38,16 @@ async function assertRoleFree(tx: Tx, authUserId: string, role: Role): Promise<v
   if (existing) throw new DomainError(`You already have a ${ROLE_LABEL[role]} role in this demo.`);
 }
 
+/** Letters and digits only, lower case: "IIT  Madras." and "iit madras" compare equal. */
+export function comparableName(name: string): string {
+  return name.toLowerCase().replace(/[^\p{L}\p{M}\p{N}]+/gu, "");
+}
+
+/** App-level rule (D16): a demo college may not look like a real college. There are only a few. */
 async function assertNotRealCollegeName(tx: Tx, name: string): Promise<void> {
-  const real = await tx.college.findFirst({
-    where: { kind: { not: "DEMO" }, name: { equals: name, mode: "insensitive" } },
-    select: { id: true },
-  });
-  if (real) {
+  const realNames = await tx.college.findMany({ where: { kind: { not: "DEMO" } }, select: { name: true } });
+  const wanted = comparableName(name);
+  if (realNames.some((c) => comparableName(c.name) === wanted)) {
     throw new DomainError("That is the name of a real college. Please choose a made-up name for your demo college.");
   }
 }
@@ -165,7 +169,11 @@ export async function updateDisplayName(
   input: { fullName: string },
 ): Promise<ActionState> {
   await db.$transaction(async (tx) => {
-    await tx.profile.update({ where: { id: actor.profileId }, data: { fullName: input.fullName } });
+    const { count } = await tx.profile.updateMany({
+      where: { id: actor.profileId, authUserId: actor.authUserId },
+      data: { fullName: input.fullName },
+    });
+    if (count !== 1) throw new DomainError("That profile is not in your demo.");
     await audit(tx, actor.profileId, "profile.update", "profile", actor.profileId, { fields: ["fullName"] });
   });
   return { status: "ok", message: "Name saved." };
@@ -178,17 +186,16 @@ export async function updateCollege(
 ): Promise<ActionState> {
   const collegeId = actor.collegeId;
   if (!collegeId) throw new DomainError("Your officer role has no college.");
-  await guardUnique(() =>
-    db.$transaction(async (tx) => {
-      await assertNotRealCollegeName(tx, input.name);
-      const { count } = await tx.college.updateMany({
-        where: { id: collegeId, kind: "DEMO", ownerAuthUserId: actor.authUserId },
-        data: { name: input.name, city: input.city },
-      });
-      if (count !== 1) throw new DomainError("That college is not in your demo.");
-      await audit(tx, actor.profileId, "college.update", "college", collegeId, { fields: ["name", "city"] });
-    }),
-  );
+  // No unique-violation guard needed: a visitor has one officer role, so one demo college.
+  await db.$transaction(async (tx) => {
+    await assertNotRealCollegeName(tx, input.name);
+    const { count } = await tx.college.updateMany({
+      where: { id: collegeId, kind: "DEMO", ownerAuthUserId: actor.authUserId },
+      data: { name: input.name, city: input.city },
+    });
+    if (count !== 1) throw new DomainError("That college is not in your demo.");
+    await audit(tx, actor.profileId, "college.update", "college", collegeId, { fields: ["name", "city"] });
+  });
   return { status: "ok", message: "College details saved." };
 }
 
