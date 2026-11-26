@@ -26,8 +26,8 @@ async function DemoEntry({ searchParams }: { searchParams: PageProps<"/">["searc
         </p>
       )}
       {viewer ? (
-        <Link href="/account" className="underline">
-          Go to your demo account
+        <Link href="/onboarding" className="underline">
+          Continue your demo
         </Link>
       ) : (
         <form action={startDemo}>

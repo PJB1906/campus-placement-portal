@@ -1,12 +1,13 @@
 /**
  * Next.js 16 proxy (formerly middleware): refreshes the Supabase session cookie on every request
- * so server code sees a valid session. Its one access rule is a fast redirect for signed-out
- * visitors on pages that need a session; pages and actions still check the viewer (and, from
- * PR 2.2, the role) on the server themselves.
+ * so server code sees a valid session, and redirects visitors away from pages they can't use
+ * (signed out, or acting in another role) with a real 307. Pages and actions still load the
+ * profile from the database and check again; this is only the fast first gate.
  */
 import { createServerClient } from "@supabase/ssr";
 import { NextResponse, type NextRequest } from "next/server";
-import { needsSignIn } from "@/lib/auth/routes";
+import { ACTIVE_ROLE_COOKIE, parseActiveRole } from "@/lib/auth/actor-cookie";
+import { accessFor, redirectFor } from "@/lib/auth/routes";
 import { SESSION_COOKIE_OPTIONS, supabaseConfig } from "@/lib/supabase/config";
 
 export async function proxy(request: NextRequest) {
@@ -29,8 +30,12 @@ export async function proxy(request: NextRequest) {
   // Verifies the token and refreshes it if it has expired.
   const { data } = await supabase.auth.getClaims();
 
-  if (!data && needsSignIn(request.nextUrl.pathname)) {
-    const redirect = NextResponse.redirect(new URL("/", request.url));
+  const target = redirectFor(accessFor(request.nextUrl.pathname), {
+    signedIn: Boolean(data),
+    activeRole: parseActiveRole(request.cookies.get(ACTIVE_ROLE_COOKIE)?.value),
+  });
+  if (target) {
+    const redirect = NextResponse.redirect(new URL(target, request.url));
     // Keep any cookie changes (e.g. a cleared, expired session).
     for (const cookie of response.cookies.getAll()) redirect.cookies.set(cookie);
     return redirect;
