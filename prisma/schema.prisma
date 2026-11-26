@@ -42,6 +42,12 @@ enum ApplicationStatus {
   WITHDRAWN
 }
 
+enum BenchmarkMetric {
+  GRADUATING
+  PLACED
+  MEDIAN_SALARY_INR
+}
+
 enum OfferStatus {
   OPEN
   ACCEPTED
@@ -56,10 +62,12 @@ model College {
   sourceUrl String?     @map("source_url")
   createdAt DateTime    @default(now()) @map("created_at") @db.Timestamptz(3)
 
-  profiles      Profile[]
-  drives        Drive[]
-  cohortRecords CohortRecord[]
+  profiles         Profile[]
+  drives           Drive[]
+  cohortRecords    CohortRecord[]
+  benchmarkFigures BenchmarkFigure[]
 
+  @@unique([name, kind])
   @@map("college")
 }
 
@@ -189,11 +197,14 @@ model ApplicationEvent {
   toStatus      ApplicationStatus  @map("to_status")
   actorId       String             @map("actor_id") @db.Uuid
   at            DateTime           @default(now()) @db.Timestamptz(3)
+  // Insertion order: two events in one transaction share a timestamp, so "latest" is the highest seq.
+  seq           BigInt             @default(autoincrement())
 
   application Application @relation(fields: [applicationId], references: [id])
   actor       Profile     @relation(fields: [actorId], references: [id])
 
   @@index([applicationId, at])
+  @@index([applicationId, seq])
   @@map("application_event")
 }
 
@@ -267,4 +278,30 @@ model CohortRecord {
 
   @@index([collegeId])
   @@map("cohort_record")
+}
+
+// Aggregate NIRF figures for real institutes (DECISIONS D3, D9). Loaded only from sources that pass
+// the benchmark gate; every row keeps its source file, checksum, page and table.
+model BenchmarkFigure {
+  id           String          @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  collegeId    String          @map("college_id") @db.Uuid
+  // NIRF category, e.g. "UG 4-year" or "PG 2-year".
+  programme    String
+  // Graduating academic year, e.g. "2024-25".
+  year         String
+  metric       BenchmarkMetric
+  value        Int
+  nirfYear     Int             @map("nirf_year")
+  sourceUrl    String          @map("source_url")
+  sourceSha256 String          @map("source_sha256")
+  page         Int
+  tableRef     String          @map("table_ref")
+  // "agent" or "human" (see data/benchmarks.spotcheck.json for how each source was checked).
+  verifiedBy   String          @map("verified_by")
+  loadedAt     DateTime        @default(now()) @map("loaded_at") @db.Timestamptz(3)
+
+  college College @relation(fields: [collegeId], references: [id])
+
+  @@unique([collegeId, programme, year, metric, nirfYear])
+  @@map("benchmark_figure")
 }

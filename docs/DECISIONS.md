@@ -10,11 +10,11 @@ Sessions come from Supabase Auth. The user's role lives in our own `Profile` tab
 
 Authorisation is enforced only in server code (one permission helper used by every mutation). RLS was a stretch goal and is out of scope.
 
-## D3. College scope
+## D3. College scope (fictional demo colleges superseded by D14)
 
 Two fictional demo colleges carry all simulated jobs, drives, applications and offers. The anonymised Kaggle/OpenML placement cohort is loaded as one cohort, not named as a college. Two or three real institutes appear only on a read-only Benchmarks page with sourced NIRF figures.
 
-## D4. Jobs data
+## D4. Jobs data (superseded by D14: no LinkedIn data is used)
 
 Company names, job titles, skills and descriptions (with contact details removed) come from the LinkedIn Job Postings dataset (OpenML mirror, listed CC BY-SA). Locations are mapped to a fixed list of Indian cities. Packages are generated in INR from the salary distribution of the placement cohort; the dataset's USD salary fields are not used. Every drive, application and offer screen shows a "Simulated drive" label.
 
@@ -27,7 +27,7 @@ Company names, job titles, skills and descriptions (with contact details removed
 
 Migrations are plain SQL folders (`migration.sql`, `rollback.sql`, `NOTES.md`) applied by `scripts/migrate-safe.ts` in one explicit transaction, with a ledger table of applied names and checksums. Prisma is used for the client, for generating SQL from the schema, and for drift checks, but not for applying migrations. Reason: each migration must be all-or-nothing and verified, and the runner makes that explicit. Confirmed against the Prisma 7 docs (patching and hot-fixing guide): a failed `prisma migrate deploy` can leave a migration partly applied, and recovery is manual with `prisma migrate resolve`.
 
-## D7. Placement cohort storage
+## D7. Placement cohort storage (the generator it mentions was dropped by D14)
 
 The 215 cohort rows are stored in their own read-only table with the original anonymised fields and no names. They feed the distributions used by the generator and a cohort stats page. No applications or offers are invented for them.
 
@@ -83,3 +83,22 @@ A benchmark source loads only when every figure from it has been extracted twice
 This refines D2. Supabase serves every table in `public` through its Data API to the `anon` and `authenticated` roles, and the publishable key that unlocks it is public by design. Without row-level security, anyone with that key could read profiles or change application statuses directly, skipping server authorisation, the state machine and the event log.
 
 So every table has row-level security turned on and **no policies**: those roles can neither read nor change any row. The app connects as the table owner, which bypasses row-level security, and authorises every request in server code (D2 still holds: there are no RLS policies to maintain). Every new table must do the same; `tests/integration/constraints.test.ts` checks it, and the migration guard flags `DISABLE ROW LEVEL SECURITY`. Row-level security does not protect views (unless created with `security_invoker`) or `SECURITY DEFINER` functions in `public`, so new ones need the same care.
+
+## D14. No generated data in the demo database (supersedes D3 in part and D4)
+
+Decided by the owner on 2026-11-26. The demo database holds only real, sourced data: the anonymised
+placement cohort (215 rows, under one college of kind `DATASET_COHORT`) and the NIRF benchmark
+figures (under one college of kind `BENCHMARK` per institute). No generated students, companies,
+jobs, drives, applications or offers are seeded, so no invented figure can be mistaken for a real one.
+
+- Demo accounts (student, recruiter, officer) start empty; records people create stay theirs.
+- The fictional demo colleges of D3 and the LinkedIn-based jobs of D4 are dropped. The LinkedIn
+  dataset is no longer downloaded or used, and the question of real company names on simulated
+  drives no longer arises.
+- Synthetic data exists only inside tests, created and discarded per test.
+- The reconciliation checks are kept for the officer page; their defect detection is proven by
+  tests that inject defects into test data, not by a live demo.
+- Reports and the reconciliation page need clear empty states.
+- Reconciliation has three of the plan's four checks for now. The first ("placed in the report = students with an accepted offer") needs the placement report query and is added with the reports work. CI runs the checks against test data with injected defects; the seeded database has no applications, so passing there is trivially true.
+- `npm run seed` applies pending migrations only on the local test database. On Supabase each migration is applied with `npm run migrate:safe -- <name> --target dev --apply`, and the seed refuses to load while any are pending.
+- Application events carry an insertion-order `seq` (migration 0003), so the latest event is well defined even when two events share a timestamp.

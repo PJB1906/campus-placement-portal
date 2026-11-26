@@ -20,7 +20,8 @@
     "seed:check": "tsx scripts/seed/check-raw.ts",
     "benchmarks:compare": "tsx scripts/seed/compare-benchmarks.ts",
     "benchmarks:check": "tsx scripts/seed/check-benchmarks.ts",
-    "benchmarks:record-spotcheck": "tsx scripts/seed/record-spotcheck.ts"
+    "benchmarks:record-spotcheck": "tsx scripts/seed/record-spotcheck.ts",
+    "seed": "tsx scripts/seed/seed.ts"
   },
   "dependencies": {
     "@prisma/adapter-pg": "7.10.1",

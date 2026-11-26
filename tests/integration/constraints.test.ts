@@ -302,3 +302,61 @@ describe("0001_init constraints", () => {
     await expectPgError(db.client, COHORT_INSERT, [ids.college, 1, 60, false, null], "23505");
   });
 });
+
+describe("0002_benchmark_figure constraints", () => {
+  const INSERT = `insert into benchmark_figure (college_id, programme, year, metric, value, nirf_year, source_url,
+      source_sha256, page, table_ref, verified_by) values ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11)`;
+  const good = (collegeId: string): unknown[] => [
+    collegeId,
+    "UG 4-year",
+    "2024-25",
+    "PLACED",
+    100,
+    2026,
+    "https://www.example.test/a.pdf",
+    "a".repeat(64),
+    1,
+    "UG table",
+    "agent",
+  ];
+  let benchmarkCollege = "";
+
+  beforeAll(async () => {
+    benchmarkCollege = await insertReturningId(
+      `insert into college (name, city, kind) values ('Example Benchmark Institute', 'Chennai', 'BENCHMARK') returning id`,
+    );
+    await db.client.query(INSERT, good(benchmarkCollege));
+  });
+
+  // Index of each column in good(): 1 programme, 2 year, 4 value, 5 nirf_year, 6 source_url, 7 sha, 8 page, 9 table_ref, 10 verified_by
+  it.each([
+    ["a negative value", 4, -1],
+    ["a page of 0", 8, 0],
+    ["a year that is not consecutive", 2, "2024-99"],
+    ["a year without the second part", 2, "2024"],
+    ["an edition before NIRF existed", 5, 2015],
+    ["a non-https source", 6, "http://www.example.test/a.pdf"],
+    ["a bad checksum", 7, "xyz"],
+    ["an unknown verified_by", 10, "someone"],
+    ["a blank programme", 1, "  "],
+    ["a blank table reference", 9, ""],
+  ])("rejects %s", async (_label, column, value) => {
+    const row = good(benchmarkCollege);
+    row[column] = value;
+    row[2] = column === 2 ? value : "2023-24"; // keep the natural key unique unless the year is under test
+    await expectPgError(db.client, INSERT, row, "23514");
+  });
+
+  it("rejects the same figure twice for one college, programme, year, metric and edition", async () => {
+    await expectPgError(db.client, INSERT, good(benchmarkCollege), "23505");
+  });
+
+  it("rejects a second college with the same name and kind", async () => {
+    await expectPgError(
+      db.client,
+      `insert into college (name, city, kind) values ('Example Benchmark Institute', 'Delhi', 'BENCHMARK')`,
+      [],
+      "23505",
+    );
+  });
+});
