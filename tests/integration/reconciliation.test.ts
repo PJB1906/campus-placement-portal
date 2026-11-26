@@ -134,6 +134,21 @@ describe("reconciliation", () => {
     ).toEqual(["offer_on_withdrawn_or_rejected_application"]);
   });
 
+  it.each([
+    ["OFFERED", ["APPLIED", "SHORTLISTED", "INTERVIEWED", "OFFERED"]],
+    ["DECLINED", ["APPLIED", "SHORTLISTED", "INTERVIEWED", "OFFERED", "DECLINED"]],
+  ] as [string, string[]][])("check 5: an application %s without its offer", async (_status, path) => {
+    // Status and events agree (so check 4 stays quiet); only the offer is missing.
+    await db.client.query("begin");
+    try {
+      await applicationWithEvents(ids.dan!, path);
+      const problems = await runReconciliation(db.client);
+      expect([...new Set(problems.map((p) => p.check_name))]).toEqual(["offered_application_without_offer"]);
+    } finally {
+      await db.client.query("rollback");
+    }
+  });
+
   it("check 4: a status changed without an event", async () => {
     expect(await withDefect(`update application set status = 'APPLIED' where id = $1`, [ids.withdrawn])).toEqual([
       "status_differs_from_latest_event",
