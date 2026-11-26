@@ -1,4 +1,4 @@
-// Database rules from PLAN.md section 4, checked against the real 0001_init migration.
+// Database rules of the data model, checked against the real 0001_init migration.
 // Postgres error codes: 23505 unique, 23503 foreign key, 23514 check, 22P02 bad enum value.
 // All people and companies below are synthetic.
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
@@ -163,6 +163,25 @@ describe("0001_init constraints", () => {
     );
   });
 
+  it.each([1999, 2101])("rejects a graduation year of %s", async (year) => {
+    await expectPgError(
+      db.client,
+      `insert into student_detail (profile_id, branch, grad_year, cgpa) values ($1, 'CSE', $2, 7)`,
+      [ids.student2, year],
+      "23514",
+    );
+  });
+
+  it("rejects a null allowed_branches list on a job", async () => {
+    await expectPgError(
+      db.client,
+      `insert into job (company_id, title, description, location, min_package, max_package, allowed_branches, created_by)
+       values ($1, 'T', 'D', 'Pune', 1, 2, null, $2)`,
+      [ids.company, ids.recruiter],
+      "23514",
+    );
+  });
+
   it("rejects a null skills list", async () => {
     await expectPgError(
       db.client,
@@ -242,6 +261,37 @@ describe("0001_init constraints", () => {
     ["a cohort percentage above 100", 101, true, 250000],
   ])("rejects %s", async (_label, mbaPercent, placed, salary) => {
     await expectPgError(db.client, COHORT_INSERT, [ids.college, 9001, mbaPercent, placed, salary], "23514");
+  });
+
+  it("enables row-level security with no policies on every table", async () => {
+    const res = await db.client.query<{ relname: string; rls: boolean; policies: number }>(
+      `select c.relname, c.relrowsecurity as rls,
+              (select count(*)::int from pg_policy p where p.polrelid = c.oid) as policies
+       from pg_class c where c.relnamespace = 'public'::regnamespace and c.relkind = 'r' order by 1`,
+    );
+    expect(res.rows).toHaveLength(13);
+    for (const row of res.rows) expect(row, row.relname).toMatchObject({ rls: true, policies: 0 });
+  });
+
+  it("shows no rows to a non-owner role, like Supabase's anon and authenticated roles", async () => {
+    const role = `msafe_reader_${Date.now()}`;
+    await db.client.query(`create role ${role} nologin`);
+    try {
+      await db.client.query(`grant usage on schema public to ${role}`);
+      await db.client.query(`grant select, update on all tables in schema public to ${role}`);
+      await db.client.query("begin");
+      await db.client.query(`set local role ${role}`);
+      const seen = await db.client.query<{ n: number }>(`select count(*)::int as n from profile`);
+      const updated = await db.client.query(`update application set status = 'SHORTLISTED'`);
+      await db.client.query("rollback");
+      expect(seen.rows[0]?.n).toBe(0);
+      expect(updated.rowCount).toBe(0);
+    } finally {
+      await db.client.query("rollback").catch(() => {});
+      await db.client.query(`revoke all on all tables in schema public from ${role}`);
+      await db.client.query(`revoke usage on schema public from ${role}`);
+      await db.client.query(`drop role ${role}`);
+    }
   });
 
   it("rejects a duplicate cohort source row number", async () => {

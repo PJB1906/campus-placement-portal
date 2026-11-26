@@ -2,12 +2,13 @@
 
 ## What
 
-Creates the first version of the data model (PLAN.md section 4) plus `cohort_record` (DECISIONS D7):
+Creates the first version of the data model plus `cohort_record` (DECISIONS D7, D12):
 
 - 5 enums: `Role`, `CollegeKind`, `DriveStatus`, `ApplicationStatus`, `OfferStatus`.
 - 13 tables: `college`, `profile`, `student_detail`, `company`, `recruiter_detail`, `job`, `drive`, `application`, `application_event`, `offer`, `usage_event`, `audit_log`, `cohort_record`.
 - 16 foreign keys, unique `(drive_id, student_id)` on `application`, unique `application_id` on `offer`, unique `profile.email` and `profile.auth_user_id`, and an index on every foreign-key column used for lookups.
 - 12 hand-written CHECK constraints: positive packages, `min_package <= max_package`, CGPA 0 to 10, graduation year 2000 to 2100, array columns not null, an event must change the status, cohort percentages 0 to 100, cohort salary positive and only when placed.
+- Row-level security on all 13 tables with no policies, so Supabase's Data API (the anon and authenticated roles, which use the public publishable key) can neither read nor change any row. The app connects as the table owner and is not affected (DECISIONS D13).
 
 ## Why
 
@@ -32,12 +33,13 @@ The verify queries below run inside the apply transaction; if any returns false,
 -- verify: select count(*) = 12 from pg_constraint where connamespace = 'public'::regnamespace and contype = 'c' and conname in ('student_detail_cgpa_range', 'student_detail_grad_year_range', 'student_detail_skills_not_null', 'job_min_package_positive', 'job_package_range', 'job_min_cgpa_range', 'job_allowed_branches_not_null', 'offer_package_positive', 'application_event_status_changes', 'cohort_record_percent_ranges', 'cohort_record_salary_positive', 'cohort_record_salary_only_if_placed')
 -- verify: select count(*) = 1 from pg_indexes where schemaname = 'public' and indexname = 'application_drive_id_student_id_key'
 -- verify: select count(*) = 1 from pg_indexes where schemaname = 'public' and indexname = 'offer_application_id_key'
+-- verify: select count(*) = 13 from pg_class where relnamespace = 'public'::regnamespace and relkind = 'r' and relrowsecurity and relname in ('college', 'profile', 'student_detail', 'company', 'recruiter_detail', 'job', 'drive', 'application', 'application_event', 'offer', 'usage_event', 'audit_log', 'cohort_record')
 ```
 
 Results (2026-11-26, local Docker Postgres 17.12):
 
-- `npm run migrate:safe -- 0001_init` on a throwaway database: applied, then `rollback.sql` ran, then the schema fingerprint (columns, constraints, indexes, enums, views, functions in `public`) matched the empty starting schema, then re-applied cleanly. **Rollback tested: passed.**
-- Applied to the local test database with `--apply`: all 6 verify queries passed inside the transaction and again after commit. A second `--apply` reported `already-applied`.
+- `npm run migrate:safe -- 0001_init` on a throwaway database: applied, then `rollback.sql` ran, then the schema fingerprint (columns, constraints, indexes, enums, views, functions, row-level security flags, policies, triggers and grants in `public`) matched the empty starting schema, then re-applied cleanly. **Rollback tested: passed.**
+- Applied to the local test database with `--apply`: all 7 verify queries passed inside the transaction and again, read-only, after commit.
 - `tests/integration/schema-drift.test.ts`: `prisma migrate diff` finds no difference between this migration and `schema.prisma`.
-- `tests/integration/constraints.test.ts`: each CHECK, unique and foreign-key rule rejects a bad row.
+- `tests/integration/constraints.test.ts`: each CHECK, unique, foreign-key and enum rule rejects a bad row; every table has row-level security with no policies; a non-owner role sees no rows and updates none.
 - Not yet applied to Supabase. A dry run against it (`--target dev`, read-only) shows no tables and no applied migrations.
