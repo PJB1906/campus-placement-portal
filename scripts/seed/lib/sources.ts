@@ -1,5 +1,5 @@
 /**
- * The only datasets the seed pipeline may download, with the values checked when the plan was
+ * The only datasets the seed pipeline may download (the LinkedIn postings were dropped by D14), with the values checked when the plan was
  * approved (2026-11-26). The download script re-reads each source's official API and refuses to
  * continue if the licence, checksum, host or shape has changed.
  */
@@ -76,48 +76,6 @@ export const SOURCES: readonly Source[] = [
     bytes: 20_980,
     columns: PLACEMENT_COLUMNS,
     rows: 215,
-  },
-  {
-    id: "openml-45952",
-    kind: "openml",
-    format: "arff",
-    datasetId: 45952,
-    md5: "dfcd8cb9d824076c831b3d74a96b8175",
-    sha256: "5eea62b8b4f1fcb9d05a36ec78e629f01c362b97f0102884b86beb5f3a88116f",
-    licence: "Attribution-ShareAlike (CC BY-SA)",
-    path: "data/raw/openml-45952/Linkedin_Job_Postings.arff",
-    bytes: 521_840_572,
-    columns: [
-      "job_id",
-      "company_name",
-      "title",
-      "description",
-      "max_salary",
-      "pay_period",
-      "location",
-      "company_id",
-      "views",
-      "med_salary",
-      "min_salary",
-      "formatted_work_type",
-      "applies",
-      "original_listed_time",
-      "remote_allowed",
-      "job_posting_url",
-      "application_url",
-      "application_type",
-      "expiry",
-      "closed_time",
-      "formatted_experience_level",
-      "skills_desc",
-      "listed_time",
-      "posting_domain",
-      "sponsored",
-      "work_type",
-      "currency",
-      "compensation_type",
-    ],
-    rows: 123849,
   },
   {
     id: "mendeley-795k59sg3z",
@@ -223,6 +181,9 @@ export type NirfFile = {
   /** The only host this file may be fetched from; pinned separately from the URL. */
   host: string;
   institute: string;
+  city: string;
+  /** The institute's official NIRF page that links to this file. */
+  nirfPage: string;
   nirfYear: number;
   url: string;
   path: string;
@@ -235,6 +196,8 @@ export const NIRF_FILES: readonly NirfFile[] = [
     id: "nirf-iit-madras-2026",
     host: "www.iitm.ac.in",
     institute: "IIT Madras",
+    city: "Chennai",
+    nirfPage: "https://www.iitm.ac.in/the-institute/about-iit-madras/nirf",
     nirfYear: 2026,
     url: "https://www.iitm.ac.in/sites/default/files/NIRF/NIRF_Engineering_2026.pdf",
     path: "data/raw/nirf/iit-madras/NIRF_Engineering_2026.pdf",
@@ -245,6 +208,8 @@ export const NIRF_FILES: readonly NirfFile[] = [
     id: "nirf-iim-lucknow-2026",
     host: "iiml.ac.in",
     institute: "IIM Lucknow",
+    city: "Lucknow",
+    nirfPage: "https://iiml.ac.in/about-iiml/ranking-&-accreditations/nirf",
     nirfYear: 2026,
     url: "https://iiml.ac.in/sites/default/files/2026-04/Data%20submitted%20to%20India%20Rankings%202026%20by%20IIM%20Lucknow.pdf",
     path: "data/raw/nirf/iim-lucknow/India_Rankings_2026_IIM_Lucknow.pdf",
@@ -255,6 +220,8 @@ export const NIRF_FILES: readonly NirfFile[] = [
     id: "nirf-nit-delhi-2024",
     host: "media.nitdelhi.ac.in",
     institute: "NIT Delhi",
+    city: "Delhi",
+    nirfPage: "https://nitdelhi.ac.in/institute/disclosure/nirf",
     nirfYear: 2024,
     url: "https://media.nitdelhi.ac.in/uploads/web_media/NIRF-DATA-2024@nitdelhi4150d3f8-7c55-48f7-aa4c-d5772b99eafd.pdf",
     path: "data/raw/nirf/nit-delhi/NIRF-DATA-2024.pdf",

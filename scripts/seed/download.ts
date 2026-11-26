@@ -214,10 +214,7 @@ async function main() {
   });
   writeFileSync(MANIFEST, `${JSON.stringify(manifest, null, 2)}\n`);
   console.log(`\nWrote ${MANIFEST}`);
-  console.log(
-    "Licences: OpenML 43307 CC0; OpenML 45952 CC BY-SA (credit and share-alike apply); " +
-      "Mendeley CC BY 4.0 (cross-check only).",
-  );
+  console.log("Licences: OpenML 43307 CC0; Mendeley CC BY 4.0 (cross-check only); NIRF files: public disclosures.");
 }
 
 main().catch((err: unknown) => {

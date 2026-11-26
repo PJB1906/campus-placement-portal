@@ -1,6 +1,6 @@
 /**
  * Checks a downloaded raw file: present, expected columns in order, expected row count.
- * ARFF files are streamed (the LinkedIn file is about 500 MB); CSV files are small.
+ * ARFF files are streamed, so large files never sit in memory as one string; CSV files are small.
  */
 import { createReadStream, existsSync } from "node:fs";
 import { readFile } from "node:fs/promises";

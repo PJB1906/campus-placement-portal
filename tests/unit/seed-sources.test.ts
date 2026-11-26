@@ -302,8 +302,8 @@ function mendeley(id: string): MendeleySource {
 }
 
 describe("SOURCES", () => {
-  it("lists exactly the three approved sources", () => {
-    expect(SOURCES.map((s) => s.id).sort()).toEqual(["mendeley-795k59sg3z", "openml-43307", "openml-45952"]);
+  it("lists exactly the approved sources (LinkedIn postings dropped by D14)", () => {
+    expect(SOURCES.map((s) => s.id).sort()).toEqual(["mendeley-795k59sg3z", "openml-43307"]);
   });
 
   it("records the OpenML campus recruitment dataset", () => {
@@ -315,16 +315,6 @@ describe("SOURCES", () => {
     expect(s.columns).toHaveLength(15);
     expect(s.columns[0]).toBe("sl_no");
     expect(s.columns[s.columns.length - 1]).toBe("salary");
-  });
-
-  it("records the OpenML job postings dataset", () => {
-    const s = openMl("openml-45952");
-    expect(s.datasetId).toBe(45952);
-    expect(s.rows).toBe(123849);
-    expect(s.md5).toBe("dfcd8cb9d824076c831b3d74a96b8175");
-    expect(s.licence).toBe("Attribution-ShareAlike (CC BY-SA)");
-    expect(s.columns).toHaveLength(28);
-    expect(s.columns[0]).toBe("job_id");
   });
 
   it("records the Mendeley campus placement dataset", () => {
@@ -361,7 +351,6 @@ describe("pinned file sizes and formats", () => {
   it("records the exact byte size and format of every source", () => {
     const byId = Object.fromEntries(SOURCES.map((s) => [s.id, s]));
     expect(byId["openml-43307"]).toMatchObject({ bytes: 20_980, format: "arff" });
-    expect(byId["openml-45952"]).toMatchObject({ bytes: 521_840_572, format: "arff" });
     expect(byId["mendeley-795k59sg3z"]).toMatchObject({ bytes: 19_712, format: "csv" });
   });
 });

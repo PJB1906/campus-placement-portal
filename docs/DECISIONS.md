@@ -83,3 +83,19 @@ A benchmark source loads only when every figure from it has been extracted twice
 This refines D2. Supabase serves every table in `public` through its Data API to the `anon` and `authenticated` roles, and the publishable key that unlocks it is public by design. Without row-level security, anyone with that key could read profiles or change application statuses directly, skipping server authorisation, the state machine and the event log.
 
 So every table has row-level security turned on and **no policies**: those roles can neither read nor change any row. The app connects as the table owner, which bypasses row-level security, and authorises every request in server code (D2 still holds: there are no RLS policies to maintain). Every new table must do the same; `tests/integration/constraints.test.ts` checks it, and the migration guard flags `DISABLE ROW LEVEL SECURITY`. Row-level security does not protect views (unless created with `security_invoker`) or `SECURITY DEFINER` functions in `public`, so new ones need the same care.
+
+## D14. No generated data in the demo database (supersedes D3 in part and D4)
+
+Decided by the owner on 2026-11-26. The demo database holds only real, sourced data: the anonymised
+placement cohort (215 rows, under one college of kind `DATASET_COHORT`) and the NIRF benchmark
+figures (under one college of kind `BENCHMARK` per institute). No generated students, companies,
+jobs, drives, applications or offers are seeded, so no invented figure can be mistaken for a real one.
+
+- Demo accounts (student, recruiter, officer) start empty; records people create stay theirs.
+- The fictional demo colleges of D3 and the LinkedIn-based jobs of D4 are dropped. The LinkedIn
+  dataset is no longer downloaded or used, and the question of real company names on simulated
+  drives no longer arises.
+- Synthetic data exists only inside tests, created and discarded per test.
+- The reconciliation checks are kept for the officer page; their defect detection is proven by
+  tests that inject defects into test data, not by a live demo.
+- Reports and the reconciliation page need clear empty states.
