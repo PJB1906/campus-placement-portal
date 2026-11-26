@@ -1,0 +1,270 @@
+// Data model, first version (docs/DECISIONS.md D12, plus CohortRecord from D7).
+// Tables and columns are snake_case in Postgres (@@map / @map) so report SQL stays readable.
+// Rules Prisma cannot express (CHECK constraints) are added by hand in the migration SQL.
+// Connection URLs live in prisma.config.ts, not here (Prisma 7).
+
+generator client {
+  provider = "prisma-client"
+  output   = "../src/generated/prisma"
+}
+
+datasource db {
+  provider = "postgresql"
+}
+
+enum Role {
+  STUDENT
+  RECRUITER
+  OFFICER
+}
+
+enum CollegeKind {
+  DEMO
+  DATASET_COHORT
+  BENCHMARK
+}
+
+enum DriveStatus {
+  REQUESTED
+  APPROVED
+  REJECTED
+  CLOSED
+}
+
+enum ApplicationStatus {
+  APPLIED
+  SHORTLISTED
+  INTERVIEWED
+  OFFERED
+  ACCEPTED
+  DECLINED
+  REJECTED
+  WITHDRAWN
+}
+
+enum OfferStatus {
+  OPEN
+  ACCEPTED
+  DECLINED
+}
+
+model College {
+  id        String      @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  name      String
+  city      String
+  kind      CollegeKind
+  sourceUrl String?     @map("source_url")
+  createdAt DateTime    @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  profiles      Profile[]
+  drives        Drive[]
+  cohortRecords CohortRecord[]
+
+  @@map("college")
+}
+
+model Profile {
+  id         String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  // Supabase Auth user id. Null for seeded demo people who never sign in.
+  authUserId String?  @unique @map("auth_user_id") @db.Uuid
+  role       Role
+  collegeId  String?  @map("college_id") @db.Uuid
+  fullName   String   @map("full_name")
+  email      String   @unique
+  createdAt  DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  college           College?           @relation(fields: [collegeId], references: [id])
+  studentDetail     StudentDetail?
+  recruiterDetail   RecruiterDetail?
+  jobsCreated       Job[]
+  drivesApproved    Drive[]
+  applications      Application[]
+  applicationEvents ApplicationEvent[]
+  auditLogs         AuditLog[]
+
+  @@index([collegeId])
+  @@map("profile")
+}
+
+model StudentDetail {
+  profileId String   @id @map("profile_id") @db.Uuid
+  branch    String
+  gradYear  Int      @map("grad_year")
+  cgpa      Decimal  @db.Decimal(4, 2)
+  skills    String[] @default([])
+
+  profile Profile @relation(fields: [profileId], references: [id])
+
+  @@map("student_detail")
+}
+
+model Company {
+  id       String  @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  name     String
+  // Nullable: not every source posting lists an industry.
+  industry String?
+  website  String?
+
+  recruiters RecruiterDetail[]
+  jobs       Job[]
+
+  @@map("company")
+}
+
+model RecruiterDetail {
+  profileId String @id @map("profile_id") @db.Uuid
+  companyId String @map("company_id") @db.Uuid
+
+  profile Profile @relation(fields: [profileId], references: [id])
+  company Company @relation(fields: [companyId], references: [id])
+
+  @@index([companyId])
+  @@map("recruiter_detail")
+}
+
+model Job {
+  id              String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  companyId       String   @map("company_id") @db.Uuid
+  title           String
+  description     String
+  location        String
+  // Packages are INR per year.
+  minPackage      Decimal  @map("min_package") @db.Decimal(12, 2)
+  maxPackage      Decimal  @map("max_package") @db.Decimal(12, 2)
+  minCgpa         Decimal  @default(0) @map("min_cgpa") @db.Decimal(4, 2)
+  // Empty list means every branch is eligible.
+  allowedBranches String[] @default([]) @map("allowed_branches")
+  createdBy       String   @map("created_by") @db.Uuid
+  createdAt       DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  company Company @relation(fields: [companyId], references: [id])
+  creator Profile @relation(fields: [createdBy], references: [id])
+  drives  Drive[]
+
+  @@index([companyId])
+  @@map("job")
+}
+
+model Drive {
+  id         String      @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  jobId      String      @map("job_id") @db.Uuid
+  collegeId  String      @map("college_id") @db.Uuid
+  status     DriveStatus @default(REQUESTED)
+  driveDate  DateTime?   @map("drive_date") @db.Date
+  approvedBy String?     @map("approved_by") @db.Uuid
+  createdAt  DateTime    @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  job          Job           @relation(fields: [jobId], references: [id])
+  college      College       @relation(fields: [collegeId], references: [id])
+  approver     Profile?      @relation(fields: [approvedBy], references: [id])
+  applications Application[]
+
+  @@index([jobId])
+  @@index([collegeId])
+  @@map("drive")
+}
+
+model Application {
+  id        String            @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  driveId   String            @map("drive_id") @db.Uuid
+  studentId String            @map("student_id") @db.Uuid
+  status    ApplicationStatus @default(APPLIED)
+  appliedAt DateTime          @default(now()) @map("applied_at") @db.Timestamptz(3)
+
+  drive   Drive              @relation(fields: [driveId], references: [id])
+  student Profile            @relation(fields: [studentId], references: [id])
+  events  ApplicationEvent[]
+  offer   Offer?
+
+  @@unique([driveId, studentId])
+  @@index([studentId])
+  @@map("application")
+}
+
+model ApplicationEvent {
+  id            String             @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  applicationId String             @map("application_id") @db.Uuid
+  // Null only for the event that creates the application.
+  fromStatus    ApplicationStatus? @map("from_status")
+  toStatus      ApplicationStatus  @map("to_status")
+  actorId       String             @map("actor_id") @db.Uuid
+  at            DateTime           @default(now()) @db.Timestamptz(3)
+
+  application Application @relation(fields: [applicationId], references: [id])
+  actor       Profile     @relation(fields: [actorId], references: [id])
+
+  @@index([applicationId, at])
+  @@map("application_event")
+}
+
+model Offer {
+  id            String      @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  applicationId String      @unique @map("application_id") @db.Uuid
+  // INR per year.
+  package       Decimal     @db.Decimal(12, 2)
+  joiningDate   DateTime    @map("joining_date") @db.Date
+  status        OfferStatus @default(OPEN)
+  createdAt     DateTime    @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  application Application @relation(fields: [applicationId], references: [id])
+
+  @@map("offer")
+}
+
+// No names, emails or ids of people, by design.
+model UsageEvent {
+  id          String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  at          DateTime @default(now()) @db.Timestamptz(3)
+  eventName   String   @map("event_name")
+  role        Role?
+  route       String
+  sessionHash String   @map("session_hash")
+
+  @@index([at])
+  @@map("usage_event")
+}
+
+model AuditLog {
+  id       String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  at       DateTime @default(now()) @db.Timestamptz(3)
+  // Null for actions taken by the system (seed, scheduled jobs).
+  actorId  String?  @map("actor_id") @db.Uuid
+  action   String
+  entity   String
+  entityId String   @map("entity_id")
+  // Personal data must be masked before it is written here.
+  details  Json     @default("{}")
+
+  actor Profile? @relation(fields: [actorId], references: [id])
+
+  @@index([entity, entityId])
+  @@map("audit_log")
+}
+
+// The anonymised OpenML 43307 placement cohort (DECISIONS D7). Read-only, no names.
+model CohortRecord {
+  id             String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  collegeId      String   @map("college_id") @db.Uuid
+  // Row number in the source file, kept for traceability.
+  sourceRowNo    Int      @unique @map("source_row_no")
+  gender         String
+  sscPercent     Decimal  @map("ssc_percent") @db.Decimal(5, 2)
+  sscBoard       String   @map("ssc_board")
+  hscPercent     Decimal  @map("hsc_percent") @db.Decimal(5, 2)
+  hscBoard       String   @map("hsc_board")
+  hscStream      String   @map("hsc_stream")
+  degreePercent  Decimal  @map("degree_percent") @db.Decimal(5, 2)
+  degreeType     String   @map("degree_type")
+  workExperience Boolean  @map("work_experience")
+  etestPercent   Decimal  @map("etest_percent") @db.Decimal(5, 2)
+  specialisation String
+  mbaPercent     Decimal  @map("mba_percent") @db.Decimal(5, 2)
+  placed         Boolean
+  // INR per year; null when not placed.
+  salary         Decimal? @db.Decimal(12, 2)
+
+  college College @relation(fields: [collegeId], references: [id])
+
+  @@index([collegeId])
+  @@map("cohort_record")
+}

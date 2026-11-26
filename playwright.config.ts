@@ -12,7 +12,7 @@ export default defineConfig({
     baseURL: `http://localhost:${PORT}`,
     trace: "on-first-retry",
   },
-  // Phone, tablet and laptop widths (PLAN.md section 8).
+  // Phone, tablet and laptop widths.
   projects: [
     { name: "phone", use: { ...devices["Pixel 7"] } },
     { name: "tablet", use: { ...devices["Desktop Chrome"], viewport: { width: 820, height: 1180 } } },
