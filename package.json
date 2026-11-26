@@ -21,11 +21,15 @@
     "benchmarks:compare": "tsx scripts/seed/compare-benchmarks.ts",
     "benchmarks:check": "tsx scripts/seed/check-benchmarks.ts",
     "benchmarks:record-spotcheck": "tsx scripts/seed/record-spotcheck.ts",
-    "seed": "tsx scripts/seed/seed.ts"
+    "seed": "tsx scripts/seed/seed.ts",
+    "supabase:start": "supabase start -x imgproxy,vector,supavisor,postgres-meta,mailpit",
+    "supabase:stop": "supabase stop"
   },
   "dependencies": {
     "@prisma/adapter-pg": "7.10.1",
     "@prisma/client": "7.10.1",
+    "@supabase/ssr": "0.12.7",
+    "@supabase/supabase-js": "2.119.0",
     "next": "16.4.6",
     "pg": "8.23.1",
     "react": "19.3.0",
@@ -48,6 +52,7 @@
     "eslint-config-prettier": "10.1.8",
     "prettier": "3.10.1",
     "prisma": "7.10.1",
+    "supabase": "3.1.0",
     "tailwindcss": "4.3.3",
     "tsx": "4.23.15",
     "typescript": "5.9.3",
