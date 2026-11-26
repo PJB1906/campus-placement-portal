@@ -1,15 +1,15 @@
 /**
- * Core of the safe migration runner (PLAN.md section 5, DECISIONS D6).
+ * Core of the safe migration runner (docs/DECISIONS.md D6, D12).
  *
  * applyMigration: one explicit transaction that checks the ledger, runs migration.sql, records it,
- *   runs the NOTES.md verify queries and confirms existing tables kept their row counts.
+ *   runs the NOTES.md verify queries (read-only) and confirms existing tables kept their row counts.
  *   Any failure rolls everything back, so a migration is never half-applied.
  * checkMigration: a full dry run on a throwaway local database: replay earlier migrations,
  *   apply, run rollback.sql, confirm the schema is exactly as before, then apply again.
  */
 import { createHash } from "node:crypto";
 import type { Client } from "pg";
-import { findDestructiveStatements, type Finding } from "./destructive-sql";
+import { findDestructiveStatements, splitStatements, type Finding } from "./destructive-sql";
 import type { Migration } from "./migrations";
 import { createThrowawayDatabase } from "./throwaway-db";
 
@@ -23,27 +23,23 @@ const LEDGER_SETUP = `
   )`;
 // Any fixed number: makes two runners on the same database wait for each other.
 const LOCK_KEY = 74_130_291;
+const TRANSACTION_CONTROL = new Set(["BEGIN", "COMMIT", "ROLLBACK", "END", "ABORT", "START", "SAVEPOINT", "RELEASE"]);
 
 export type ApplyResult = { status: "applied" | "already-applied"; rowCounts: Record<string, number> };
 export type CheckReport = { ok: true; steps: string[]; findings: Finding[] };
 
 /** Statements Postgres cannot run inside our transaction, or that would end it early. */
 function refuseTransactionControl(m: Migration): void {
-  const code = m.sql
-    .replace(/--[^\n]*/g, " ")
-    .replace(/\/\*[\s\S]*?\*\//g, " ")
-    .replace(/'(?:[^']|'')*'/g, "''")
-    .replace(/\$([A-Za-z_]\w*)?\$[\s\S]*?\$\1\$/g, " ");
-  for (const raw of code.split(";")) {
-    const statement = raw.trim().toUpperCase();
-    if (/^(BEGIN|COMMIT|ROLLBACK|END|START\s+TRANSACTION|SAVEPOINT|RELEASE)\b/.test(statement)) {
+  for (const s of splitStatements(m.sql)) {
+    if (TRANSACTION_CONTROL.has(s.firstWord)) {
       throw new Error(
-        `Migration ${m.name} controls transactions itself ("${statement.split(/\s/)[0]}"). Remove it; the runner wraps the file in one transaction.`,
+        `Migration ${m.name} line ${s.line}: "${s.firstWord}" controls the transaction. ` +
+          `Remove it; the runner wraps the whole file in one transaction.`,
       );
     }
-    if (/\bCONCURRENTLY\b/.test(statement)) {
+    if (/\bCONCURRENTLY\b/i.test(s.code)) {
       throw new Error(
-        `Migration ${m.name} uses CONCURRENTLY, which cannot run inside a transaction. Use a plain CREATE INDEX.`,
+        `Migration ${m.name} line ${s.line}: CONCURRENTLY cannot run inside a transaction. Use a plain CREATE INDEX.`,
       );
     }
   }
@@ -63,12 +59,21 @@ export async function publicRowCounts(client: Client): Promise<Record<string, nu
   return counts;
 }
 
+/**
+ * Runs the NOTES.md verify queries in read-only mode. Must be called inside a transaction:
+ * a savepoint switches to read-only for the queries and is rolled back afterwards, so a verify
+ * query can never change anything, even in the middle of applying a migration.
+ */
 export async function runVerifyQueries(client: Client, m: Migration): Promise<void> {
+  await client.query("savepoint msafe_verify");
+  await client.query("set local transaction_read_only = on");
   for (const query of m.verifyQueries) {
     const res = await client.query({ text: query, rowMode: "array" });
     const value = (res.rows[0] as unknown[] | undefined)?.[0];
     if (value !== true) throw new Error(`Migration ${m.name}: verify query did not return true: ${query}`);
   }
+  await client.query("rollback to savepoint msafe_verify");
+  await client.query("release savepoint msafe_verify");
 }
 
 export async function applyMigration(client: Client, m: Migration, earlier: Migration[]): Promise<ApplyResult> {
@@ -85,13 +90,15 @@ export async function applyMigration(client: Client, m: Migration, earlier: Migr
     for (const e of earlier) {
       const recorded = ledger.get(e.name);
       if (recorded === undefined) throw new Error(`Earlier migration ${e.name} has not been applied yet.`);
-      if (recorded !== e.checksum)
+      if (recorded !== e.checksum) {
         throw new Error(`Migration ${e.name} was changed after it was applied (checksum differs).`);
+      }
     }
     const recorded = ledger.get(m.name);
     if (recorded !== undefined) {
-      if (recorded !== m.checksum)
+      if (recorded !== m.checksum) {
         throw new Error(`Migration ${m.name} was changed after it was applied (checksum differs).`);
+      }
       await client.query("commit");
       return { status: "already-applied", rowCounts: await publicRowCounts(client) };
     }
@@ -116,7 +123,11 @@ export async function applyMigration(client: Client, m: Migration, earlier: Migr
   }
 }
 
-/** A hash of everything in the public schema: columns, constraints, indexes, enums, views, functions. */
+/**
+ * A hash of the public schema: columns, constraints, indexes, enums, views, functions, tables and
+ * sequences with their row-level security flags, policies, triggers and table grants.
+ * Not covered: comments, extensions and other schemas.
+ */
 export async function schemaFingerprint(client: Client): Promise<string> {
   const queries = [
     `select table_name, column_name, data_type, udt_name, is_nullable, column_default
@@ -130,6 +141,17 @@ export async function schemaFingerprint(client: Client): Promise<string> {
     `select table_name, view_definition from information_schema.views where table_schema = 'public' order by 1`,
     `select proname, pg_get_function_identity_arguments(oid) as args
        from pg_proc where pronamespace = 'public'::regnamespace order by 1, 2`,
+    `select relname, relkind, relrowsecurity, relforcerowsecurity
+       from pg_class where relnamespace = 'public'::regnamespace and relkind in ('r', 'p', 'S', 'v', 'm') order by 1`,
+    `select c.relname, p.polname, p.polcmd, p.polpermissive,
+            pg_get_expr(p.polqual, p.polrelid) as qual, pg_get_expr(p.polwithcheck, p.polrelid) as with_check
+       from pg_policy p join pg_class c on c.oid = p.polrelid
+       where c.relnamespace = 'public'::regnamespace order by 1, 2`,
+    `select c.relname, t.tgname, pg_get_triggerdef(t.oid) as def
+       from pg_trigger t join pg_class c on c.oid = t.tgrelid
+       where c.relnamespace = 'public'::regnamespace and not t.tgisinternal order by 1, 2`,
+    `select table_name, grantee, privilege_type
+       from information_schema.role_table_grants where table_schema = 'public' order by 1, 2, 3`,
   ];
   const parts = [];
   for (const q of queries) parts.push((await client.query(q)).rows);
@@ -150,7 +172,8 @@ export async function checkMigration(
   if (findings.length > 0 && !options.allowDestructive) {
     const list = findings.map((f) => `${f.kind} at line ${f.line}`).join(", ");
     throw new Error(
-      `Migration ${name} contains destructive SQL (${list}). It needs the destructive-approved label and a written reason.`,
+      `Migration ${name} contains destructive SQL (${list}). It needs the destructive-approved label, ` +
+        `a "Destructive change reason:" line in NOTES.md, and --allow-destructive.`,
     );
   }
 
@@ -178,7 +201,8 @@ export async function checkMigration(
 
     if ((await schemaFingerprint(db.client)) !== before) {
       throw new Error(
-        `Rollback did not restore the schema for ${name}: something the migration created is still there, or something extra was removed.`,
+        `Rollback did not restore the schema for ${name}: something the migration created is still there, ` +
+          `or something extra was removed.`,
       );
     }
     steps.push("schema restored");

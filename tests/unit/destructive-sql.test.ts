@@ -1,15 +1,18 @@
 import { describe, expect, it } from "vitest";
-import { findDestructiveStatements } from "../../scripts/lib/destructive-sql";
+import { findDestructiveStatements, type FindingKind } from "../../scripts/lib/destructive-sql";
 
-// Expected findings are written by hand from the migration-safety acceptance criteria (PLAN section 5).
-// Table and column names are made up.
+// Expected findings are written by hand from the migration-safety acceptance criteria (migration rules).
+// Table and column names are made up. Review-found cases (RENAME, type changes, CTEs) are in
+// destructive-sql-review.test.ts.
 
-type Kind = "DROP" | "TRUNCATE" | "ALTER_DROP" | "DELETE_WITHOUT_WHERE" | "UPDATE_WITHOUT_WHERE";
+type Kind = FindingKind;
 
 const KEYWORD: Record<Kind, string> = {
   DROP: "drop",
   TRUNCATE: "truncate",
   ALTER_DROP: "drop",
+  RENAME: "rename",
+  ALTER_COLUMN_TYPE: "type",
   DELETE_WITHOUT_WHERE: "delete",
   UPDATE_WITHOUT_WHERE: "update",
 };

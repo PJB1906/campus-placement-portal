@@ -35,11 +35,16 @@ jobs:
       - run: npm test
       - name: Migration guard
         env:
-          ALLOW_DESTRUCTIVE: ${{ contains(github.event.pull_request.labels.*.name, 'destructive-approved') }}
+          # On pull requests: the destructive-approved label. On pushes to main (which only come from
+          # approved PRs): allowed, but the migration still needs a written reason in its NOTES.md.
+          ALLOW_DESTRUCTIVE: ${{ github.event_name == 'push' || contains(github.event.pull_request.labels.*.name, 'destructive-approved') }}
           BASE_REF: ${{ github.base_ref }}
+          BEFORE_SHA: ${{ github.event.before }}
         run: |
           if [ -n "$BASE_REF" ]; then
             npm run check:migrations -- --changed-since "origin/$BASE_REF"
+          elif [ -n "$BEFORE_SHA" ] && [ "$BEFORE_SHA" != "0000000000000000000000000000000000000000" ]; then
+            npm run check:migrations -- --changed-since "$BEFORE_SHA"
           else
             npm run check:migrations
           fi

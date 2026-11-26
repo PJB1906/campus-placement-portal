@@ -1,30 +1,41 @@
 /**
- * Finds destructive statements in a migration (PLAN.md section 5, rule 4):
- * DROP, TRUNCATE, ALTER ... DROP, and DELETE / UPDATE without WHERE.
+ * Finds destructive statements in a migration (migration rules: additive only).
+ * Reports DROP, TRUNCATE, ALTER ... DROP, RENAME, column type changes, and DELETE / UPDATE
+ * without a top-level WHERE (including inside WITH clauses).
  *
  * Comments, quoted strings and quoted identifiers are ignored. Dollar-quoted bodies
- * ($$ ... $$, $tag$ ... $tag$) are scanned too, because a DO block or a function can hide a DROP.
+ * ($$ ... $$, $tag$ ... $tag$) are scanned too, because a DO block or a function can hide a DROP,
+ * and so are string literals passed to EXECUTE inside them.
  * It is a guard, not a parser: when in doubt it reports, and a reviewer decides.
+ *
+ * `splitStatements` is the one SQL splitter used by every script in this folder.
  */
 
-export type FindingKind = "DROP" | "TRUNCATE" | "ALTER_DROP" | "DELETE_WITHOUT_WHERE" | "UPDATE_WITHOUT_WHERE";
+export type FindingKind =
+  "DROP" | "TRUNCATE" | "ALTER_DROP" | "RENAME" | "ALTER_COLUMN_TYPE" | "DELETE_WITHOUT_WHERE" | "UPDATE_WITHOUT_WHERE";
 
 export type Finding = { kind: FindingKind; line: number; statement: string };
 
+/** One top-level statement. `code` is the masked text (comments, strings, identifiers blanked). */
+export type Statement = { code: string; raw: string; offset: number; line: number; firstWord: string };
+
 type Span = { start: number; end: number };
+type Masked = { code: string; bodies: Span[]; strings: Span[] };
 type Located = Finding & { offset: number };
 
 const DOLLAR_TAG = /^\$([A-Za-z_][A-Za-z0-9_]*)?\$/;
-const BODY_KEYWORD = /\b(DROP|TRUNCATE|ALTER|DELETE|UPDATE)\b/i;
+const BODY_KEYWORD = /\b(DROP|TRUNCATE|ALTER|DELETE|UPDATE|WITH)\b/gi;
 
 /**
- * Returns `code`: the same text with comments, strings and quoted identifiers replaced by spaces
- * (newlines kept, so offsets and line numbers still match), plus the spans of dollar-quoted bodies,
- * which are also blanked in `code` and scanned separately.
+ * Returns the same text with comments, strings and quoted identifiers replaced by spaces
+ * (newlines kept, so offsets and line numbers still match). Dollar-quoted bodies are blanked
+ * too; their spans are returned so they can be scanned separately. String spans are returned
+ * so literals passed to EXECUTE can be scanned.
  */
-function mask(sql: string): { code: string; bodies: Span[] } {
+function mask(sql: string): Masked {
   const out = sql.split("");
   const bodies: Span[] = [];
+  const strings: Span[] = [];
   const blank = (from: number, to: number) => {
     for (let k = from; k < to; k++) if (out[k] !== "\n" && out[k] !== "\r") out[k] = " ";
   };
@@ -65,6 +76,7 @@ function mask(sql: string): { code: string; bodies: Span[] } {
           break;
         } else j++;
       }
+      strings.push({ start: i + 1, end: Math.max(i + 1, j - 1) });
       blank(i, j);
       i = j;
     } else if (c === '"') {
@@ -92,7 +104,7 @@ function mask(sql: string): { code: string; bodies: Span[] } {
       i = end;
     } else i++;
   }
-  return { code: out.join(""), bodies };
+  return { code: out.join(""), bodies, strings };
 }
 
 function lineAt(text: string, offset: number): number {
@@ -101,20 +113,8 @@ function lineAt(text: string, offset: number): number {
   return line;
 }
 
-/** Classifies one statement whose masked text starts at its first keyword. */
-function classify(code: string): FindingKind | null {
-  const first = /^[A-Za-z]+/.exec(code)?.[0]?.toUpperCase();
-  const has = (word: string) => new RegExp(`\\b${word}\\b`, "i").test(code);
-  if (first === "DROP") return "DROP";
-  if (first === "TRUNCATE") return "TRUNCATE";
-  if (first === "ALTER" && has("DROP")) return "ALTER_DROP";
-  if (first === "DELETE" && !has("WHERE")) return "DELETE_WITHOUT_WHERE";
-  if (first === "UPDATE" && !has("WHERE")) return "UPDATE_WITHOUT_WHERE";
-  return null;
-}
-
 /** Splits masked code on `;` and yields each piece with its offset. */
-function* statements(code: string): Generator<{ text: string; offset: number }> {
+function* pieces(code: string): Generator<{ text: string; offset: number }> {
   let start = 0;
   for (let k = 0; k <= code.length; k++) {
     if (k === code.length || code[k] === ";") {
@@ -124,26 +124,118 @@ function* statements(code: string): Generator<{ text: string; offset: number }> 
   }
 }
 
+/** Top-level statements of `sql`, skipping empty ones and comment-only ones. */
+export function splitStatements(sql: string): Statement[] {
+  const { code } = mask(sql);
+  const result: Statement[] = [];
+  for (const { text, offset } of pieces(code)) {
+    const lead = text.search(/\S/);
+    if (lead === -1) continue;
+    const start = offset + lead;
+    result.push({
+      code: text.slice(lead),
+      raw: sql.slice(start, offset + text.length).trim(),
+      offset: start,
+      line: lineAt(sql, start),
+      firstWord: (/^[A-Za-z]+/.exec(text.slice(lead))?.[0] ?? "").toUpperCase(),
+    });
+  }
+  return result;
+}
+
+/** The text with everything inside parentheses blanked, so only top-level words remain. */
+function topLevel(code: string): string {
+  let depth = 0;
+  let out = "";
+  for (const ch of code) {
+    if (ch === "(") depth++;
+    out += depth > 0 ? " " : ch;
+    if (ch === ")") depth = Math.max(0, depth - 1);
+  }
+  return out;
+}
+
+/** The text from the start up to the ")" that closes the group it sits in (or the end). */
+function untilGroupCloses(code: string): string {
+  let depth = 0;
+  for (let k = 0; k < code.length; k++) {
+    if (code[k] === "(") depth++;
+    else if (code[k] === ")") {
+      if (depth === 0) return code.slice(0, k);
+      depth--;
+    }
+  }
+  return code;
+}
+
+const isUpsertUpdate = (before: string) => /\bDO\s+$/i.test(before);
+
+/** Classifies masked text that starts with a keyword. Returns [relative offset, kind] pairs. */
+function classify(code: string): Array<[number, FindingKind]> {
+  const first = (/^[A-Za-z]+/.exec(code)?.[0] ?? "").toUpperCase();
+  const has = (pattern: RegExp) => pattern.test(code);
+  if (first === "DROP") return [[0, "DROP"]];
+  if (first === "TRUNCATE") return [[0, "TRUNCATE"]];
+  if (first === "ALTER") {
+    if (has(/\bDROP\b/i)) return [[0, "ALTER_DROP"]];
+    if (has(/\bRENAME\b/i)) return [[0, "RENAME"]];
+    if (has(/\bALTER\s+COLUMN\b[^,]*?\b(SET\s+DATA\s+)?TYPE\b/i)) return [[0, "ALTER_COLUMN_TYPE"]];
+    return [];
+  }
+  if (first === "DELETE" || first === "UPDATE") {
+    // Only a WHERE outside parentheses limits the rows; one inside a subquery does not.
+    if (/\bWHERE\b/i.test(topLevel(code))) return [];
+    return [[0, first === "DELETE" ? "DELETE_WITHOUT_WHERE" : "UPDATE_WITHOUT_WHERE"]];
+  }
+  if (first === "WITH") {
+    // Data-modifying CTEs, and a DELETE/UPDATE after the WITH list, are judged on their own.
+    const found: Array<[number, FindingKind]> = [];
+    for (const m of code.matchAll(/\b(DELETE|UPDATE)\b/gi)) {
+      const at = m.index ?? 0;
+      if (isUpsertUpdate(code.slice(0, at))) continue;
+      for (const [, kind] of classify(untilGroupCloses(code.slice(at)))) found.push([at, kind]);
+    }
+    return found;
+  }
+  return [];
+}
+
 /**
  * Scans `sql`. At top level a statement is judged by its first keyword. Inside a dollar-quoted
- * body (`inBody`), PL/pgSQL wraps statements in BEGIN/IF/LOOP, so each piece is judged from the
- * first destructive-looking keyword instead.
+ * body (`inBody`), PL/pgSQL wraps statements in BEGIN/IF/LOOP, so each piece is judged from
+ * each destructive-looking keyword instead.
  */
 function scan(sql: string, base: number, fullText: string, inBody: boolean): Located[] {
-  const { code, bodies } = mask(sql);
+  const { code, bodies, strings } = mask(sql);
   const found: Located[] = [];
-  for (const { text, offset } of statements(code)) {
-    const start = inBody ? text.search(BODY_KEYWORD) : text.search(/\S/);
-    if (start === -1) continue;
-    const kind = classify(text.slice(start));
-    if (!kind) continue;
-    const at = base + offset + start;
-    found.push({
-      kind,
-      offset: at,
-      line: lineAt(fullText, at),
-      statement: sql.slice(offset + start, offset + text.length).trim(),
-    });
+  const add = (at: number, kind: FindingKind, text: string) =>
+    found.push({ kind, offset: base + at, line: lineAt(fullText, base + at), statement: text.trim() });
+
+  for (const { text, offset } of pieces(code)) {
+    if (!inBody) {
+      const lead = text.search(/\S/);
+      if (lead === -1) continue;
+      for (const [rel, kind] of classify(text.slice(lead))) {
+        add(offset + lead + rel, kind, sql.slice(offset + lead, offset + text.length));
+      }
+      continue;
+    }
+    for (const m of text.matchAll(BODY_KEYWORD)) {
+      const at = m.index ?? 0;
+      if (isUpsertUpdate(text.slice(0, at))) continue;
+      for (const [rel, kind] of classify(text.slice(at))) {
+        add(offset + at + rel, kind, sql.slice(offset + at, offset + text.length));
+      }
+      break;
+    }
+  }
+  if (inBody) {
+    // EXECUTE 'DROP TABLE x' and EXECUTE format('DROP TABLE %I', ...): scan the literal as SQL.
+    for (const s of strings) {
+      if (/\bEXECUTE\s*(format\s*\(\s*)?$/i.test(code.slice(0, s.start - 1))) {
+        found.push(...scan(sql.slice(s.start, s.end).replace(/''/g, "'"), base + s.start, fullText, true));
+      }
+    }
   }
   for (const body of bodies) {
     found.push(...scan(sql.slice(body.start, body.end), base + body.start, fullText, true));

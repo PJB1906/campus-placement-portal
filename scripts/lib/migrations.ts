@@ -1,6 +1,6 @@
 /**
  * Reads migration folders: prisma/migrations/NNNN_name/{migration.sql, rollback.sql, NOTES.md}.
- * Every folder must have all three files (CLAUDE.md hard rule).
+ * Every folder must have all three files (migration rules, see docs/DECISIONS.md D6).
  */
 import { createHash } from "node:crypto";
 import { existsSync, readdirSync, readFileSync, statSync } from "node:fs";
@@ -20,11 +20,27 @@ export type Migration = {
 const FOLDER_NAME = /^\d{4}_[a-z0-9_]+$/;
 const REQUIRED_FILES = ["migration.sql", "rollback.sql", "NOTES.md"] as const;
 
+// Words that change data or schema. Verify queries must only read; they also run read-only.
+const WRITE_WORDS =
+  /\b(insert|update|delete|merge|drop|alter|create|truncate|grant|revoke|copy|call|do|vacuum|lock|reindex|cluster|refresh|comment)\b/i;
+
+/** Throws unless `query` is one read-only SELECT (or WITH ... SELECT) statement. */
+function assertReadOnlyQuery(query: string): void {
+  const code = query.replace(/'(?:[^']|'')*'/g, "''");
+  let problem: string | null = null;
+  if (!/^\s*(select|with)\b/i.test(code)) problem = "must start with SELECT or WITH";
+  else if (code.includes(";")) problem = "must be a single statement (no ;)";
+  else if (WRITE_WORDS.test(code)) problem = `must only read data (found "${WRITE_WORDS.exec(code)?.[1]}")`;
+  if (problem) throw new Error(`Unsafe verify query: it ${problem}: ${query}`);
+}
+
 export function parseVerifyQueries(notes: string): string[] {
-  return notes
+  const queries = notes
     .split(/\r?\n/)
     .map((line) => /^\s*--\s*verify:\s*(.+?)\s*$/i.exec(line)?.[1])
     .filter((q): q is string => Boolean(q));
+  queries.forEach(assertReadOnlyQuery);
+  return queries;
 }
 
 export function migrationFromParts(parts: {

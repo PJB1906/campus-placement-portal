@@ -1,4 +1,4 @@
-// The safe migration runner (PLAN.md section 5, DECISIONS D6).
+// The safe migration runner (docs/DECISIONS.md D6, D12).
 // Each test uses its own throwaway database on the local Docker / CI Postgres server.
 import { mkdtempSync, writeFileSync, mkdirSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
@@ -149,19 +149,23 @@ describe("applyMigration", () => {
     expect(await tableExists(db, "second_thing")).toBe(false);
   });
 
-  it.each(["begin;", "COMMIT;", "rollback;", "create index concurrently i on widget (label);"])(
-    "refuses SQL that controls transactions itself: %s",
-    async (statement) => {
-      const m = migrationFromParts({
-        name: "0001_txn",
-        sql: `create table t (id int);\n${statement}`,
-        rollbackSql: `drop table t;`,
-        notes: "-- verify: select true",
-      });
-      await expect(applyMigration(db.client, m, [])).rejects.toThrow(/transaction|concurrently/i);
-      expect(await tableExists(db, "t")).toBe(false);
-    },
-  );
+  it.each([
+    "begin;",
+    "COMMIT;",
+    "rollback;",
+    "create index concurrently i on widget (label);",
+    // A "--" inside a string must not hide the COMMIT that follows it.
+    "insert into t values (1); select '--'; commit;",
+  ])("refuses SQL that controls transactions itself: %s", async (statement) => {
+    const m = migrationFromParts({
+      name: "0001_txn",
+      sql: `create table t (id int);\n${statement}`,
+      rollbackSql: `drop table t;`,
+      notes: "-- verify: select true",
+    });
+    await expect(applyMigration(db.client, m, [])).rejects.toThrow(/transaction|concurrently/i);
+    expect(await tableExists(db, "t")).toBe(false);
+  });
 });
 
 describe("checkMigration (dry run on a throwaway database)", () => {
@@ -213,6 +217,43 @@ describe("checkMigration (dry run on a throwaway database)", () => {
       expect(after.rows[0].n).toBe(before.rows[0].n);
     } finally {
       await admin.drop();
+    }
+  });
+
+  it.each([
+    ["enabling row-level security", "alter table fp_rls enable row level security"],
+    ["adding a policy", "alter table fp_rls enable row level security; create policy p on fp_rls using (true)"],
+    [
+      "adding a trigger",
+      "create function fp_fn() returns trigger language plpgsql as $$ begin return new; end $$; create trigger fp_t before insert on fp_rls for each row execute function fp_fn()",
+    ],
+    ["adding a sequence", "create sequence fp_seq"],
+  ])("fingerprint changes when %s", async (_label, sql) => {
+    const db = await freshDatabase();
+    try {
+      await db.client.query(`create table fp_rls (id int)`);
+      const before = await schemaFingerprint(db.client);
+      await db.client.query(sql);
+      expect(await schemaFingerprint(db.client)).not.toBe(before);
+    } finally {
+      await db.drop();
+    }
+  });
+
+  it("runs verify queries read-only, even inside the apply transaction", async () => {
+    const db = await freshDatabase();
+    try {
+      // nextval() writes to a sequence; a read-only verify must refuse it and roll everything back.
+      const sneaky = migrationFromParts({
+        name: "0001_sneaky_verify",
+        sql: `create sequence counter;`,
+        rollbackSql: `drop sequence counter;`,
+        notes: "-- verify: select nextval('counter') > 0",
+      });
+      await expect(applyMigration(db.client, sneaky, [])).rejects.toThrow(/read-only/i);
+      expect(await ledgerNames(db)).toEqual([]);
+    } finally {
+      await db.drop();
     }
   });
 
