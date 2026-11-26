@@ -5,7 +5,8 @@ services:
     image: postgres:17
     environment:
       POSTGRES_USER: postgres
-      POSTGRES_PASSWORD: postgres
+      # No password: the port is bound to 127.0.0.1 and the data is throwaway.
+      POSTGRES_HOST_AUTH_METHOD: trust
       POSTGRES_DB: placement_test
     ports:
       - "127.0.0.1:54329:5432"
