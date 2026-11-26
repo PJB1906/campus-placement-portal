@@ -1,39 +1,8 @@
 // Roles in a private demo world (D16): onboarding, switching, role isolation and world isolation.
 // Runs against the local Supabase stack. All names are synthetic.
 // Next.js keeps recently visited pages mounted but hidden, so page-level lookups use visible: true.
-import { expect, test, type Page } from "@playwright/test";
-
-async function startDemo(page: Page) {
-  await page.goto("/");
-  await page.getByRole("button", { name: "Try the demo" }).click();
-  await expect(page).toHaveURL(/\/onboarding$/);
-}
-
-async function createOfficer(page: Page, college = "Sunrise College") {
-  const section = page.getByRole("region", { name: "Placement officer" });
-  await section.getByLabel("Your display name").fill("Test Officer");
-  await section.getByLabel("College name").fill(college);
-  await section.getByLabel("City").fill("Pune");
-  await section.getByRole("button", { name: "Create officer role" }).click();
-  await expect(page).toHaveURL(/\/officer$/);
-}
-
-async function createStudent(page: Page) {
-  await page.goto("/onboarding");
-  const section = page.getByRole("region", { name: "Student" });
-  await section.getByLabel("Your display name").fill("Test Student");
-  await section.getByRole("button", { name: "Create student role" }).click();
-  await expect(page).toHaveURL(/\/student$/);
-}
-
-async function createRecruiter(page: Page) {
-  await page.goto("/onboarding");
-  const section = page.getByRole("region", { name: "Recruiter" });
-  await section.getByLabel("Your display name").fill("Test Recruiter");
-  await section.getByLabel("Company name").fill("Example Labs");
-  await section.getByRole("button", { name: "Create recruiter role" }).click();
-  await expect(page).toHaveURL(/\/recruiter$/);
-}
+import { expect, test } from "@playwright/test";
+import { createOfficer, createRecruiter, createStudent, startDemo } from "./demo-steps";
 
 const SECTION: Record<string, string> = { officer: "Placement officer", recruiter: "Recruiter", student: "Student" };
 
