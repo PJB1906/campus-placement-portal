@@ -2,8 +2,12 @@
 /**
  * A form wired to a server action through useActionState. Shows the action's message and any
  * field errors (with the field's label) after submitting.
+ *
+ * React resets a form after its action runs, which would wipe what the visitor typed when the
+ * server rejects it. So with JavaScript on, submit goes through a transition instead (no reset);
+ * without JavaScript the plain form action still works.
  */
-import { useActionState, type ReactNode } from "react";
+import { startTransition, useActionState, type FormEvent, type ReactNode } from "react";
 import type { ActionState } from "@/lib/auth/action-core";
 
 const IDLE: ActionState = { status: "idle" };
@@ -22,8 +26,14 @@ export function ActionForm({
   const [state, formAction, pending] = useActionState(action, IDLE);
   const fieldErrors = state.status === "error" ? Object.entries(state.fieldErrors ?? {}) : [];
 
+  function submitKeepingInput(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    const data = new FormData(event.currentTarget);
+    startTransition(() => formAction(data));
+  }
+
   return (
-    <form action={formAction} className="flex flex-col gap-3">
+    <form action={formAction} onSubmit={submitKeepingInput} className="flex flex-col gap-3">
       {children}
       {state.status === "error" && (
         <div role="alert" className="text-sm text-red-700 dark:text-red-400">

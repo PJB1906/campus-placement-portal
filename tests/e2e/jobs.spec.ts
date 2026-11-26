@@ -48,6 +48,9 @@ test("bad job input is explained and nothing is posted", async ({ page }) => {
   await expect(
     page.getByRole("alert").filter({ hasText: "Maximum package: The maximum package must be at least the minimum." }),
   ).toBeVisible();
+  // What the recruiter typed is still there to correct.
+  await expect(page.getByLabel("Job title")).toHaveValue("Graduate Engineer");
+  await expect(page.getByLabel("Maximum package")).toHaveValue("600000");
   await page.goto("/recruiter");
   await expect(page.getByRole("region", { name: "Your jobs" })).toContainText("No jobs yet.");
 });
