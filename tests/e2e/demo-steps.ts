@@ -25,6 +25,24 @@ export async function createStudent(page: Page) {
   await expect(page).toHaveURL(/\/student$/);
 }
 
+/** Posts a job through the real form; ends on the new job's page (or on the form, if refused). */
+export async function postJob(
+  page: Page,
+  { title = "Graduate Engineer", minPackage = "600000", maxPackage = "900000" } = {},
+) {
+  await page.goto("/recruiter");
+  await page.getByRole("link", { name: "Post a job" }).click();
+  await expect(page).toHaveURL(/\/recruiter\/jobs\/new$/);
+  await page.getByLabel("Job title").fill(title);
+  await page.getByLabel("Description").fill("Build and test backend services with a small team.");
+  await page.getByLabel("Location").fill("Pune");
+  await page.getByLabel("Minimum package").fill(minPackage);
+  await page.getByLabel("Maximum package").fill(maxPackage);
+  await page.getByLabel("Minimum CGPA").fill("7");
+  await page.getByLabel("Computer Science").check();
+  await page.getByRole("button", { name: "Post job" }).click();
+}
+
 export async function createRecruiter(page: Page) {
   await page.goto("/onboarding");
   const section = page.getByRole("region", { name: "Recruiter" });

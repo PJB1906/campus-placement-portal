@@ -1,21 +1,7 @@
 // Recruiter jobs and drive requests (PR 3.1), against the local Supabase stack. Phase 3's "Done when":
 // a recruiter posts a job and requests a drive. All names are synthetic.
-import { expect, test, type Page } from "@playwright/test";
-import { createOfficer, createRecruiter, startDemo } from "./demo-steps";
-
-async function postJob(page: Page, { title = "Graduate Engineer", minPackage = "600000", maxPackage = "900000" } = {}) {
-  await page.goto("/recruiter");
-  await page.getByRole("link", { name: "Post a job" }).click();
-  await expect(page).toHaveURL(/\/recruiter\/jobs\/new$/);
-  await page.getByLabel("Job title").fill(title);
-  await page.getByLabel("Description").fill("Build and test backend services with a small team.");
-  await page.getByLabel("Location").fill("Pune");
-  await page.getByLabel("Minimum package").fill(minPackage);
-  await page.getByLabel("Maximum package").fill(maxPackage);
-  await page.getByLabel("Minimum CGPA").fill("7");
-  await page.getByLabel("Computer Science").check();
-  await page.getByRole("button", { name: "Post job" }).click();
-}
+import { expect, test } from "@playwright/test";
+import { createOfficer, createRecruiter, postJob, startDemo } from "./demo-steps";
 
 test("a recruiter posts a job and requests a drive", async ({ page }) => {
   await startDemo(page);

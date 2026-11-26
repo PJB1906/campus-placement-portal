@@ -1,0 +1,399 @@
+// Applicants, stage changes and offers (PR 3.2) against a database built from the real migrations.
+// Students can't apply until Phase 4, so applications are inserted here the way the apply flow will
+// write them (the row plus its APPLIED event). Drive approval is Phase 5, so drives are approved by
+// a direct update. The real exported actions are called as every role; only the request plumbing
+// is replaced (getActor, getPrisma, refresh). All data is synthetic.
+import { randomUUID } from "node:crypto";
+import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
+import type { PrismaClient } from "@/generated/prisma/client";
+import type { ApplicationStatus } from "@/generated/prisma/enums";
+import type { Actor } from "@/lib/auth/action-core";
+import { DomainError } from "@/lib/auth/action-core";
+import { createPrismaClient } from "@/lib/db";
+import { todayInIndia } from "@/lib/validation";
+import { runReconciliation } from "../../scripts/lib/reconcile";
+import type { ThrowawayDatabase } from "../../scripts/lib/throwaway-db";
+import { migratedDatabase } from "./helpers/db";
+
+const current = vi.hoisted(() => ({ prisma: null as unknown, actor: null as unknown }));
+vi.mock("@/lib/auth/actor", () => ({ getActor: async () => current.actor }));
+vi.mock("@/lib/db", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@/lib/db")>()),
+  getPrisma: () => current.prisma,
+}));
+vi.mock("next/cache", () => ({ refresh: vi.fn() }));
+
+const { createOfficer, createRecruiter, createStudent, listWorldColleges, loadActor } =
+  await import("@/lib/demo/world");
+const { createJob, listCompanyJobs, requestDrives } = await import("@/lib/demo/jobs");
+const { changeStage, listJobApplicants, makeOffer } = await import("@/lib/demo/applications");
+const actions = await import("@/app/actions/applications");
+
+let db: ThrowawayDatabase;
+let prisma: PrismaClient;
+
+const asha = randomUUID();
+const bala = randomUUID();
+const actor = {} as Record<"asha" | "bala", Record<"STUDENT" | "RECRUITER" | "OFFICER", Actor>>;
+const collegeOf = {} as Record<"asha" | "bala", string>;
+
+const JOB = {
+  title: "Graduate Engineer",
+  description: "Build and test backend services.",
+  location: "Pune",
+  minPackage: 600000,
+  maxPackage: 900000,
+  minCgpa: 0,
+  branches: [],
+};
+/** Sixty days from today in India: always inside the 12-month window. */
+const JOINING = new Date(Date.parse(todayInIndia()) + 60 * 86_400_000).toISOString().slice(0, 10);
+
+function form(fields: Record<string, string>): FormData {
+  const data = new FormData();
+  for (const [k, v] of Object.entries(fields)) data.append(k, v);
+  return data;
+}
+const IDLE = { status: "idle" } as const;
+const REFUSED = { status: "error", message: "Your current role can't do that." };
+
+async function expectDomainError(promise: Promise<unknown>, message: RegExp) {
+  await expect(promise).rejects.toBeInstanceOf(DomainError);
+  await expect(promise).rejects.toThrow(message);
+}
+
+/** A new job with an approved drive at the visitor's college, and their student's application to it. */
+async function applicationFor(
+  who: "asha" | "bala",
+  title = "Graduate Engineer",
+): Promise<{ jobId: string; id: string }> {
+  await createJob(prisma, actor[who].RECRUITER, { ...JOB, title });
+  const jobId = (await listCompanyJobs(prisma, actor[who].RECRUITER))[0]!.id; // newest first
+  await requestDrives(prisma, actor[who].RECRUITER, { jobId, collegeIds: [collegeOf[who]] });
+  const drive = await prisma.drive.update({
+    where: { id: (await prisma.drive.findFirstOrThrow({ where: { jobId } })).id },
+    data: { status: "APPROVED" }, // the officer's step (Phase 5)
+  });
+  const studentId = actor[who].STUDENT.profileId;
+  const id = await prisma.$transaction(async (tx) => {
+    const app = await tx.application.create({ data: { driveId: drive.id, studentId }, select: { id: true } });
+    await tx.applicationEvent.create({ data: { applicationId: app.id, toStatus: "APPLIED", actorId: studentId } });
+    return app.id;
+  });
+  return { jobId, id };
+}
+
+async function eventsOf(applicationId: string) {
+  const events = await prisma.applicationEvent.findMany({ where: { applicationId }, orderBy: { seq: "asc" } });
+  return events.map((e) => [e.fromStatus, e.toStatus, e.actorId]);
+}
+
+async function statusOf(applicationId: string): Promise<ApplicationStatus> {
+  return (await prisma.application.findUniqueOrThrow({ where: { id: applicationId } })).status;
+}
+
+/** Moves an application along the recruiter's path up to (and including) `to`. */
+async function moveTo(who: "asha" | "bala", id: string, to: "SHORTLISTED" | "INTERVIEWED") {
+  await changeStage(prisma, actor[who].RECRUITER, { applicationId: id, to: "SHORTLISTED" });
+  if (to === "INTERVIEWED") await changeStage(prisma, actor[who].RECRUITER, { applicationId: id, to: "INTERVIEWED" });
+}
+
+beforeAll(async () => {
+  db = await migratedDatabase();
+  prisma = createPrismaClient(db.url);
+  current.prisma = prisma;
+  for (const [who, id] of [
+    ["asha", asha],
+    ["bala", bala],
+  ] as const) {
+    await createOfficer(prisma, id, { fullName: "Test Officer", collegeName: "Sunrise College", city: "Pune" });
+    await createRecruiter(prisma, id, { fullName: "Test Recruiter", companyName: "Example Labs" });
+    const [college] = await listWorldColleges(prisma, id);
+    collegeOf[who] = college!.id;
+    await createStudent(prisma, id, { fullName: `Test Student ${who}`, collegeId: college!.id });
+    actor[who] = {
+      STUDENT: (await loadActor(prisma, id, "STUDENT"))!,
+      RECRUITER: (await loadActor(prisma, id, "RECRUITER"))!,
+      OFFICER: (await loadActor(prisma, id, "OFFICER"))!,
+    };
+  }
+});
+
+afterAll(async () => {
+  await prisma?.$disconnect();
+  await db?.drop();
+});
+
+beforeEach(() => {
+  current.actor = null;
+});
+
+describe("the applicant list", () => {
+  it("shows the applicants of the recruiter's own job with what the recruiter can do next", async () => {
+    const { jobId, id } = await applicationFor("asha");
+    const applicants = await listJobApplicants(prisma, actor.asha.RECRUITER, jobId);
+    expect(applicants).toEqual([
+      expect.objectContaining({
+        id,
+        studentName: "Test Student asha",
+        collegeName: "Sunrise College",
+        status: "APPLIED",
+        next: ["SHORTLISTED", "REJECTED"],
+        offer: null,
+      }),
+    ]);
+  });
+
+  it("never shows another visitor's applicants", async () => {
+    const { jobId } = await applicationFor("bala", "Private Role");
+    expect(await listJobApplicants(prisma, actor.asha.RECRUITER, jobId)).toBeNull();
+    expect(await listJobApplicants(prisma, actor.bala.RECRUITER, jobId)).toHaveLength(1);
+  });
+});
+
+describe("stage changes", () => {
+  it("shortlists through the state machine, writing the status and its event together", async () => {
+    const { id } = await applicationFor("asha");
+    const result = await changeStage(prisma, actor.asha.RECRUITER, { applicationId: id, to: "SHORTLISTED" });
+    expect(result).toEqual({ status: "ok", message: "Moved to Shortlisted." });
+    expect(await statusOf(id)).toBe("SHORTLISTED");
+    const student = actor.asha.STUDENT.profileId;
+    const recruiter = actor.asha.RECRUITER.profileId;
+    expect(await eventsOf(id)).toEqual([
+      [null, "APPLIED", student],
+      ["APPLIED", "SHORTLISTED", recruiter],
+    ]);
+    const audit = await prisma.auditLog.findFirstOrThrow({ where: { entity: "application", entityId: id } });
+    expect(audit).toMatchObject({ action: "application.stage", actorId: recruiter });
+    expect(audit.details).toEqual({ from: "APPLIED", to: "SHORTLISTED" });
+  });
+
+  it("rejects an applicant from any stage before an offer", async () => {
+    for (const stage of [null, "SHORTLISTED", "INTERVIEWED"] as const) {
+      const { id } = await applicationFor("asha");
+      if (stage) await moveTo("asha", id, stage);
+      await changeStage(prisma, actor.asha.RECRUITER, { applicationId: id, to: "REJECTED" });
+      expect(await statusOf(id)).toBe("REJECTED");
+    }
+  });
+
+  it.each([
+    ["skip shortlisting", [], "INTERVIEWED"],
+    ["go back a stage", ["SHORTLISTED", "INTERVIEWED"], "SHORTLISTED"],
+    ["move a rejected applicant", ["REJECTED"], "SHORTLISTED"],
+    ["reject after an offer", ["SHORTLISTED", "INTERVIEWED", "OFFER"], "REJECTED"],
+  ] as const)("refuses to %s and writes nothing", async (_label, path, to) => {
+    const { id } = await applicationFor("asha");
+    for (const step of path) {
+      if (step === "OFFER") {
+        await makeOffer(prisma, actor.asha.RECRUITER, {
+          applicationId: id,
+          offerPackage: 700000,
+          joiningDate: JOINING,
+        });
+      } else {
+        await changeStage(prisma, actor.asha.RECRUITER, { applicationId: id, to: step });
+      }
+    }
+    const before = { status: await statusOf(id), events: await eventsOf(id) };
+    await expectDomainError(changeStage(prisma, actor.asha.RECRUITER, { applicationId: id, to }), /can't move/);
+    expect({ status: await statusOf(id), events: await eventsOf(id) }).toEqual(before);
+  });
+
+  it("refuses a withdrawn application", async () => {
+    const { id } = await applicationFor("asha");
+    // The student's step (Phase 4), written the way it will be: status and event together.
+    await prisma.$transaction([
+      prisma.application.update({ where: { id }, data: { status: "WITHDRAWN" } }),
+      prisma.applicationEvent.create({
+        data: {
+          applicationId: id,
+          fromStatus: "APPLIED",
+          toStatus: "WITHDRAWN",
+          actorId: actor.asha.STUDENT.profileId,
+        },
+      }),
+    ]);
+    await expectDomainError(
+      changeStage(prisma, actor.asha.RECRUITER, { applicationId: id, to: "SHORTLISTED" }),
+      /can't move/,
+    );
+  });
+
+  it("does not let one visitor's recruiter touch another visitor's applicant", async () => {
+    const { id } = await applicationFor("bala");
+    await expectDomainError(
+      changeStage(prisma, actor.asha.RECRUITER, { applicationId: id, to: "REJECTED" }),
+      /not in your demo/,
+    );
+    await expectDomainError(
+      makeOffer(prisma, actor.asha.RECRUITER, { applicationId: id, offerPackage: 700000, joiningDate: JOINING }),
+      /not in your demo/,
+    );
+    await expectDomainError(
+      changeStage(prisma, actor.asha.RECRUITER, { applicationId: randomUUID(), to: "REJECTED" }),
+      /not in your demo/,
+    );
+    expect(await statusOf(id)).toBe("APPLIED");
+    expect(await eventsOf(id)).toHaveLength(1);
+  });
+
+  it("turns racing changes to one application into exactly one move", async () => {
+    for (let round = 0; round < 5; round++) {
+      const { id } = await applicationFor("asha");
+      const results = await Promise.allSettled([
+        changeStage(prisma, actor.asha.RECRUITER, { applicationId: id, to: "SHORTLISTED" }),
+        changeStage(prisma, actor.asha.RECRUITER, { applicationId: id, to: "SHORTLISTED" }),
+        changeStage(prisma, actor.asha.RECRUITER, { applicationId: id, to: "REJECTED" }),
+      ]);
+      expect(results.filter((r) => r.status === "fulfilled")).toHaveLength(1);
+      for (const r of results) if (r.status === "rejected") expect(r.reason).toBeInstanceOf(DomainError);
+      expect(await eventsOf(id)).toHaveLength(2);
+    }
+  });
+});
+
+describe("offers", () => {
+  it("creates the offer with the move to Offered, in one transaction", async () => {
+    const { jobId, id } = await applicationFor("asha");
+    await moveTo("asha", id, "INTERVIEWED");
+    const result = await makeOffer(prisma, actor.asha.RECRUITER, {
+      applicationId: id,
+      offerPackage: 750000,
+      joiningDate: JOINING,
+    });
+    expect(result).toEqual({ status: "ok", message: "Offer made." });
+    expect(await statusOf(id)).toBe("OFFERED");
+    const offer = await prisma.offer.findUniqueOrThrow({ where: { applicationId: id } });
+    expect(offer.status).toBe("OPEN");
+    expect(offer.package.toNumber()).toBe(750000);
+    expect(offer.joiningDate.toISOString().slice(0, 10)).toBe(JOINING);
+    expect((await eventsOf(id)).map(([from, to]) => [from, to])).toEqual([
+      [null, "APPLIED"],
+      ["APPLIED", "SHORTLISTED"],
+      ["SHORTLISTED", "INTERVIEWED"],
+      ["INTERVIEWED", "OFFERED"],
+    ]);
+    const [applicant] = (await listJobApplicants(prisma, actor.asha.RECRUITER, jobId))!;
+    expect(applicant).toMatchObject({
+      status: "OFFERED",
+      next: [],
+      offer: { offerPackage: 750000, joiningDate: JOINING, status: "OPEN" },
+    });
+    const audit = await prisma.auditLog.findFirstOrThrow({ where: { entity: "offer", entityId: offer.id } });
+    expect(audit.details).toEqual({ applicationId: id });
+  });
+
+  it.each([
+    ["below the job's range", 599999],
+    ["above the job's range", 900001],
+  ])("refuses a package %s and writes nothing", async (_label, offerPackage) => {
+    const { id } = await applicationFor("asha");
+    await moveTo("asha", id, "INTERVIEWED");
+    await expectDomainError(
+      makeOffer(prisma, actor.asha.RECRUITER, { applicationId: id, offerPackage, joiningDate: JOINING }),
+      /between ₹6,00,000 and ₹9,00,000/,
+    );
+    expect(await statusOf(id)).toBe("INTERVIEWED");
+    expect(await prisma.offer.count({ where: { applicationId: id } })).toBe(0);
+    expect(await eventsOf(id)).toHaveLength(3);
+  });
+
+  it("accepts the ends of the job's range", async () => {
+    for (const offerPackage of [600000, 900000]) {
+      const { id } = await applicationFor("asha");
+      await moveTo("asha", id, "INTERVIEWED");
+      await makeOffer(prisma, actor.asha.RECRUITER, { applicationId: id, offerPackage, joiningDate: JOINING });
+      expect(await statusOf(id)).toBe("OFFERED");
+    }
+  });
+
+  it("refuses an offer before the interview stage, writing no offer", async () => {
+    const { id } = await applicationFor("asha");
+    await expectDomainError(
+      makeOffer(prisma, actor.asha.RECRUITER, { applicationId: id, offerPackage: 700000, joiningDate: JOINING }),
+      /can't move/,
+    );
+    expect(await prisma.offer.count({ where: { applicationId: id } })).toBe(0);
+  });
+
+  it("turns racing offers into one offer and one event", async () => {
+    const { id } = await applicationFor("asha");
+    await moveTo("asha", id, "INTERVIEWED");
+    const input = { applicationId: id, offerPackage: 700000, joiningDate: JOINING };
+    const results = await Promise.allSettled([1, 2, 3].map(() => makeOffer(prisma, actor.asha.RECRUITER, input)));
+    expect(results.filter((r) => r.status === "fulfilled")).toHaveLength(1);
+    for (const r of results) if (r.status === "rejected") expect(r.reason).toBeInstanceOf(DomainError);
+    expect(await prisma.offer.count({ where: { applicationId: id } })).toBe(1);
+    expect(await eventsOf(id)).toHaveLength(4);
+  });
+
+  it("leaves the records reconciled after every flow in this file", async () => {
+    expect(await runReconciliation(db.client)).toEqual([]);
+  });
+});
+
+describe("the real application actions", () => {
+  it.each(["STUDENT", "OFFICER"] as const)(
+    "refuses stage changes and offers for a %s and changes nothing",
+    async (role) => {
+      const { id } = await applicationFor("asha");
+      const second = await applicationFor("asha");
+      await moveTo("asha", second.id, "INTERVIEWED");
+      current.actor = actor.asha[role];
+      expect(await actions.changeStageAction(IDLE, form({ applicationId: id, to: "SHORTLISTED" }))).toEqual(REFUSED);
+      expect(
+        await actions.makeOfferAction(
+          IDLE,
+          form({ applicationId: second.id, offerPackage: "700000", joiningDate: JOINING }),
+        ),
+      ).toEqual(REFUSED);
+      expect(await statusOf(id)).toBe("APPLIED");
+      expect(await statusOf(second.id)).toBe("INTERVIEWED");
+      expect(await prisma.offer.count({ where: { applicationId: second.id } })).toBe(0);
+    },
+  );
+
+  it("lets the recruiter move an applicant and make an offer through the actions", async () => {
+    const { id } = await applicationFor("asha");
+    current.actor = actor.asha.RECRUITER;
+    for (const to of ["SHORTLISTED", "INTERVIEWED"]) {
+      expect((await actions.changeStageAction(IDLE, form({ applicationId: id, to }))).status).toBe("ok");
+    }
+    const offered = await actions.makeOfferAction(
+      IDLE,
+      form({ applicationId: id, offerPackage: "800000", joiningDate: JOINING }),
+    );
+    expect(offered).toEqual({ status: "ok", message: "Offer made." });
+    expect(await statusOf(id)).toBe("OFFERED");
+  });
+
+  it("returns field errors for a bad offer, and a plain message for a refused move, writing nothing", async () => {
+    const { id } = await applicationFor("asha");
+    await moveTo("asha", id, "INTERVIEWED");
+    current.actor = actor.asha.RECRUITER;
+    const bad = await actions.makeOfferAction(
+      IDLE,
+      form({ applicationId: id, offerPackage: "", joiningDate: "2000-01-01" }),
+    );
+    expect(bad.status === "error" && Object.keys(bad.fieldErrors ?? {}).sort()).toEqual([
+      "joiningDate",
+      "offerPackage",
+    ]);
+    const outOfRange = await actions.makeOfferAction(
+      IDLE,
+      form({ applicationId: id, offerPackage: "100000", joiningDate: JOINING }),
+    );
+    expect(outOfRange).toEqual({
+      status: "error",
+      message: "The package must be between ₹6,00,000 and ₹9,00,000 a year, the job's range.",
+    });
+    const backwards = await actions.changeStageAction(IDLE, form({ applicationId: id, to: "SHORTLISTED" }));
+    expect(backwards).toEqual({
+      status: "error",
+      message: "This applicant can't move from Interviewed to Shortlisted.",
+    });
+    expect(await statusOf(id)).toBe("INTERVIEWED");
+    expect(await prisma.offer.count({ where: { applicationId: id } })).toBe(0);
+  });
+});
