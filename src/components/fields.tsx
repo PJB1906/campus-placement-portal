@@ -52,3 +52,98 @@ export function SelectField({
     </label>
   );
 }
+
+export function TextArea({
+  name,
+  label,
+  defaultValue,
+  maxLength,
+}: {
+  name: string;
+  label: string;
+  defaultValue?: string;
+  maxLength: number;
+}) {
+  return (
+    <label className="flex flex-col gap-1">
+      <span className="font-medium">{label}</span>
+      <textarea name={name} defaultValue={defaultValue} maxLength={maxLength} required rows={5} className={INPUT} />
+    </label>
+  );
+}
+
+export function NumberField({
+  name,
+  label,
+  defaultValue,
+  min,
+  max,
+  step,
+  required = true,
+  hint,
+}: {
+  name: string;
+  label: string;
+  defaultValue?: number | string;
+  min: number;
+  max: number;
+  step: number | "any";
+  required?: boolean;
+  hint?: string;
+}) {
+  return (
+    <label className="flex flex-col gap-1">
+      <span className="font-medium">
+        {label}
+        {!required && <span className="font-normal text-zinc-500"> (optional)</span>}
+      </span>
+      <input
+        type="number"
+        inputMode="decimal"
+        name={name}
+        defaultValue={defaultValue}
+        min={min}
+        max={max}
+        step={step}
+        required={required}
+        className={INPUT}
+      />
+      {hint && <span className="text-sm text-zinc-600 dark:text-zinc-400">{hint}</span>}
+    </label>
+  );
+}
+
+export function CheckboxGroup({
+  name,
+  legend,
+  options,
+  checked = [],
+  hint,
+}: {
+  name: string;
+  legend: string;
+  options: { value: string; label: string }[];
+  checked?: string[];
+  hint?: string;
+}) {
+  return (
+    <fieldset className="flex flex-col gap-2">
+      <legend className="font-medium">{legend}</legend>
+      {hint && <p className="text-sm text-zinc-600 dark:text-zinc-400">{hint}</p>}
+      <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
+        {options.map((o) => (
+          <label key={o.value} className="flex items-center gap-2">
+            <input
+              type="checkbox"
+              name={name}
+              value={o.value}
+              defaultChecked={checked.includes(o.value)}
+              className="size-5"
+            />
+            <span>{o.label}</span>
+          </label>
+        ))}
+      </div>
+    </fieldset>
+  );
+}

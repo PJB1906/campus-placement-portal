@@ -118,3 +118,13 @@ jobs, drives, applications or offers are seeded, so no invented figure can be mi
 - Every role-gated server action goes through one wrapper (`executeAction`): active profile, role allowed by the permission table (`src/lib/auth/permissions.ts`), input valid (Zod), then the change. The only actions without a role are sign-in, sign-out, creating a role and switching roles; they check the signed-in visitor and validate their input themselves, and only touch that visitor's world. Role areas (`/student`, `/recruiter`, `/officer`) are guarded by the proxy (307 redirect) and again by each page.
 - Every query must be limited to the visitor's world. This is the main risk for later phases: the integration tests check two visitors can't see each other's colleges, and reviews must check new queries for the world filter.
 - e2e tests run the app against the local Supabase stack's database, with migrations applied first by `scripts/e2e-db.ts` (local only).
+
+## D17. Jobs, drives and offers (Phase 3)
+
+- Owner decisions (2026-11-27, the recommended options):
+  - Branches are a fixed list in code (`src/lib/branches.ts`: CSE, IT, ECE, EEE, MECH, CIVIL, CHEM, MBA), used by jobs and student profiles, so eligibility matches exactly. A job with no branches ticked accepts every branch.
+  - Once any drive for a job is approved, its package range, minimum CGPA and branches are locked, and they stay locked after the drive is closed; title, description and location stay editable. Students who applied are never judged by changed rules.
+  - An offer's package must fall within the job's package range, and its joining date must be within the next 12 months (PR 3.2).
+- A recruiter can request a job as a drive only at colleges in their own demo world (D16). A second request for the same job and college is refused while one is requested or approved; after a rejection a new request is allowed. A job can be deleted only while it has no drives.
+- Writes to one job are serialised with a row lock (`select ... for update`, taken only on the recruiter's own job), so racing requests can't create duplicate drives or delete a job that just got a drive; integration tests race both cases. Every code path that changes a job's drives must take the same lock first. **Phase 5's drive approval must lock the job row before changing a drive's status**, or an approval could race an edit of the locked fields.
+- No migration was needed: the one-open-drive rule lives in code. If anything other than the recruiter flow ever creates drives (seed, officer tools), add an additive migration with a partial unique index on `drive(job_id, college_id) where status in ('REQUESTED', 'APPROVED')`.

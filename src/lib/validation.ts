@@ -4,6 +4,7 @@
  * can be stored. Every server action parses its input with one of the form schemas below.
  */
 import { z } from "zod";
+import { BRANCHES } from "@/lib/branches";
 
 const LETTERS_DIGITS = "\\p{L}\\p{M}\\p{N}";
 
@@ -48,3 +49,77 @@ export const SwitchRole = z.object({ role: RoleInput });
 export const DisplayNameUpdate = z.object({ fullName: DisplayNameInput });
 export const CollegeUpdate = z.object({ name: CollegeNameInput, city: CityInput });
 export const CompanyUpdate = z.object({ name: CompanyNameInput, industry: IndustryInput });
+
+// Jobs and drive requests (Phase 3).
+const unique = <T>(items: T[]): T[] => [...new Set(items)];
+
+export const JobTitleInput = text(3, 100, `${LETTERS_DIGITS} .,'&()/+#:\-`, "A job title");
+export const LocationInput = text(2, 100, `${LETTERS_DIGITS} .,'()/\-`, "A location");
+
+/** Free text with line breaks; no control or invisible formatting characters (e.g. text-direction overrides). */
+export const JobDescriptionInput = z.preprocess(
+  (v) => (typeof v === "string" ? v.replace(/\r\n?/g, "\n") : v),
+  z
+    .string()
+    .trim()
+    .min(10, "Use at least 10 characters.")
+    .max(2000, "Use at most 2000 characters.")
+    // Zero-width joiners (U+200C, U+200D) stay allowed: Indic scripts need them.
+    .refine((v) => !/(?![\n\t‌‍])[\p{Cc}\p{Cf}]/u.test(v), "Remove control or invisible characters."),
+);
+
+/** Rupees per year, whole numbers, up to 10 crore. An empty field means "not entered", not zero. */
+const PackageInput = z.preprocess(
+  (v) => (typeof v === "string" && v.trim() === "" ? undefined : v),
+  z.coerce
+    .number("Enter an amount in rupees.")
+    .int("Use whole rupees.")
+    .positive("Enter an amount above zero.")
+    .max(100_000_000, "Use at most 10 crore rupees."),
+);
+
+/** 0 to 10 with at most two decimals; an empty field means no minimum. */
+const MinCgpaInput = z.preprocess(
+  (v) => (typeof v === "string" && v.trim() === "" ? 0 : v),
+  z.coerce
+    .number("Enter a CGPA.")
+    .min(0, "Use 0 to 10.")
+    .max(10, "Use 0 to 10.")
+    .refine((v) => Math.abs(v * 100 - Math.round(v * 100)) < 1e-6, "Use at most two decimals."),
+);
+
+/** Codes from the fixed list; none ticked means every branch is eligible. */
+const BranchesInput = z
+  .array(z.enum(BRANCHES, "Choose branches from the list."))
+  .max(BRANCHES.length)
+  .default([])
+  .transform(unique);
+
+const JobFields = z.object({
+  title: JobTitleInput,
+  description: JobDescriptionInput,
+  location: LocationInput,
+  minPackage: PackageInput,
+  maxPackage: PackageInput,
+  minCgpa: MinCgpaInput,
+  branches: BranchesInput,
+});
+/** The maximum package may not be below the minimum. */
+function withPackageOrder<T extends z.ZodType<{ minPackage: number; maxPackage: number }>>(schema: T) {
+  return schema.refine((v) => v.minPackage <= v.maxPackage, {
+    message: "The maximum package must be at least the minimum.",
+    path: ["maxPackage"],
+  });
+}
+
+export const JobInput = withPackageOrder(JobFields);
+export const JobUpdate = withPackageOrder(JobFields.extend({ jobId: z.uuid("Unknown job.") }));
+export const JobDelete = z.object({ jobId: z.uuid("Unknown job.") });
+export const DriveRequest = z.object({
+  jobId: z.uuid("Unknown job."),
+  collegeIds: z
+    .array(z.uuid("Choose a college from the list."))
+    .min(1, "Choose at least one college.")
+    .max(20, "Choose at most 20 colleges.")
+    .transform(unique),
+});
