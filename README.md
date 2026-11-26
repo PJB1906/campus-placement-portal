@@ -2,7 +2,7 @@
 
 A portfolio web app for campus placements with three roles: students, placement officers and recruiters.
 
-**This is a portfolio project with no real users.** The database holds only real, sourced public data (an anonymised placement cohort and NIRF figures for three institutes); there are no generated students, companies or applications. Demo accounts (planned, with sign-in) will start empty.
+**This is a portfolio project with no real users.** The database holds only real, sourced public data (an anonymised placement cohort and NIRF figures for three institutes); there are no generated students, companies or applications. "Try the demo" gives each visitor a private, anonymous demo that starts empty: they can act as a placement officer, a recruiter and a student, one at a time, and create their own made-up college and company. Visitors never see each other's demos.
 
 Work in progress. Stack: Next.js (App Router), TypeScript, Postgres on Supabase, Prisma, Tailwind CSS, Vitest, Playwright, GitHub Actions.
 

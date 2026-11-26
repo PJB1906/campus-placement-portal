@@ -38,9 +38,10 @@ async function upsertCollege(
   client: Client,
   c: { name: string; city: string; kind: string; sourceUrl: string },
 ): Promise<string> {
+  // Real colleges have no owner; the unique index treats the null owner as one value (0004).
   const res = await client.query<{ id: string }>(
     `insert into college (name, city, kind, source_url) values ($1, $2, $3, $4)
-     on conflict (name, kind) do update set city = excluded.city, source_url = excluded.source_url
+     on conflict (name, kind, owner_auth_user_id) do update set city = excluded.city, source_url = excluded.source_url
      returning id`,
     [c.name, c.city, c.kind, c.sourceUrl],
   );

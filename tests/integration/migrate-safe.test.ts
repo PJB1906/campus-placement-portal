@@ -92,6 +92,18 @@ describe("applyMigration", () => {
     expect(ledger.rows).toEqual([{ name: "0001_widget", checksum: CREATE_WIDGET.checksum }]);
   });
 
+  it("runs each migration with a short lock timeout that ends with its transaction", async () => {
+    const checksTimeout = migrationFromParts({
+      name: "0001_widget",
+      sql: `create table widget (id int primary key);`,
+      rollbackSql: `drop table widget;`,
+      notes: "-- verify: select current_setting('lock_timeout') = '5s'",
+    });
+    expect((await applyMigration(db.client, checksTimeout, [])).status).toBe("applied");
+    const after = await db.client.query<{ lock_timeout: string }>(`show lock_timeout`);
+    expect(after.rows[0]?.lock_timeout).toBe("0");
+  });
+
   it("leaves nothing behind when a statement fails half-way", async () => {
     const broken = migrationFromParts({
       name: "0001_broken",

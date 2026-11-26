@@ -21,7 +21,8 @@ export default defineConfig({
     { name: "laptop", use: { ...devices["Desktop Chrome"], viewport: { width: 1366, height: 768 } } },
   ],
   webServer: {
-    command: `npm run build && npm run start -- --port ${PORT}`,
+    // Migrations first (local database only), then a production build.
+    command: `npx tsx scripts/e2e-db.ts && npm run build && npm run start -- --port ${PORT}`,
     url: `http://localhost:${PORT}`,
     // Always start our own server: a server already on this port may point at the real project.
     reuseExistingServer: false,
@@ -30,6 +31,8 @@ export default defineConfig({
     env: {
       NEXT_PUBLIC_SUPABASE_URL: supabase.url,
       NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY: supabase.publishableKey,
+      DATABASE_URL: supabase.databaseUrl,
+      E2E_DATABASE_URL: supabase.databaseUrl,
     },
   },
 });
