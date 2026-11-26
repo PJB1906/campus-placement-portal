@@ -18,6 +18,10 @@ jobs:
   checks:
     name: Typecheck, lint, format, unit tests, migration guard
     runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      # The migration guard reads the labels of the PR that brought a commit into main.
+      pull-requests: read
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -35,18 +39,29 @@ jobs:
       - run: npm test
       - name: Migration guard
         env:
-          # On pull requests: the destructive-approved label. On pushes to main (which only come from
-          # approved PRs): allowed, but the migration still needs a written reason in its NOTES.md.
-          ALLOW_DESTRUCTIVE: ${{ github.event_name == 'push' || contains(github.event.pull_request.labels.*.name, 'destructive-approved') }}
+          GH_TOKEN: ${{ github.token }}
+          PR_LABELS: ${{ join(github.event.pull_request.labels.*.name, ',') }}
           BASE_REF: ${{ github.base_ref }}
           BEFORE_SHA: ${{ github.event.before }}
+        # Destructive SQL is allowed only when the PR carries the destructive-approved label
+        # (and the migration's NOTES.md gives a reason). On a push to main, the label is read from
+        # the PR that brought the commit in, because a private repo on the free plan has no branch
+        # protection to stop direct pushes.
         run: |
+          ALLOW=false
           if [ -n "$BASE_REF" ]; then
-            npm run check:migrations -- --changed-since "origin/$BASE_REF"
-          elif [ -n "$BEFORE_SHA" ] && [ "$BEFORE_SHA" != "0000000000000000000000000000000000000000" ]; then
-            npm run check:migrations -- --changed-since "$BEFORE_SHA"
+            case ",$PR_LABELS," in *,destructive-approved,*) ALLOW=true ;; esac
+            ALLOW_DESTRUCTIVE=$ALLOW npm run check:migrations -- --changed-since "origin/$BASE_REF"
           else
-            npm run check:migrations
+            if gh api "repos/$GITHUB_REPOSITORY/commits/$GITHUB_SHA/pulls" --jq '.[].labels[].name' \
+              | grep -qx destructive-approved; then
+              ALLOW=true
+            fi
+            if [ -n "$BEFORE_SHA" ] && [ "$BEFORE_SHA" != "0000000000000000000000000000000000000000" ]; then
+              ALLOW_DESTRUCTIVE=$ALLOW npm run check:migrations -- --changed-since "$BEFORE_SHA"
+            else
+              ALLOW_DESTRUCTIVE=$ALLOW npm run check:migrations
+            fi
           fi
 
   integration:

@@ -27,6 +27,22 @@ describe("destructive-sql: review cases", () => {
       "ALTER TABLE job ALTER COLUMN title SET DATA TYPE varchar(10);",
       "ALTER_COLUMN_TYPE",
     ],
+    // Second review round.
+    ["column type change without the COLUMN keyword", "ALTER TABLE job ALTER title TYPE int;", "ALTER_COLUMN_TYPE"],
+    ["SET DATA TYPE without COLUMN", "ALTER TABLE job ALTER title SET DATA TYPE int;", "ALTER_COLUMN_TYPE"],
+    ["a quoted column type change", 'ALTER TABLE job ALTER COLUMN "title" TYPE int;', "ALTER_COLUMN_TYPE"],
+    ["EXECUTE of an E-string", "DO $$ BEGIN EXECUTE E'DROP TABLE college'; END $$;", "DROP"],
+    ["EXECUTE of a variable", "DO $$ DECLARE s text := 'x'; BEGIN EXECUTE s; END $$;", "NEEDS_REVIEW"],
+    ["a single-quoted DO body", "DO 'BEGIN EXECUTE ''DROP TABLE college''; END';", "DROP"],
+    [
+      "a single-quoted SQL function body",
+      "CREATE FUNCTION f() RETURNS void LANGUAGE sql AS 'DELETE FROM college';",
+      "DELETE_WITHOUT_WHERE",
+    ],
+    ["MERGE", "MERGE INTO t USING u ON t.id = u.id WHEN MATCHED THEN DELETE;", "NEEDS_REVIEW"],
+    ["CREATE RULE", "CREATE RULE r AS ON INSERT TO a DO INSTEAD DELETE FROM college;", "NEEDS_REVIEW"],
+    ["turning row-level security off", "ALTER TABLE profile DISABLE ROW LEVEL SECURITY;", "DISABLE_RLS"],
+    ["removing forced row-level security", "ALTER TABLE profile NO FORCE ROW LEVEL SECURITY;", "DISABLE_RLS"],
   ])("finds %s", (_label, sql, kind) => {
     expect(findDestructiveStatements(sql).map((f) => f.kind)).toContain(kind);
   });
@@ -38,6 +54,9 @@ describe("destructive-sql: review cases", () => {
     ["a read-only WITH", "WITH x AS (SELECT 1) SELECT * FROM x;"],
     ["adding an enum value", `ALTER TYPE "Role" ADD VALUE 'ADMIN';`],
     ["a notice in a DO block that mentions a keyword", "DO $$ BEGIN RAISE NOTICE 'update done, drop nothing'; END $$;"],
+    ["turning row-level security on", "ALTER TABLE profile ENABLE ROW LEVEL SECURITY;"],
+    ["setting a column default", "ALTER TABLE job ALTER COLUMN title SET DEFAULT 'x';"],
+    ["a SQL function body that only reads", "CREATE FUNCTION f() RETURNS int LANGUAGE sql AS 'SELECT 1';"],
   ])("does not flag %s", (_label, sql) => {
     expect(findDestructiveStatements(sql)).toEqual([]);
   });

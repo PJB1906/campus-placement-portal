@@ -13,6 +13,8 @@ const KEYWORD: Record<Kind, string> = {
   ALTER_DROP: "drop",
   RENAME: "rename",
   ALTER_COLUMN_TYPE: "type",
+  DISABLE_RLS: "row level security",
+  NEEDS_REVIEW: "",
   DELETE_WITHOUT_WHERE: "delete",
   UPDATE_WITHOUT_WHERE: "update",
 };

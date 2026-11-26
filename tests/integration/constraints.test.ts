@@ -269,7 +269,8 @@ describe("0001_init constraints", () => {
               (select count(*)::int from pg_policy p where p.polrelid = c.oid) as policies
        from pg_class c where c.relnamespace = 'public'::regnamespace and c.relkind = 'r' order by 1`,
     );
-    expect(res.rows).toHaveLength(13);
+    // Every table, including ones added by later migrations, must follow D13.
+    expect(res.rows.length).toBeGreaterThan(0);
     for (const row of res.rows) expect(row, row.relname).toMatchObject({ rls: true, policies: 0 });
   });
 
@@ -279,6 +280,9 @@ describe("0001_init constraints", () => {
     try {
       await db.client.query(`grant usage on schema public to ${role}`);
       await db.client.query(`grant select, update on all tables in schema public to ${role}`);
+      // The owner (the app's connection) does see rows, so a zero below means RLS, not an empty table.
+      const ownerSees = await db.client.query<{ n: number }>(`select count(*)::int as n from profile`);
+      expect(ownerSees.rows[0]?.n).toBeGreaterThan(0);
       await db.client.query("begin");
       await db.client.query(`set local role ${role}`);
       const seen = await db.client.query<{ n: number }>(`select count(*)::int as n from profile`);

@@ -1,18 +1,29 @@
 /**
  * Finds destructive statements in a migration (migration rules: additive only).
- * Reports DROP, TRUNCATE, ALTER ... DROP, RENAME, column type changes, and DELETE / UPDATE
- * without a top-level WHERE (including inside WITH clauses).
+ * Reports DROP, TRUNCATE, ALTER ... DROP, RENAME, column type changes, turning row-level security
+ * off, and DELETE / UPDATE without a top-level WHERE (including inside WITH clauses). MERGE, CREATE
+ * RULE and EXECUTE of a non-literal inside a body are reported as NEEDS_REVIEW.
  *
  * Comments, quoted strings and quoted identifiers are ignored. Dollar-quoted bodies
  * ($$ ... $$, $tag$ ... $tag$) are scanned too, because a DO block or a function can hide a DROP,
- * and so are string literals passed to EXECUTE inside them.
+ * and so are single-quoted DO and function bodies, and string literals passed to EXECUTE.
+ * Known limit: SQL assembled from pieces (EXECUTE 'DR' || 'OP ...') is only caught as NEEDS_REVIEW
+ * when the EXECUTE argument does not start with a literal.
  * It is a guard, not a parser: when in doubt it reports, and a reviewer decides.
  *
  * `splitStatements` is the one SQL splitter used by every script in this folder.
  */
 
 export type FindingKind =
-  "DROP" | "TRUNCATE" | "ALTER_DROP" | "RENAME" | "ALTER_COLUMN_TYPE" | "DELETE_WITHOUT_WHERE" | "UPDATE_WITHOUT_WHERE";
+  | "DROP"
+  | "TRUNCATE"
+  | "ALTER_DROP"
+  | "RENAME"
+  | "ALTER_COLUMN_TYPE"
+  | "DISABLE_RLS"
+  | "DELETE_WITHOUT_WHERE"
+  | "UPDATE_WITHOUT_WHERE"
+  | "NEEDS_REVIEW";
 
 export type Finding = { kind: FindingKind; line: number; statement: string };
 
@@ -89,6 +100,7 @@ function mask(sql: string): Masked {
         } else j++;
       }
       blank(i, j);
+      out[i] = "x"; // a quoted identifier still counts as one word
       i = j;
     } else if (c === "$" && !/[\w$]/.test(sql[i - 1] ?? "")) {
       const tag = DOLLAR_TAG.exec(sql.slice(i))?.[0];
@@ -178,10 +190,17 @@ function classify(code: string): Array<[number, FindingKind]> {
   if (first === "TRUNCATE") return [[0, "TRUNCATE"]];
   if (first === "ALTER") {
     if (has(/\bDROP\b/i)) return [[0, "ALTER_DROP"]];
+    if (has(/\b(DISABLE|NO\s+FORCE)\s+ROW\s+LEVEL\s+SECURITY\b/i)) return [[0, "DISABLE_RLS"]];
     if (has(/\bRENAME\b/i)) return [[0, "RENAME"]];
-    if (has(/\bALTER\s+COLUMN\b[^,]*?\b(SET\s+DATA\s+)?TYPE\b/i)) return [[0, "ALTER_COLUMN_TYPE"]];
+    // ALTER TABLE t ALTER [COLUMN] c [SET DATA] TYPE ...; the COLUMN keyword is optional.
+    const isTable = /^ALTER\s+TABLE\b/i.test(code);
+    if (isTable && has(/\bALTER\s+(COLUMN\s+)?(?!TYPE\b)\S+\s+(SET\s+DATA\s+)?TYPE\b/i)) {
+      return [[0, "ALTER_COLUMN_TYPE"]];
+    }
     return [];
   }
+  if (first === "MERGE") return [[0, "NEEDS_REVIEW"]];
+  if (first === "CREATE" && has(/^CREATE\s+(OR\s+REPLACE\s+)?RULE\b/i)) return [[0, "NEEDS_REVIEW"]];
   if (first === "DELETE" || first === "UPDATE") {
     // Only a WHERE outside parentheses limits the rows; one inside a subquery does not.
     if (/\bWHERE\b/i.test(topLevel(code))) return [];
@@ -215,8 +234,19 @@ function scan(sql: string, base: number, fullText: string, inBody: boolean): Loc
     if (!inBody) {
       const lead = text.search(/\S/);
       if (lead === -1) continue;
-      for (const [rel, kind] of classify(text.slice(lead))) {
+      const stmt = text.slice(lead);
+      for (const [rel, kind] of classify(stmt)) {
         add(offset + lead + rel, kind, sql.slice(offset + lead, offset + text.length));
+      }
+      // Single-quoted bodies: DO '...' and CREATE FUNCTION ... AS '...' are code, not data.
+      const isDo = /^DO\b/i.test(stmt);
+      const isRoutine = /^CREATE\s+(OR\s+REPLACE\s+)?(FUNCTION|PROCEDURE)\b/i.test(stmt);
+      if (isDo || isRoutine) {
+        for (const str of strings) {
+          if (str.start < offset || str.end > offset + text.length) continue;
+          if (isRoutine && !/\bAS\s*$/i.test(code.slice(offset, str.start - 1))) continue;
+          found.push(...scan(sql.slice(str.start, str.end).replace(/''/g, "'"), base + str.start, fullText, true));
+        }
       }
       continue;
     }
@@ -230,9 +260,17 @@ function scan(sql: string, base: number, fullText: string, inBody: boolean): Loc
     }
   }
   if (inBody) {
-    // EXECUTE 'DROP TABLE x' and EXECUTE format('DROP TABLE %I', ...): scan the literal as SQL.
+    // EXECUTE of anything that does not start with a literal cannot be checked: report it.
+    for (const m of code.matchAll(/\bEXECUTE\b/gi)) {
+      const at = m.index ?? 0;
+      const rest = sql.slice(at + m[0].length).trimStart();
+      if (!/^([eE]?'|\$|format\s*\(\s*([eE]?'|\$))/i.test(rest)) {
+        add(at, "NEEDS_REVIEW", sql.slice(at, at + 60).split("\n")[0] ?? "EXECUTE");
+      }
+    }
+    // EXECUTE 'DROP TABLE x', EXECUTE E'...' and EXECUTE format('DROP TABLE %I', ...): scan the literal.
     for (const s of strings) {
-      if (/\bEXECUTE\s*(format\s*\(\s*)?$/i.test(code.slice(0, s.start - 1))) {
+      if (/\bEXECUTE\s*(format\s*\(\s*)?[eE]?$/i.test(code.slice(0, s.start - 1))) {
         found.push(...scan(sql.slice(s.start, s.end).replace(/''/g, "'"), base + s.start, fullText, true));
       }
     }
