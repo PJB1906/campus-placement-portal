@@ -42,7 +42,12 @@ ALTER TABLE "benchmark_figure" ADD CONSTRAINT "benchmark_figure_college_id_fkey"
 
 ALTER TABLE "benchmark_figure" ADD CONSTRAINT "benchmark_figure_value_nonnegative" CHECK ("value" >= 0);
 ALTER TABLE "benchmark_figure" ADD CONSTRAINT "benchmark_figure_page_positive" CHECK ("page" >= 1);
-ALTER TABLE "benchmark_figure" ADD CONSTRAINT "benchmark_figure_year_format" CHECK ("year" ~ '^\d{4}-\d{2}$');
+-- A graduating year like 2024-25: the second part is the year after the first.
+ALTER TABLE "benchmark_figure" ADD CONSTRAINT "benchmark_figure_year_format" CHECK (
+    "year" ~ '^\d{4}-\d{2}$' AND right("year", 2)::int = (left("year", 4)::int + 1) % 100
+);
+ALTER TABLE "benchmark_figure" ADD CONSTRAINT "benchmark_figure_programme_not_blank" CHECK (length(btrim("programme")) > 0);
+ALTER TABLE "benchmark_figure" ADD CONSTRAINT "benchmark_figure_table_ref_not_blank" CHECK (length(btrim("table_ref")) > 0);
 ALTER TABLE "benchmark_figure" ADD CONSTRAINT "benchmark_figure_nirf_year_range" CHECK ("nirf_year" BETWEEN 2016 AND 2100);
 ALTER TABLE "benchmark_figure" ADD CONSTRAINT "benchmark_figure_source_https" CHECK ("source_url" LIKE 'https://%');
 ALTER TABLE "benchmark_figure" ADD CONSTRAINT "benchmark_figure_sha256_format" CHECK ("source_sha256" ~ '^[0-9a-f]{64}$');

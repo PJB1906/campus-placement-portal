@@ -197,11 +197,14 @@ model ApplicationEvent {
   toStatus      ApplicationStatus  @map("to_status")
   actorId       String             @map("actor_id") @db.Uuid
   at            DateTime           @default(now()) @db.Timestamptz(3)
+  // Insertion order: two events in one transaction share a timestamp, so "latest" is the highest seq.
+  seq           BigInt             @default(autoincrement())
 
   application Application @relation(fields: [applicationId], references: [id])
   actor       Profile     @relation(fields: [actorId], references: [id])
 
   @@index([applicationId, at])
+  @@index([applicationId, seq])
   @@map("application_event")
 }
 
