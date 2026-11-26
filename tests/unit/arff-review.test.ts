@@ -120,3 +120,33 @@ describe("arff: limits", () => {
     );
   });
 });
+
+describe("arff: linear time on long values (security re-review)", () => {
+  it("rejects a long digit run followed by a letter quickly", () => {
+    const started = Date.now();
+    expect(() => parseArff(`${HEAD}${"1".repeat(200_000)}x,a\n`)).toThrow(ArffParseError);
+    expect(Date.now() - started).toBeLessThan(1_000);
+  });
+
+  it("reads a long unquoted first field quickly", () => {
+    const text = "@relation r\n@attribute s string\n@attribute n numeric\n@data\n" + "y".repeat(400_000) + ",1\n";
+    const started = Date.now();
+    expect(parseArff(text).rows[0]?.[1]).toBe(1);
+    expect(Date.now() - started).toBeLessThan(1_000);
+  });
+
+  it("rejects a row whose values together pass the per-row limit", () => {
+    const p = new ArffStreamParser(() => {}, { maxFieldLength: 10, maxRecordLength: 25 });
+    p.push(HEAD.replace("@data", "@attribute t string\n@attribute u string\n@data"));
+    expect(() => p.push(`1,'${"a".repeat(9)}','${"b".repeat(9)}','${"c".repeat(9)}'\n`)).toThrow(/row is too long/);
+  });
+
+  it("rejects a header whose lines together pass the header limit", () => {
+    const p = new ArffStreamParser(() => {}, { maxHeaderLineLength: 100, maxHeaderLength: 150 });
+    expect(() =>
+      p.push(
+        "@relation r\n" + Array.from({ length: 10 }, (_, i) => `@attribute a${i} {${"v,".repeat(20)}w}`).join("\n"),
+      ),
+    ).toThrow(/header is too long/);
+  });
+});

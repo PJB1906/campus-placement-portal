@@ -1,7 +1,8 @@
 /**
  * Streams a download into `<dest>.partial`, hashing as it goes, and only renames it to `dest`
  * once the size and checksum are accepted. Stops as soon as the size limit is passed. On any
- * failure the partial file is deleted, so nothing unverified is ever left behind.
+ * failure the partial file is deleted. (download.ts removes an unverified file at `dest` before
+ * downloading, so a failed retry cannot leave it in place either.)
  */
 import { createHash } from "node:crypto";
 import { mkdirSync, renameSync, rmSync } from "node:fs";

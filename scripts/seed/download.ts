@@ -9,7 +9,7 @@
  * licence, checksum, host, size, row count or columns, or if the Mendeley copy differs from the
  * OpenML data. Nothing personal is logged.
  */
-import { existsSync, readFileSync, writeFileSync } from "node:fs";
+import { existsSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { Readable } from "node:stream";
 import { parseArff } from "../../src/lib/arff";
 import { compareCohorts } from "./lib/cross-check";
@@ -33,6 +33,7 @@ const USER_AGENT = "dataset-downloader/1.0";
 const API_TIMEOUT_MS = 60_000;
 const FILE_TIMEOUT_MS = 30 * 60_000;
 const MANIFEST = "data/raw/manifest.json";
+const MAX_JSON_BYTES = 2_000_000;
 
 type Resolved = { src: Source; fileUrl: string; apiUrl: string; landingPage: string; hosts: string[] };
 type ManifestEntry = { id: string; accessed_at: string } & Record<string, unknown>;
@@ -43,7 +44,15 @@ async function getJson(url: string, hosts: string[]): Promise<unknown> {
     timeoutMs: API_TIMEOUT_MS,
   });
   if (!res.ok) throw new Error(`${new URL(url).host} API returned HTTP ${res.status}`);
-  return res.json();
+  // Read the response with a size cap instead of res.json(), which would accept any size.
+  const parts: Buffer[] = [];
+  let size = 0;
+  for await (const chunk of Readable.fromWeb(res.body as import("node:stream/web").ReadableStream<Uint8Array>)) {
+    size += (chunk as Buffer).length;
+    if (size > MAX_JSON_BYTES) throw new Error(`${new URL(url).host} API response is larger than expected`);
+    parts.push(chunk as Buffer);
+  }
+  return JSON.parse(Buffer.concat(parts).toString("utf8")) as unknown;
 }
 
 async function resolve(src: Source): Promise<Resolved> {
@@ -127,6 +136,8 @@ async function main() {
       console.log(`  ${r.src.id}: already present, checksum ok`);
       continue;
     }
+    // A file that is present but fails verification is removed first, so it can never be used.
+    rmSync(r.src.path, { force: true });
     hashes.set(r.src.id, await download(r));
     downloadedNow.add(r.src.id);
     console.log(`  ${r.src.id}: downloaded, checksum ok`);

@@ -5,14 +5,20 @@
  * Supported: comments (%), @relation, @attribute with numeric/real/integer, string, date and
  * nominal {a, b} types, quoted values with \' \" \\ \n \t \r escapes, quoted values spanning
  * several lines, and ? for missing values. Rejected with an error: sparse rows, relational
- * attributes, and anything over the size limits (so a broken or hostile file fails cleanly
+ * attributes, and anything over the size limits (per value, per row, per header line, whole header) (so a broken or hostile file fails cleanly
  * instead of exhausting memory). Error messages name the line and attribute, never the value.
  */
 
 export type ArffAttribute = { name: string; type: "numeric" | "string" | "date" | "nominal"; values?: string[] };
 export type ArffValue = string | number | null;
 export type ArffHeader = { relation: string; attributes: ArffAttribute[] };
-export type ArffLimits = { maxFieldLength?: number; maxHeaderLineLength?: number; maxAttributes?: number };
+export type ArffLimits = {
+  maxFieldLength?: number;
+  maxRecordLength?: number;
+  maxHeaderLineLength?: number;
+  maxHeaderLength?: number;
+  maxAttributes?: number;
+};
 
 export class ArffParseError extends Error {
   constructor(
@@ -26,8 +32,15 @@ export class ArffParseError extends Error {
 
 const ESCAPES: Record<string, string> = { n: "\n", t: "\t", r: "\r" };
 // Plain decimal numbers only: rejects hex/binary/octal, "Infinity" and digit separators.
-const DECIMAL = /^[-+]?(\d+\.?\d*|\.\d+)([eE][-+]?\d+)?$/;
-const DEFAULT_LIMITS = { maxFieldLength: 1_000_000, maxHeaderLineLength: 1_000_000, maxAttributes: 10_000 };
+// Written so each character can match only one way, which keeps a failing match linear in length.
+const DECIMAL = /^[-+]?(?:\d+(?:\.\d*)?|\.\d+)(?:[eE][-+]?\d+)?$/;
+const DEFAULT_LIMITS = {
+  maxFieldLength: 1_000_000,
+  maxRecordLength: 5_000_000,
+  maxHeaderLineLength: 1_000_000,
+  maxHeaderLength: 10_000_000,
+  maxAttributes: 10_000,
+};
 
 /** Reads a quoted string starting at text[start] (the quote). Returns the value and the index after it. */
 function readQuoted(text: string, start: number, line: number): { value: string; end: number } {
@@ -103,6 +116,7 @@ export class ArffStreamParser {
   private nominalSets: (Set<string> | null)[] = [];
   private headerDone = false;
   private headerLine = "";
+  private headerLength = 0;
   private line = 1;
   private pendingCR = false;
   private readonly limits: Required<ArffLimits>;
@@ -116,6 +130,7 @@ export class ArffStreamParser {
   private escape = false;
   private comment = false;
   private recordLine = 0;
+  private recordLength = 0;
   private rows = 0;
 
   constructor(
@@ -176,6 +191,9 @@ export class ArffStreamParser {
     if (this.headerLine.length > this.limits.maxHeaderLineLength) {
       throw new ArffParseError("header line is too long", this.line);
     }
+    if (++this.headerLength > this.limits.maxHeaderLength) {
+      throw new ArffParseError("header is too long", this.line);
+    }
   }
 
   private headerLineDone(): void {
@@ -200,13 +218,17 @@ export class ArffStreamParser {
   // ---- data -------------------------------------------------------------------------------
 
   private recordStarted(): boolean {
-    return this.fields.length > 0 || this.field.trim().length > 0 || this.quoted;
+    // Leading spaces are skipped before a record starts, so a non-empty field means it has started.
+    return this.fields.length > 0 || this.field.length > 0 || this.quoted;
   }
 
   private append(c: string): void {
     this.field += c;
     if (this.field.length > this.limits.maxFieldLength) {
       throw new ArffParseError("value is too long", this.recordLine || this.line);
+    }
+    if (++this.recordLength > this.limits.maxRecordLength) {
+      throw new ArffParseError("row is too long", this.recordLine || this.line);
     }
   }
 
@@ -293,6 +315,7 @@ export class ArffStreamParser {
     const row = this.fields;
     this.fields = [];
     this.recordLine = 0;
+    this.recordLength = 0;
     this.rows++;
     this.onRow(row);
   }

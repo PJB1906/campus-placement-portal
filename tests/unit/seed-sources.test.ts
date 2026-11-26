@@ -4,6 +4,7 @@ import { describe, expect, it } from "vitest";
 import {
   MENDELEY_DOWNLOAD_HOSTS,
   OPENML_HOSTS,
+  requireHttpsHost,
   SOURCES,
   SourceMismatchError,
   checkMendeleyMetadata,
@@ -21,6 +22,7 @@ const openMlSrc: OpenMlSource = {
   format: "arff",
   datasetId: 43307,
   md5: MD5,
+  sha256: "0".repeat(64),
   licence: "CC0: Public Domain",
   path: "data/raw/test-openml.arff",
   bytes: 100,
@@ -361,5 +363,25 @@ describe("pinned file sizes and formats", () => {
     expect(byId["openml-43307"]).toMatchObject({ bytes: 20_980, format: "arff" });
     expect(byId["openml-45952"]).toMatchObject({ bytes: 521_840_572, format: "arff" });
     expect(byId["mendeley-795k59sg3z"]).toMatchObject({ bytes: 19_712, format: "csv" });
+  });
+});
+
+describe("requireHttpsHost (security re-review)", () => {
+  it.each([
+    ["a non-default port", "https://www.openml.org:8443/x"],
+    ["a username", "https://user@www.openml.org/x"],
+    ["a username and password", "https://user:pw@www.openml.org/x"],
+  ])("rejects %s", (_label, url) => {
+    expect(() => requireHttpsHost(url, OPENML_HOSTS, "t")).toThrow(SourceMismatchError);
+  });
+
+  it("accepts the explicit default port and returns a normalised URL", () => {
+    expect(requireHttpsHost("https://WWW.OpenML.org:443/x", OPENML_HOSTS, "t")).toBe("https://www.openml.org/x");
+  });
+
+  it("pins both md5 and sha256 for every OpenML source", () => {
+    for (const src of SOURCES) {
+      if (src.kind === "openml") expect(src.sha256).toMatch(/^[0-9a-f]{64}$/);
+    }
   });
 });

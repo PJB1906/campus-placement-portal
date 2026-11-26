@@ -2,6 +2,7 @@
  * Re-checks the files in data/raw/: approved checksum and size, expected columns, expected row
  * counts. Prints each source's licence. Usage: npm run seed:check
  */
+import { existsSync } from "node:fs";
 import { assertRepoRoot, hashFile, matchesApproved } from "./lib/local-files";
 import { checkRawFile } from "./lib/raw-checks";
 import { SOURCES } from "./lib/sources";
@@ -10,14 +11,20 @@ async function main() {
   assertRepoRoot();
   let failed = false;
   for (const src of SOURCES) {
-    const result = await checkRawFile(src);
-    const problems = [...result.problems];
-    if (result.rows !== null && !matchesApproved(src, await hashFile(src.path))) {
-      problems.push("checksum or size differs from the approved value");
+    // Checksum first: only approved content is ever parsed.
+    let problems: string[];
+    let rows: number | null = null;
+    if (!existsSync(src.path)) problems = [`file is missing: ${src.path}`];
+    else if (!matchesApproved(src, await hashFile(src.path))) {
+      problems = ["checksum or size differs from the approved value"];
+    } else {
+      const result = await checkRawFile(src);
+      problems = result.problems;
+      rows = result.rows;
     }
     const ok = problems.length === 0;
     console.log(
-      `${ok ? "ok  " : "FAIL"} ${src.id}: ${result.rows ?? "?"} rows (expected ${src.rows}), checksum ${ok ? "ok" : "?"}`,
+      `${ok ? "ok  " : "FAIL"} ${src.id}: checksum ${ok ? "ok" : "?"}, ${rows ?? "?"} rows (expected ${src.rows})`,
     );
     for (const p of problems) console.log(`     ${p}`);
     console.log(`     licence: ${src.licence}`);

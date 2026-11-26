@@ -10,6 +10,8 @@ export type OpenMlSource = {
   format: "arff";
   datasetId: number;
   md5: string;
+  /** Pinned from the verified download on 2026-11-26, in addition to OpenML's md5. */
+  sha256: string;
   licence: string;
   path: string;
   /** Exact file size in bytes; downloads are cut off beyond it. */
@@ -68,6 +70,7 @@ export const SOURCES: readonly Source[] = [
     format: "arff",
     datasetId: 43307,
     md5: "b7189671dc0c08ada5a6ad2fa5d9aed4",
+    sha256: "8e0c9dab49b5f27fde286816a210545bb081efee1dcc7f1a9c53e352f080f2e9",
     licence: "CC0: Public Domain",
     path: "data/raw/openml-43307/Campus-Recruitment.arff",
     bytes: 20_980,
@@ -80,6 +83,7 @@ export const SOURCES: readonly Source[] = [
     format: "arff",
     datasetId: 45952,
     md5: "dfcd8cb9d824076c831b3d74a96b8175",
+    sha256: "5eea62b8b4f1fcb9d05a36ec78e629f01c362b97f0102884b86beb5f3a88116f",
     licence: "Attribution-ShareAlike (CC BY-SA)",
     path: "data/raw/openml-45952/Linkedin_Job_Postings.arff",
     bytes: 521_840_572,
@@ -141,12 +145,14 @@ export function requireHttpsHost(url: unknown, hosts: string[], what: string): s
   } catch {
     throw new SourceMismatchError(`${what}: url is not a valid URL`);
   }
-  if (parsed.protocol !== "https:" || !hosts.includes(parsed.hostname)) {
+  // https on an approved host, on the default port, with no user name or password.
+  const plain = parsed.port === "" && parsed.username === "" && parsed.password === "";
+  if (parsed.protocol !== "https:" || !hosts.includes(parsed.hostname) || !plain) {
     throw new SourceMismatchError(
       `${what}: url must be https on an approved host (${hosts.join(" or ")}), got ${parsed.host}`,
     );
   }
-  return url;
+  return parsed.href;
 }
 
 export const OPENML_HOSTS = ["openml.org", "www.openml.org"];

@@ -34,7 +34,7 @@ export async function hashFile(path: string): Promise<FileHashes> {
 
 /** True when the hashes match the approved checksum and size for this source. */
 export function matchesApproved(src: Source, h: FileHashes): boolean {
-  const checksumOk = src.kind === "openml" ? h.md5 === src.md5 : h.sha256 === src.sha256;
+  const checksumOk = h.sha256 === src.sha256 && (src.kind !== "openml" || h.md5 === src.md5);
   return checksumOk && h.bytes === src.bytes;
 }
 
