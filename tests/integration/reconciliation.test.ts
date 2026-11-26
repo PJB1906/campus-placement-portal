@@ -1,4 +1,4 @@
-// The four reconciliation checks (sql/reconciliation.sql). A small synthetic dataset passes every
+// The reconciliation checks (scripts/lib/reconcile.ts). A small synthetic dataset passes every
 // check; each kind of defect is injected inside a rolled-back transaction and must be caught by the
 // right check. All people below are made up.
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
@@ -16,7 +16,7 @@ async function id(sql: string, params: unknown[] = []): Promise<string> {
   return value;
 }
 
-/** Inserts an application and its events, each one minute apart, ending in the last status. */
+/** Inserts an application and its events, ending in the last status. */
 async function applicationWithEvents(student: string, statuses: string[]): Promise<string> {
   const appId = await id(`insert into application (drive_id, student_id, status) values ($1, $2, $3) returning id`, [
     ids.drive,
@@ -24,12 +24,11 @@ async function applicationWithEvents(student: string, statuses: string[]): Promi
     statuses[statuses.length - 1],
   ]);
   let from: string | null = null;
-  for (const [i, to] of statuses.entries()) {
+  for (const to of statuses) {
     const actor = ["WITHDRAWN", "ACCEPTED", "DECLINED", "APPLIED"].includes(to) ? student : ids.recruiter;
     await db.client.query(
-      `insert into application_event (application_id, from_status, to_status, actor_id, at)
-       values ($1, $2, $3, $4, timestamptz '2026-01-01 10:00+00' + ($5 || ' minutes')::interval)`,
-      [appId, from, to, actor, String(i)],
+      `insert into application_event (application_id, from_status, to_status, actor_id) values ($1, $2, $3, $4)`,
+      [appId, from, to, actor],
     );
     from = to;
   }
@@ -48,6 +47,8 @@ beforeAll(async () => {
     ]);
   ids.alice = await person("STUDENT", 1);
   ids.bob = await person("STUDENT", 2);
+  ids.carol = await person("STUDENT", 4);
+  ids.dan = await person("STUDENT", 5);
   ids.recruiter = await person("RECRUITER", 3);
   ids.company = await id(`insert into company (name) values ('Example Company') returning id`);
   ids.job = await id(
@@ -59,6 +60,8 @@ beforeAll(async () => {
     ids.job,
     ids.college,
   ]);
+  // All events of one application are inserted in this single transaction-less session, one per
+  // statement; the identity sequence orders them even when their timestamps are equal.
   ids.accepted = await applicationWithEvents(ids.alice, [
     "APPLIED",
     "SHORTLISTED",
@@ -71,6 +74,7 @@ beforeAll(async () => {
     [ids.accepted],
   );
   ids.withdrawn = await applicationWithEvents(ids.bob, ["APPLIED", "WITHDRAWN"]);
+  ids.rejected = await applicationWithEvents(ids.carol, ["APPLIED", "REJECTED"]);
 });
 
 afterAll(async () => {
@@ -103,10 +107,9 @@ describe("reconciliation", () => {
     expect(await runReconciliation(db.client)).toEqual([]);
   });
 
-  it("check 1+2: an accepted application whose offer is not accepted", async () => {
+  it("check 2: an accepted application whose offer is not accepted", async () => {
     expect(await withDefect(`update offer set status = 'DECLINED' where id = $1`, [ids.offer])).toEqual([
       "accepted_application_without_accepted_offer",
-      "placed_count_mismatch",
     ]);
   });
 
@@ -114,15 +117,17 @@ describe("reconciliation", () => {
     // The application row is changed without an event, so check 4 fires too.
     expect(await withDefect(`update application set status = 'OFFERED' where id = $1`, [ids.accepted])).toEqual([
       "accepted_offer_without_accepted_application",
-      "placed_count_mismatch",
       "status_differs_from_latest_event",
     ]);
   });
 
-  it("check 3: an offer on a withdrawn application", async () => {
+  it.each([
+    ["withdrawn", "withdrawn"],
+    ["rejected", "rejected"],
+  ])("check 3: an offer on a %s application", async (_label, key) => {
     expect(
       await withDefect(`insert into offer (application_id, package, joining_date) values ($1, 500000, '2027-07-01')`, [
-        ids.withdrawn,
+        ids[key],
       ]),
     ).toEqual(["offer_on_withdrawn_or_rejected_application"]);
   });
@@ -135,8 +140,32 @@ describe("reconciliation", () => {
 
   it("check 4: an application with no events at all", async () => {
     expect(
-      await withDefect(`insert into application (drive_id, student_id) values ($1, $2)`, [ids.drive, ids.recruiter]),
+      await withDefect(`insert into application (drive_id, student_id) values ($1, $2)`, [ids.drive, ids.dan]),
     ).toEqual(["status_differs_from_latest_event"]);
+  });
+
+  it("check 4: orders events recorded in the same transaction by insertion, not by chance", async () => {
+    // Both events get the same timestamp (the transaction start); only the sequence tells them apart.
+    for (let run = 0; run < 10; run++) {
+      await db.client.query("begin");
+      try {
+        const appId = await id(
+          `insert into application (drive_id, student_id, status) values ($1, $2, 'SHORTLISTED') returning id`,
+          [ids.drive, ids.dan],
+        );
+        await db.client.query(
+          `insert into application_event (application_id, from_status, to_status, actor_id) values ($1, null, 'APPLIED', $2)`,
+          [appId, ids.dan],
+        );
+        await db.client.query(
+          `insert into application_event (application_id, from_status, to_status, actor_id) values ($1, 'APPLIED', 'SHORTLISTED', $2)`,
+          [appId, ids.recruiter],
+        );
+        expect(await runReconciliation(db.client)).toEqual([]);
+      } finally {
+        await db.client.query("rollback");
+      }
+    }
   });
 
   it("reports ids only, never names or emails", async () => {
