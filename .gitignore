@@ -23,6 +23,9 @@ test-results/
 blob-report/
 playwright/.cache/
 
+# Generated Prisma client (run `npx prisma generate`)
+src/generated/
+
 # Misc
 .DS_Store
 *.log
