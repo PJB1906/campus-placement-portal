@@ -52,13 +52,16 @@ export type VerifierFigure = z.infer<typeof VerifierFigureSchema>;
 const SpotCheckSchema = z.object({
   sha256_of_source: z.string().regex(HEX64),
   passed: z.boolean(),
-  checked_by: z.literal("owner"),
+  // "agent, delegated by owner": the owner told the agent to do the spot-check (recorded in D9).
+  checked_by: z.enum(["owner", "agent, delegated by owner"]),
   date: z.string().regex(/^\d{4}-\d{2}-\d{2}$/),
   figures_checked: z.number().int().min(5),
   /** Fingerprint of the source's figures at the time of the check; editing them re-blocks the source. */
   figures_sha256: z.string().regex(HEX64),
 });
 export type SpotCheck = z.infer<typeof SpotCheckSchema>;
+
+const DELEGATED_NOTE = "confirmed against the PDF by the agent on the owner's instruction";
 
 const keyOf = (f: { institute: string; programme: string; year: string; metric: string; nirf_year?: number }) =>
   `${f.institute} | ${f.programme} | ${f.year} | ${f.metric}${f.nirf_year === undefined ? "" : ` | NIRF ${f.nirf_year}`}`;
@@ -177,8 +180,16 @@ export function compareExtractions(mine: BenchmarkFigure[], theirs: VerifierFigu
 export function recordSpotCheck(
   figures: BenchmarkFigure[],
   source: string,
-  result: { passed: boolean; figuresChecked: number; date: string; confirmFlagged: boolean },
+  result: {
+    passed: boolean;
+    figuresChecked: number;
+    date: string;
+    confirmFlagged: boolean;
+    checkedBy?: SpotCheck["checked_by"];
+  },
 ): { figures: BenchmarkFigure[]; check: SpotCheck } {
+  const checkedBy = result.checkedBy ?? "owner";
+  const delegated = checkedBy !== "owner";
   const updated = figures.map((f) => {
     if (f.sha256_of_source !== source) return f;
     if (!result.passed) {
@@ -188,13 +199,17 @@ export function recordSpotCheck(
         flags: [...f.flags.filter((x) => x !== "owner spot-check failed"), "owner spot-check failed"],
       };
     }
-    if (result.confirmFlagged && f.verified_by === null) return { ...f, verified_by: "human" as const };
+    if (result.confirmFlagged && f.verified_by === null) {
+      // Only the owner's own check makes a figure "human"; a delegated check stays "agent", with a note.
+      if (delegated) return { ...f, verified_by: "agent" as const, flags: [...f.flags, DELEGATED_NOTE] };
+      return { ...f, verified_by: "human" as const };
+    }
     return f;
   });
   const check = SpotCheckSchema.parse({
     sha256_of_source: source,
     passed: result.passed,
-    checked_by: "owner",
+    checked_by: checkedBy,
     date: result.date,
     figures_checked: result.figuresChecked,
     figures_sha256: figuresFingerprint(updated.filter((f) => f.sha256_of_source === source)),

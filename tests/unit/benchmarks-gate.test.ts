@@ -200,3 +200,30 @@ describe("validateVerifierFigures", () => {
     expect(() => validateVerifierFigures([{ ...ok, value: "1" }])).toThrow();
   });
 });
+
+describe("recordSpotCheck delegated by the owner", () => {
+  const figs = [
+    figure(),
+    figure({ metric: "graduating", verified_by: null, flags: ["verifier: row split across pages"] }),
+  ];
+
+  it("records the check as the agent's, on the owner's instruction, and never marks figures human", () => {
+    const { figures, check: rec } = recordSpotCheck(figs, SHA_A, {
+      passed: true,
+      figuresChecked: 15,
+      date: "2026-11-26",
+      confirmFlagged: true,
+      checkedBy: "agent, delegated by owner",
+    });
+    expect(rec.checked_by).toBe("agent, delegated by owner");
+    expect(figures.map((f) => f.verified_by)).toEqual(["agent", "agent"]);
+    expect(figures[1]?.flags).toContain("confirmed against the PDF by the agent on the owner's instruction");
+    expect(loadableFigures(figures, [rec]).load).toHaveLength(2);
+  });
+
+  it("accepts a delegated record in the spot-check file but nothing else besides the owner", () => {
+    const rec = { ...check(figs), checked_by: "agent, delegated by owner" };
+    expect(validateSpotChecks([rec], [SHA_A])).toHaveLength(1);
+    expect(() => validateSpotChecks([{ ...rec, checked_by: "agent" }], [SHA_A])).toThrow();
+  });
+});
