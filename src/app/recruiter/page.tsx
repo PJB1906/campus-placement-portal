@@ -1,3 +1,4 @@
+import Link from "next/link";
 import { Suspense } from "react";
 import { saveCompany } from "@/app/actions/settings";
 import { ActionForm } from "@/components/action-form";
@@ -6,6 +7,8 @@ import { AreaHeader } from "@/components/area-header";
 import { TextField } from "@/components/fields";
 import { requireActor } from "@/lib/auth/actor";
 import { getPrisma } from "@/lib/db";
+import { listCompanyJobs } from "@/lib/demo/jobs";
+import { DRIVE_STATUS_LABEL, formatPackageRange } from "@/lib/format";
 
 export default function RecruiterPage() {
   return (
@@ -28,9 +31,45 @@ async function RecruiterHome() {
       })
     : null;
 
+  const jobs = await listCompanyJobs(getPrisma(), actor);
+
   return (
     <>
       <AreaHeader actor={actor} />
+      <section aria-labelledby="jobs-heading" className="flex flex-col gap-3">
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <h2 id="jobs-heading" className="text-lg font-semibold">
+            Your jobs
+          </h2>
+          <Link
+            href="/recruiter/jobs/new"
+            className="rounded bg-zinc-900 px-4 py-2 text-white hover:bg-zinc-700 dark:bg-zinc-100 dark:text-zinc-900"
+          >
+            Post a job
+          </Link>
+        </div>
+        {jobs.length === 0 ? (
+          <p>No jobs yet.</p>
+        ) : (
+          <ul className="flex flex-col gap-3">
+            {jobs.map((job) => (
+              <li key={job.id} className="rounded border border-zinc-300 p-3 dark:border-zinc-700">
+                <Link href={`/recruiter/jobs/${job.id}`} className="font-medium underline">
+                  {job.title}
+                </Link>
+                <p className="text-sm text-zinc-700 dark:text-zinc-300">
+                  {job.location} · {formatPackageRange(job.minPackage, job.maxPackage)}
+                </p>
+                <p className="text-sm">
+                  {job.drives.length === 0
+                    ? "No drives requested"
+                    : job.drives.map((d) => `${d.collegeName}: ${DRIVE_STATUS_LABEL[d.status]}`).join(" · ")}
+                </p>
+              </li>
+            ))}
+          </ul>
+        )}
+      </section>
       {company && (
         <section aria-labelledby="company-heading" className="flex flex-col gap-3">
           <h2 id="company-heading" className="text-lg font-semibold">

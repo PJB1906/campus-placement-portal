@@ -53,7 +53,14 @@ async function assertNotRealCollegeName(tx: Tx, name: string): Promise<void> {
 }
 
 /** Audit details must never hold personal data: roles and field names only. */
-async function audit(tx: Tx, actorId: string, action: string, entity: string, entityId: string, details: object) {
+export async function audit(
+  tx: Tx,
+  actorId: string,
+  action: string,
+  entity: string,
+  entityId: string,
+  details: object,
+) {
   await tx.auditLog.create({ data: { actorId, action, entity, entityId, details: details as Prisma.InputJsonObject } });
 }
 
