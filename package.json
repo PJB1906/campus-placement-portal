@@ -15,7 +15,9 @@
     "test:e2e": "playwright test",
     "db:check": "tsx scripts/check-db.ts",
     "migrate:safe": "tsx scripts/migrate-safe.ts",
-    "check:migrations": "tsx scripts/check-migrations.ts"
+    "check:migrations": "tsx scripts/check-migrations.ts",
+    "seed:download": "tsx scripts/seed/download.ts",
+    "seed:check": "tsx scripts/seed/check-raw.ts"
   },
   "dependencies": {
     "@prisma/adapter-pg": "7.10.1",
