@@ -1,6 +1,8 @@
 import { defineConfig, devices } from "@playwright/test";
+import { localSupabaseEnv } from "./tests/e2e/local-supabase";
 
 const PORT = 3100;
+const supabase = localSupabaseEnv();
 
 export default defineConfig({
   testDir: "tests/e2e",
@@ -23,5 +25,10 @@ export default defineConfig({
     url: `http://localhost:${PORT}`,
     reuseExistingServer: !process.env.CI,
     timeout: 240_000,
+    // Point the app at the local Supabase stack; these override .env.local (the real project).
+    env: {
+      NEXT_PUBLIC_SUPABASE_URL: supabase.url,
+      NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY: supabase.publishableKey,
+    },
   },
 });
