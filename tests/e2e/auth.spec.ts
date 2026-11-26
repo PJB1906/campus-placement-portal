@@ -1,11 +1,13 @@
 // Anonymous demo sign-in against the local Supabase stack (never the real project).
+// "Try the demo" leads to /onboarding, where the visitor picks roles; /account shows the account.
 import { expect, test } from "@playwright/test";
 
 test("a visitor can start a private demo account and sign out again", async ({ page }) => {
   await page.goto("/");
   await page.getByRole("button", { name: "Try the demo" }).click();
 
-  await expect(page).toHaveURL(/\/account$/);
+  await expect(page).toHaveURL(/\/onboarding$/);
+  await page.goto("/account");
   await expect(page.getByRole("heading", { level: 1, name: "Your demo account" })).toBeVisible();
   await expect(page.getByText("private, anonymous demo account")).toBeVisible();
 
@@ -26,7 +28,8 @@ test("each visitor gets a separate account", async ({ browser }) => {
     const page = await context.newPage();
     await page.goto("/");
     await page.getByRole("button", { name: "Try the demo" }).click();
-    await expect(page).toHaveURL(/\/account$/);
+    await expect(page).toHaveURL(/\/onboarding$/);
+    await page.goto("/account");
     references.push((await page.getByTestId("account-reference").textContent()) ?? "");
     await context.close();
   }
@@ -37,15 +40,18 @@ test("each visitor gets a separate account", async ({ browser }) => {
 test("a signed-in visitor stays signed in after a reload", async ({ page }) => {
   await page.goto("/");
   await page.getByRole("button", { name: "Try the demo" }).click();
-  await expect(page).toHaveURL(/\/account$/);
+  await expect(page).toHaveURL(/\/onboarding$/);
+  await page.goto("/account");
   await page.reload();
   await expect(page.getByRole("heading", { level: 1, name: "Your demo account" })).toBeVisible();
 });
 
 test("signed-out visitors are redirected by the server, not after the page loads", async ({ request }) => {
-  const response = await request.get("/account", { maxRedirects: 0 });
-  expect(response.status()).toBe(307);
-  expect(new URL(response.headers().location ?? "", "http://x").pathname).toBe("/");
+  for (const path of ["/account", "/onboarding", "/student", "/recruiter", "/officer"]) {
+    const response = await request.get(path, { maxRedirects: 0 });
+    expect(response.status(), path).toBe(307);
+    expect(new URL(response.headers().location ?? "", "http://x").pathname, path).toBe("/");
+  }
 });
 
 test("a failed sign-in shows an error", async ({ page }) => {
@@ -56,7 +62,8 @@ test("a failed sign-in shows an error", async ({ page }) => {
 test("the session cookie cannot be read by page scripts", async ({ page, context }) => {
   await page.goto("/");
   await page.getByRole("button", { name: "Try the demo" }).click();
-  await expect(page).toHaveURL(/\/account$/);
+  await expect(page).toHaveURL(/\/onboarding$/);
+  await page.goto("/account");
   const session = (await context.cookies()).filter((c) => /^sb-.+-auth-token/.test(c.name));
   expect(session.length).toBeGreaterThan(0);
   for (const cookie of session) expect(cookie.httpOnly).toBe(true);
@@ -71,19 +78,22 @@ test("starting the demo while already signed in keeps the same account", async (
   const page = await context.newPage();
   await page.goto("/");
   await page.getByRole("button", { name: "Try the demo" }).click();
-  await expect(page).toHaveURL(/\/account$/);
+  await expect(page).toHaveURL(/\/onboarding$/);
+  await page.goto("/account");
   const reference = await page.getByTestId("account-reference").textContent();
 
   // Using the old button must not create (and orphan) a second account.
   await stale.getByRole("button", { name: "Try the demo" }).click();
-  await expect(stale).toHaveURL(/\/account$/);
+  await expect(stale).toHaveURL(/\/onboarding$/);
+  await stale.goto("/account");
   await expect(stale.getByTestId("account-reference")).toHaveText(reference ?? "");
 });
 
 test("the proxy refreshes an expired session and keeps the same account", async ({ page, context }) => {
   await page.goto("/");
   await page.getByRole("button", { name: "Try the demo" }).click();
-  await expect(page).toHaveURL(/\/account$/);
+  await expect(page).toHaveURL(/\/onboarding$/);
+  await page.goto("/account");
   const reference = await page.getByTestId("account-reference").textContent();
 
   // The session cookie holds "base64-" + the session JSON. Mark it as expired.
