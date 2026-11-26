@@ -25,6 +25,11 @@ removed; the real colleges keep their old uniqueness through NULLS NOT DISTINCT.
 
 ## Risk
 
+Locks: `profile`, `college` and `company` are locked exclusively for the (short) transaction; a
+5-second `lock_timeout` (set by the safe runner for every migration) makes it fail instead of
+queueing behind a long transaction.
+The safe runner also checks that no table's row count changes.
+
 Low for data: every existing row satisfies the new rules (on Supabase dev today: 0 profiles, 0
 companies, 4 real colleges with no owner). The check constraint is validated when added, so the
 migration fails cleanly if any `DEMO` college exists without an owner.
@@ -34,10 +39,19 @@ the integration tests, not by this migration.
 
 ## How to roll back
 
-`rollback.sql` restores the old indexes and rules and drops the new columns. It only succeeds while
-no data breaks the old rules (a visitor with several profiles, a profile without an email, or
-duplicate demo college names across worlds). Removing such demo data is a separate step that needs
-the owner's approval. `npm run migrate:safe -- 0004_demo_worlds` tests the rollback on a throwaway
+`rollback.sql`, run as one transaction (`psql --single-transaction`), restores the old indexes and
+rules and drops the new columns. Its limits:
+
+- It only succeeds while no data breaks the old rules: any anonymous visitor's profile (no email),
+  a visitor with more than one profile, or the same demo college name in two worlds. On a database
+  with demo visitors it fails and changes nothing; removing their data first is a separate step
+  that needs the owner's approval.
+- It permanently deletes which visitor owns each demo college and company.
+- Once demo colleges exist, re-applying 0004 after a rollback fails its check constraint (demo
+  colleges would have no owner).
+
+The statements that can fail run first, so a partial run cannot drop the owner columns.
+`npm run migrate:safe -- 0004_demo_worlds --allow-destructive` tests the rollback on a throwaway
 database.
 
 ## How it was verified
@@ -49,13 +63,15 @@ database.
 -- verify: select count(*) = 1 from information_schema.columns where table_schema = 'public' and table_name = 'profile' and column_name = 'email' and is_nullable = 'YES'
 -- verify: select count(*) = 2 from information_schema.columns where table_schema = 'public' and table_name in ('college', 'company') and column_name = 'owner_auth_user_id'
 -- verify: select count(*) = 1 from pg_constraint where conname = 'college_owner_matches_kind' and convalidated
+-- verify: select count(*) = 2 from pg_indexes where schemaname = 'public' and indexname in ('college_owner_auth_user_id_idx', 'company_owner_auth_user_id_idx')
+-- verify: select count(*) = 1 from pg_indexes where schemaname = 'public' and indexname = 'profile_email_key'
 ```
 
 Results (2026-11-27, local Docker Postgres 17):
 
 - `npm run migrate:safe -- 0004_demo_worlds --allow-destructive`: replayed 0001-0003, applied,
   rolled back, schema restored, re-applied. **Rollback tested: passed.**
-- Applied to the local test database with `--apply --allow-destructive`; all 6 verify queries
+- Applied to the local test database with `--apply --allow-destructive`; all verify queries
   passed; row counts unchanged (4 real colleges, 215 cohort records, 45 benchmark figures).
 - `npm run seed` afterwards: the college upsert uses the new index; nothing duplicated;
   reconciliation clean.
