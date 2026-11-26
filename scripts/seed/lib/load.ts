@@ -1,8 +1,12 @@
 /**
  * Loads the real data (DECISIONS D14) in one transaction: the anonymised cohort under one
  * DATASET_COHORT college, and NIRF figures for sources that pass the benchmark gate (D9) under one
- * BENCHMARK college per institute. Safe to run again: existing rows are found or updated, never
- * duplicated. Creates no people, companies, jobs, drives, applications or offers.
+ * BENCHMARK college per institute. Safe to run again: existing rows are kept, corrected figures are
+ * updated, nothing is duplicated, and the counts say what was actually written. Creates no people,
+ * companies, jobs, drives, applications or offers.
+ *
+ * If a source whose figures are already in the database has since become blocked (for example its
+ * spot-check failed), the load stops: removing published figures is a decision for the owner.
  */
 import type { Client } from "pg";
 import { loadableFigures, type BenchmarkFigure, type Metric, type SpotCheck } from "./benchmarks";
@@ -17,7 +21,12 @@ export type LoadInput = {
   institutes: InstituteInfo;
 };
 
-export type LoadResult = { cohortRows: number; benchmarkFigures: number; blockedSources: number };
+export type LoadResult = {
+  cohortInserted: number;
+  benchmarkInserted: number;
+  benchmarkUpdated: number;
+  blockedSources: number;
+};
 
 const METRIC: Record<Metric, string> = {
   graduating: "GRADUATING",
@@ -40,10 +49,11 @@ async function upsertCollege(
   return id;
 }
 
-async function loadCohort(client: Client, rows: CohortRow[]): Promise<void> {
+async function loadCohort(client: Client, rows: CohortRow[]): Promise<number> {
   const collegeId = await upsertCollege(client, COHORT_COLLEGE);
+  let inserted = 0;
   for (const r of rows) {
-    await client.query(
+    const res = await client.query(
       `insert into cohort_record (college_id, source_row_no, gender, ssc_percent, ssc_board, hsc_percent, hsc_board,
          hsc_stream, degree_percent, degree_type, work_experience, etest_percent, specialisation, mba_percent, placed, salary)
        values ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16)
@@ -67,11 +77,33 @@ async function loadCohort(client: Client, rows: CohortRow[]): Promise<void> {
         r.salary,
       ],
     );
+    inserted += res.rowCount ?? 0;
+  }
+  return inserted;
+}
+
+async function refuseBlockedButLoaded(client: Client, blocked: string[]): Promise<void> {
+  if (blocked.length === 0) return;
+  const res = await client.query<{ source_sha256: string }>(
+    `select distinct source_sha256 from benchmark_figure where source_sha256 = any($1)`,
+    [blocked],
+  );
+  if (res.rows.length > 0) {
+    throw new Error(
+      `figures from ${res.rows.length} source(s) are already loaded but those sources are now blocked ` +
+        `(${res.rows.map((r) => r.source_sha256.slice(0, 12)).join(", ")}); the owner must decide whether to remove them`,
+    );
   }
 }
 
-async function loadBenchmarks(client: Client, figures: BenchmarkFigure[], institutes: InstituteInfo): Promise<void> {
+async function loadBenchmarks(
+  client: Client,
+  figures: BenchmarkFigure[],
+  institutes: InstituteInfo,
+): Promise<{ inserted: number; updated: number }> {
   const collegeIds = new Map<string, string>();
+  let inserted = 0;
+  let updated = 0;
   for (const f of figures) {
     let collegeId = collegeIds.get(f.institute);
     if (!collegeId) {
@@ -85,14 +117,18 @@ async function loadBenchmarks(client: Client, figures: BenchmarkFigure[], instit
       });
       collegeIds.set(f.institute, collegeId);
     }
-    if (f.verified_by === null) throw new Error("an unverified figure reached the loader");
-    await client.query(
-      `insert into benchmark_figure (college_id, programme, year, metric, value, nirf_year, source_url, source_sha256,
-         page, table_ref, verified_by)
+    // Rows come back only when inserted or actually changed; (xmax = 0) is true for a fresh insert.
+    const res = await client.query<{ inserted: boolean }>(
+      `insert into benchmark_figure as b (college_id, programme, year, metric, value, nirf_year, source_url,
+         source_sha256, page, table_ref, verified_by)
        values ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11)
        on conflict (college_id, programme, year, metric, nirf_year) do update set
          value = excluded.value, source_url = excluded.source_url, source_sha256 = excluded.source_sha256,
-         page = excluded.page, table_ref = excluded.table_ref, verified_by = excluded.verified_by`,
+         page = excluded.page, table_ref = excluded.table_ref, verified_by = excluded.verified_by
+       where (b.value, b.source_url, b.source_sha256, b.page, b.table_ref, b.verified_by)
+         is distinct from (excluded.value, excluded.source_url, excluded.source_sha256, excluded.page,
+                           excluded.table_ref, excluded.verified_by)
+       returning (xmax = 0) as inserted`,
       [
         collegeId,
         f.programme,
@@ -107,19 +143,33 @@ async function loadBenchmarks(client: Client, figures: BenchmarkFigure[], instit
         f.verified_by,
       ],
     );
+    for (const row of res.rows) {
+      if (row.inserted) inserted++;
+      else updated++;
+    }
   }
+  return { inserted, updated };
 }
 
 export async function loadRealData(client: Client, input: LoadInput): Promise<LoadResult> {
   const { load, blocked } = loadableFigures(input.benchmarks, input.spotChecks);
   await client.query("begin");
   try {
-    await loadCohort(client, input.cohort);
-    await loadBenchmarks(client, load, input.institutes);
+    await refuseBlockedButLoaded(
+      client,
+      blocked.map((b) => b.sha256_of_source),
+    );
+    const cohortInserted = await loadCohort(client, input.cohort);
+    const bench = await loadBenchmarks(client, load, input.institutes);
     await client.query("commit");
+    return {
+      cohortInserted,
+      benchmarkInserted: bench.inserted,
+      benchmarkUpdated: bench.updated,
+      blockedSources: blocked.length,
+    };
   } catch (err) {
     await client.query("rollback").catch(() => {});
     throw err;
   }
-  return { cohortRows: input.cohort.length, benchmarkFigures: load.length, blockedSources: blocked.length };
 }

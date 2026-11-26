@@ -3,7 +3,7 @@
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { figuresFingerprint, type BenchmarkFigure, type SpotCheck } from "../../scripts/seed/lib/benchmarks";
 import type { CohortRow } from "../../scripts/seed/lib/cohort";
-import { loadRealData } from "../../scripts/seed/lib/load";
+import { loadRealData, type LoadInput } from "../../scripts/seed/lib/load";
 import type { ThrowawayDatabase } from "../../scripts/lib/throwaway-db";
 import { migratedDatabase } from "./helpers/db";
 
@@ -54,18 +54,25 @@ const figuresA = [
 const figuresB = [
   figure({ institute: "Example Institute B", sha256_of_source: SHA_B, source_url: "https://www.example.test/b.pdf" }),
 ];
-const checkA: SpotCheck = {
+const passedFor = (figs: BenchmarkFigure[]): SpotCheck => ({
   sha256_of_source: SHA_A,
   passed: true,
   checked_by: "owner",
   date: "2026-11-26",
   figures_checked: 5,
-  figures_sha256: figuresFingerprint(figuresA),
-};
+  figures_sha256: figuresFingerprint(figs),
+});
 const institutes = {
   "Example Institute A": { city: "Chennai", nirfPage: "https://www.example.test/nirf" },
   "Example Institute B": { city: "Delhi", nirfPage: "https://www.example.test/nirf-b" },
 };
+const input = (o: Partial<LoadInput> = {}): LoadInput => ({
+  cohort,
+  benchmarks: [...figuresA, ...figuresB],
+  spotChecks: [passedFor(figuresA)],
+  institutes,
+  ...o,
+});
 
 let db: ThrowawayDatabase;
 const count = async (sql: string) => (await db.client.query<{ n: number }>(sql)).rows[0]?.n;
@@ -79,13 +86,8 @@ afterAll(async () => {
 
 describe("loadRealData", () => {
   it("loads the cohort under one cohort college and only gated benchmark sources", async () => {
-    const result = await loadRealData(db.client, {
-      cohort,
-      benchmarks: [...figuresA, ...figuresB],
-      spotChecks: [checkA],
-      institutes,
-    });
-    expect(result).toMatchObject({ cohortRows: 3, benchmarkFigures: 3, blockedSources: 1 });
+    const result = await loadRealData(db.client, input());
+    expect(result).toEqual({ cohortInserted: 3, benchmarkInserted: 3, benchmarkUpdated: 0, blockedSources: 1 });
     expect(await count(`select count(*)::int as n from college where kind = 'DATASET_COHORT'`)).toBe(1);
     expect(await count(`select count(*)::int as n from cohort_record`)).toBe(3);
     // Source B has no spot-check, so neither its college nor its figures are loaded.
@@ -106,34 +108,56 @@ describe("loadRealData", () => {
     });
   });
 
-  it("changes nothing when run a second time", async () => {
+  it("writes nothing when run a second time, and says so", async () => {
     const before = await db.client.query(`select id from college order by id`);
-    await loadRealData(db.client, { cohort, benchmarks: [...figuresA, ...figuresB], spotChecks: [checkA], institutes });
+    const result = await loadRealData(db.client, input());
+    expect(result).toEqual({ cohortInserted: 0, benchmarkInserted: 0, benchmarkUpdated: 0, blockedSources: 1 });
     expect(await count(`select count(*)::int as n from cohort_record`)).toBe(3);
     expect(await count(`select count(*)::int as n from benchmark_figure`)).toBe(3);
     expect((await db.client.query(`select id from college order by id`)).rows).toEqual(before.rows);
   });
 
-  it("creates no people, companies, jobs, drives, applications or offers", async () => {
-    for (const table of ["profile", "company", "job", "drive", "application", "offer", "application_event"]) {
-      expect(await count(`select count(*)::int as n from ${table}`), table).toBe(0);
-    }
+  it("updates a figure whose value was corrected and re-checked", async () => {
+    const corrected = [figure({ value: 101 }), ...figuresA.slice(1)];
+    const result = await loadRealData(
+      db.client,
+      input({ benchmarks: [...corrected, ...figuresB], spotChecks: [passedFor(corrected)] }),
+    );
+    expect(result).toMatchObject({ benchmarkInserted: 0, benchmarkUpdated: 1 });
+    expect(await count(`select value as n from benchmark_figure where metric = 'PLACED'`)).toBe(101);
   });
 
-  it("stores no name columns for cohort records", async () => {
+  it("refuses to run when a source that is already loaded has become blocked", async () => {
+    await expect(loadRealData(db.client, input({ spotChecks: [] }))).rejects.toThrow(/already loaded.*blocked/i);
+    expect(await count(`select count(*)::int as n from benchmark_figure`)).toBe(3);
+  });
+
+  it("stores no name, email or phone columns for cohort records", async () => {
     const cols = await db.client.query<{ column_name: string }>(
-      `select column_name from information_schema.columns where table_name = 'cohort_record'`,
+      `select column_name from information_schema.columns where table_schema = 'public' and table_name = 'cohort_record'`,
     );
+    expect(cols.rows.length).toBeGreaterThan(0);
     expect(cols.rows.map((c) => c.column_name).filter((c) => /name|email|phone/.test(c))).toEqual([]);
+  });
+
+  it("creates no people, companies, jobs, drives, applications or offers", async () => {
+    const fresh = await migratedDatabase();
+    try {
+      await loadRealData(fresh.client, input());
+      for (const table of ["profile", "company", "job", "drive", "application", "offer", "application_event"]) {
+        const n = (await fresh.client.query<{ n: number }>(`select count(*)::int as n from ${table}`)).rows[0]?.n;
+        expect(n, table).toBe(0);
+      }
+    } finally {
+      await fresh.drop();
+    }
   });
 
   it("rolls back everything if any row fails", async () => {
     const fresh = await migratedDatabase();
     try {
       const bad = [...cohort, { ...cohort[0]!, sourceRowNo: 9, mbaPercent: 150 }];
-      await expect(
-        loadRealData(fresh.client, { cohort: bad, benchmarks: figuresA, spotChecks: [checkA], institutes }),
-      ).rejects.toThrow();
+      await expect(loadRealData(fresh.client, input({ cohort: bad }))).rejects.toThrow();
       expect((await fresh.client.query(`select count(*)::int as n from college`)).rows[0]?.n).toBe(0);
     } finally {
       await fresh.drop();

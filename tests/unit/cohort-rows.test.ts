@@ -1,6 +1,9 @@
-// Mapping the OpenML 43307 ARFF rows to cohort records. The rows below are made up.
+// Mapping OpenML 43307 rows to cohort records. The two rows below are invented (not from the
+// dataset); they only use the dataset's column names and allowed values.
 import { describe, expect, it } from "vitest";
 import { cohortRowsFromArff } from "../../scripts/seed/lib/cohort";
+
+type Cell = string | number | null;
 
 const COLUMNS = [
   "sl_no",
@@ -19,40 +22,42 @@ const COLUMNS = [
   "status",
   "salary",
 ];
-const placed = [
+const placed: Cell[] = [
   1,
   "M",
-  67,
+  61.5,
   "Others",
-  91,
+  72.25,
   "Others",
   "Commerce",
-  58,
+  64.75,
   "Sci&Tech",
   "No",
-  55,
+  70.5,
   "Mkt&HR",
-  58.8,
+  60.25,
   "Placed",
-  270000,
+  312000,
 ];
-const notPlaced = [
+const notPlaced: Cell[] = [
   2,
   "F",
-  56,
+  55.5,
   "Central",
-  52,
+  58.75,
   "Central",
-  "Science",
-  52,
-  "Sci&Tech",
+  "Arts",
+  57.25,
+  "Comm&Mgmt",
   "Yes",
-  66,
-  "Mkt&HR",
-  59.43,
+  62.5,
+  "Mkt&Fin",
+  57.75,
   "Not Placed",
   null,
 ];
+const withCell = (row: Cell[], column: string, value: Cell): Cell[] =>
+  row.map((v, i) => (COLUMNS[i] === column ? value : v));
 
 describe("cohortRowsFromArff", () => {
   it("maps each column, turning workex and status into true/false", () => {
@@ -60,34 +65,34 @@ describe("cohortRowsFromArff", () => {
       {
         sourceRowNo: 1,
         gender: "M",
-        sscPercent: 67,
+        sscPercent: 61.5,
         sscBoard: "Others",
-        hscPercent: 91,
+        hscPercent: 72.25,
         hscBoard: "Others",
         hscStream: "Commerce",
-        degreePercent: 58,
+        degreePercent: 64.75,
         degreeType: "Sci&Tech",
         workExperience: false,
-        etestPercent: 55,
+        etestPercent: 70.5,
         specialisation: "Mkt&HR",
-        mbaPercent: 58.8,
+        mbaPercent: 60.25,
         placed: true,
-        salary: 270000,
+        salary: 312000,
       },
       {
         sourceRowNo: 2,
         gender: "F",
-        sscPercent: 56,
+        sscPercent: 55.5,
         sscBoard: "Central",
-        hscPercent: 52,
+        hscPercent: 58.75,
         hscBoard: "Central",
-        hscStream: "Science",
-        degreePercent: 52,
-        degreeType: "Sci&Tech",
+        hscStream: "Arts",
+        degreePercent: 57.25,
+        degreeType: "Comm&Mgmt",
         workExperience: true,
-        etestPercent: 66,
-        specialisation: "Mkt&HR",
-        mbaPercent: 59.43,
+        etestPercent: 62.5,
+        specialisation: "Mkt&Fin",
+        mbaPercent: 57.75,
         placed: false,
         salary: null,
       },
@@ -96,18 +101,24 @@ describe("cohortRowsFromArff", () => {
 
   it("accepts the columns in any order", () => {
     const order = [...COLUMNS].reverse();
-    const rows = [placed].map((r) => [...r].reverse());
-    expect(cohortRowsFromArff(order, rows)[0]?.sourceRowNo).toBe(1);
+    expect(cohortRowsFromArff(order, [[...placed].reverse()])[0]?.sourceRowNo).toBe(1);
   });
 
   it.each([
-    ["a missing column", COLUMNS.slice(1), [placed.slice(1)]],
-    ["an unknown workex value", COLUMNS, [[...placed.slice(0, 9), "Maybe", ...placed.slice(10)]]],
-    ["an unknown status", COLUMNS, [[...placed.slice(0, 13), "Hired", 270000]]],
-    ["a salary on an unplaced row", COLUMNS, [[...notPlaced.slice(0, 14), 100000]]],
-    ["a missing percentage", COLUMNS, [[1, "M", null, ...placed.slice(3)]]],
-    ["a duplicate row number", COLUMNS, [placed, placed]],
-  ])("rejects %s", (_label, columns, rows) => {
-    expect(() => cohortRowsFromArff(columns as string[], rows as (string | number | null)[][])).toThrow();
+    ["an unknown workex value", withCell(placed, "workex", "Maybe")],
+    ["an unknown status", withCell(placed, "status", "Hired")],
+    ["an unknown gender", withCell(placed, "gender", "X")],
+    ["an unknown specialisation", withCell(placed, "specialisation", "Ops")],
+    ["a salary on an unplaced row", withCell(notPlaced, "salary", 100000)],
+    ["a missing percentage", withCell(placed, "ssc_p", null)],
+    ["a percentage above 100", withCell(placed, "mba_p", 101)],
+    ["a salary of 0", withCell(placed, "salary", 0)],
+  ])("rejects %s", (_label, row) => {
+    expect(() => cohortRowsFromArff(COLUMNS, [row])).toThrow(/cohort row 1/);
+  });
+
+  it("rejects a missing column and a duplicate row number", () => {
+    expect(() => cohortRowsFromArff(COLUMNS.slice(1), [placed.slice(1)])).toThrow(/lacks columns: sl_no/);
+    expect(() => cohortRowsFromArff(COLUMNS, [placed, placed])).toThrow(/duplicate sl_no 1/);
   });
 });

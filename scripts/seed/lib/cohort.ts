@@ -1,8 +1,34 @@
 /**
  * Maps the OpenML 43307 placement cohort (215 anonymised MBA records, no names) to cohort_record
- * rows (DECISIONS D7, D14). Every value is checked; anything unexpected stops the load.
+ * rows (DECISIONS D7, D14). Every row is validated with Zod against the values the dataset uses;
+ * anything unexpected stops the load.
  */
+import { z } from "zod";
 import type { ArffValue } from "../../../src/lib/arff";
+
+const percent = z.number().min(0).max(100);
+
+const RowSchema = z
+  .object({
+    sl_no: z.number().int().positive(),
+    gender: z.enum(["M", "F"]),
+    ssc_p: percent,
+    ssc_b: z.enum(["Central", "Others"]),
+    hsc_p: percent,
+    hsc_b: z.enum(["Central", "Others"]),
+    hsc_s: z.enum(["Commerce", "Science", "Arts"]),
+    degree_p: percent,
+    degree_t: z.enum(["Comm&Mgmt", "Sci&Tech", "Others"]),
+    workex: z.enum(["Yes", "No"]),
+    etest_p: percent,
+    specialisation: z.enum(["Mkt&HR", "Mkt&Fin"]),
+    mba_p: percent,
+    status: z.enum(["Placed", "Not Placed"]),
+    salary: z.number().positive().nullable(),
+  })
+  .refine((r) => r.status === "Placed" || r.salary === null, { message: "an unplaced record has a salary" });
+
+const COLUMNS = Object.keys(RowSchema.shape) as (keyof z.infer<typeof RowSchema>)[];
 
 export type CohortRow = {
   sourceRowNo: number;
@@ -30,74 +56,36 @@ export const COHORT_COLLEGE = {
   sourceUrl: "https://www.openml.org/d/43307",
 };
 
-const REQUIRED = [
-  "sl_no",
-  "gender",
-  "ssc_p",
-  "ssc_b",
-  "hsc_p",
-  "hsc_b",
-  "hsc_s",
-  "degree_p",
-  "degree_t",
-  "workex",
-  "etest_p",
-  "specialisation",
-  "mba_p",
-  "status",
-  "salary",
-] as const;
-
 export function cohortRowsFromArff(columns: string[], rows: ArffValue[][]): CohortRow[] {
-  const index = Object.fromEntries(REQUIRED.map((c) => [c, columns.indexOf(c)])) as Record<
-    (typeof REQUIRED)[number],
-    number
-  >;
-  const missing = REQUIRED.filter((c) => index[c] === -1);
+  const missing = COLUMNS.filter((c) => !columns.includes(c));
   if (missing.length > 0) throw new Error(`cohort file lacks columns: ${missing.join(", ")}`);
-
   const seen = new Set<number>();
   return rows.map((row, i) => {
-    const where = `cohort row ${i + 1}`;
-    const get = (c: (typeof REQUIRED)[number]) => row[index[c]] ?? null;
-    const num = (c: (typeof REQUIRED)[number]) => {
-      const v = get(c);
-      if (typeof v !== "number") throw new Error(`${where}: ${c} must be a number`);
-      return v;
-    };
-    const text = (c: (typeof REQUIRED)[number]) => {
-      const v = get(c);
-      if (typeof v !== "string" || v === "") throw new Error(`${where}: ${c} must be text`);
-      return v;
-    };
-    const workex = text("workex");
-    if (workex !== "Yes" && workex !== "No") throw new Error(`${where}: workex must be Yes or No`);
-    const status = text("status");
-    if (status !== "Placed" && status !== "Not Placed")
-      throw new Error(`${where}: status must be Placed or Not Placed`);
-    const placed = status === "Placed";
-    const salary = get("salary");
-    if (salary !== null && typeof salary !== "number") throw new Error(`${where}: salary must be a number or missing`);
-    if (!placed && salary !== null) throw new Error(`${where}: an unplaced record has a salary`);
-    const sourceRowNo = num("sl_no");
-    if (seen.has(sourceRowNo)) throw new Error(`${where}: duplicate sl_no ${sourceRowNo}`);
-    seen.add(sourceRowNo);
+    const raw = Object.fromEntries(COLUMNS.map((c) => [c, row[columns.indexOf(c)] ?? null]));
+    const parsed = RowSchema.safeParse(raw);
+    if (!parsed.success) {
+      const issue = parsed.error.issues[0];
+      throw new Error(`cohort row ${i + 1}: ${issue?.path.join(".") || "row"} ${issue?.message ?? "is invalid"}`);
+    }
+    const r = parsed.data;
+    if (seen.has(r.sl_no)) throw new Error(`cohort row ${i + 1}: duplicate sl_no ${r.sl_no}`);
+    seen.add(r.sl_no);
     return {
-      sourceRowNo,
-      gender: text("gender"),
-      sscPercent: num("ssc_p"),
-      sscBoard: text("ssc_b"),
-      hscPercent: num("hsc_p"),
-      hscBoard: text("hsc_b"),
-      hscStream: text("hsc_s"),
-      degreePercent: num("degree_p"),
-      degreeType: text("degree_t"),
-      workExperience: workex === "Yes",
-      etestPercent: num("etest_p"),
-      specialisation: text("specialisation"),
-      mbaPercent: num("mba_p"),
-      placed,
-      salary,
+      sourceRowNo: r.sl_no,
+      gender: r.gender,
+      sscPercent: r.ssc_p,
+      sscBoard: r.ssc_b,
+      hscPercent: r.hsc_p,
+      hscBoard: r.hsc_b,
+      hscStream: r.hsc_s,
+      degreePercent: r.degree_p,
+      degreeType: r.degree_t,
+      workExperience: r.workex === "Yes",
+      etestPercent: r.etest_p,
+      specialisation: r.specialisation,
+      mbaPercent: r.mba_p,
+      placed: r.status === "Placed",
+      salary: r.salary,
     };
   });
 }
