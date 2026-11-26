@@ -5,6 +5,7 @@
 import { createHash } from "node:crypto";
 import { existsSync, readdirSync, readFileSync, statSync } from "node:fs";
 import { join } from "node:path";
+import { splitStatements } from "./destructive-sql";
 
 export type Migration = {
   name: string;
@@ -20,16 +21,18 @@ export type Migration = {
 const FOLDER_NAME = /^\d{4}_[a-z0-9_]+$/;
 const REQUIRED_FILES = ["migration.sql", "rollback.sql", "NOTES.md"] as const;
 
-// Words that change data or schema. Verify queries must only read; they also run read-only.
-const WRITE_WORDS =
-  /\b(insert|update|delete|merge|drop|alter|create|truncate|grant|revoke|copy|call|do|vacuum|lock|reindex|cluster|refresh|comment)\b/i;
+// Words that change data or schema. Verify queries must only read. This is a first filter:
+// the runner also sends each query in single-statement mode inside a read-only transaction.
+const WRITE_WORDS = /\b(insert|update|delete|merge|drop|alter|create|truncate|grant|revoke|copy|call)\b/i;
 
 /** Throws unless `query` is one read-only SELECT (or WITH ... SELECT) statement. */
 function assertReadOnlyQuery(query: string): void {
-  const code = query.replace(/'(?:[^']|'')*'/g, "''");
+  // The shared SQL splitter blanks comments, strings, quoted identifiers and dollar-quoted text.
+  const statements = splitStatements(query);
+  const code = statements[0]?.code ?? "";
   let problem: string | null = null;
-  if (!/^\s*(select|with)\b/i.test(code)) problem = "must start with SELECT or WITH";
-  else if (code.includes(";")) problem = "must be a single statement (no ;)";
+  if (statements.length !== 1) problem = "must be a single statement";
+  else if (!/^(select|with)\b/i.test(code)) problem = "must start with SELECT or WITH";
   else if (WRITE_WORDS.test(code)) problem = `must only read data (found "${WRITE_WORDS.exec(code)?.[1]}")`;
   if (problem) throw new Error(`Unsafe verify query: it ${problem}: ${query}`);
 }

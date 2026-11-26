@@ -83,6 +83,15 @@ describe("parseVerifyQueries safety", () => {
     ["a data-modifying CTE", "-- verify: with d as (delete from usage_event returning 1) select true"],
     ["two statements", "-- verify: select true; drop table college"],
     ["an update hidden after select", "-- verify: select true from (update job set title = 'x' returning 1) t"],
+    // Found in security re-review: quoting tricks that hid a second statement from a naive check.
+    [
+      "a dollar-quoted string hiding a second statement",
+      "-- verify: select $q$'$q$; commit; drop table college; select '1' = '1'",
+    ],
+    [
+      "a block comment hiding a second statement",
+      "-- verify: select 1 /* ' */ ; commit; drop table college; select '' = ''",
+    ],
   ])("rejects %s", (_label, notes) => {
     expect(() => parseVerifyQueries(notes)).toThrow(/verify/i);
   });

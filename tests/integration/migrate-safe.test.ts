@@ -4,7 +4,12 @@ import { mkdtempSync, writeFileSync, mkdirSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
-import { applyMigration, checkMigration, schemaFingerprint } from "../../scripts/lib/migrate-safe-core";
+import {
+  applyMigration,
+  checkMigration,
+  runVerifyQueries,
+  schemaFingerprint,
+} from "../../scripts/lib/migrate-safe-core";
 import { loadMigrations, migrationFromParts, parseVerifyQueries } from "../../scripts/lib/migrations";
 import type { ThrowawayDatabase } from "../../scripts/lib/throwaway-db";
 import { freshDatabase, testServerUrl } from "./helpers/db";
@@ -154,6 +159,7 @@ describe("applyMigration", () => {
     "COMMIT;",
     "rollback;",
     "create index concurrently i on widget (label);",
+    "prepare transaction 'x';",
     // A "--" inside a string must not hide the COMMIT that follows it.
     "insert into t values (1); select '--'; commit;",
   ])("refuses SQL that controls transactions itself: %s", async (statement) => {
@@ -200,6 +206,20 @@ describe("checkMigration (dry run on a throwaway database)", () => {
     );
   });
 
+  it("runs a destructive migration when explicitly allowed", async () => {
+    const destructive = migrationFromParts({
+      name: "0002_drop_label",
+      sql: `alter table widget drop column label;`,
+      rollbackSql: `alter table widget add column label text not null;`,
+      notes: "Destructive change reason: test only.\n-- verify: select true",
+    });
+    const report = await checkMigration(testServerUrl(), [CREATE_WIDGET, destructive], "0002_drop_label", {
+      allowDestructive: true,
+    });
+    expect(report.steps).toContain("schema restored");
+    expect(report.findings.map((f) => f.kind)).toEqual(["ALTER_DROP"]);
+  });
+
   it("drops its throwaway database afterwards, even on failure", async () => {
     const admin = await freshDatabase();
     try {
@@ -228,13 +248,50 @@ describe("checkMigration (dry run on a throwaway database)", () => {
       "create function fp_fn() returns trigger language plpgsql as $$ begin return new; end $$; create trigger fp_t before insert on fp_rls for each row execute function fp_fn()",
     ],
     ["adding a sequence", "create sequence fp_seq"],
+    ["granting access", "grant select on fp_rls to public"],
+    [
+      "changing a function body",
+      "create function fp_body() returns int language sql as 'select 1'; create or replace function fp_body() returns int language sql as 'select 2'",
+    ],
+    [
+      "making a function security definer",
+      "create function fp_sec() returns int language sql as 'select 1'; alter function fp_sec() security definer",
+    ],
   ])("fingerprint changes when %s", async (_label, sql) => {
     const db = await freshDatabase();
     try {
       await db.client.query(`create table fp_rls (id int)`);
       const before = await schemaFingerprint(db.client);
-      await db.client.query(sql);
-      expect(await schemaFingerprint(db.client)).not.toBe(before);
+      if (sql.includes("fp_body") || sql.includes("fp_sec")) {
+        // Compare against the state just after the function was first created.
+        const [create, change] = sql.split("; ");
+        await db.client.query(create ?? "");
+        const created = await schemaFingerprint(db.client);
+        await db.client.query(change ?? "");
+        expect(await schemaFingerprint(db.client)).not.toBe(created);
+      } else {
+        await db.client.query(sql);
+        expect(await schemaFingerprint(db.client)).not.toBe(before);
+      }
+    } finally {
+      await db.drop();
+    }
+  });
+
+  it("never runs more than one statement per verify query, even if the text check is bypassed", async () => {
+    const db = await freshDatabase();
+    try {
+      await db.client.query(`create table victim (id int)`);
+      // Built by hand to skip parseVerifyQueries, as if a crafted NOTES.md line had slipped through.
+      const crafted = {
+        ...CREATE_WIDGET,
+        name: "0001_crafted",
+        verifyQueries: ["select true; commit; drop table victim; select true"],
+      };
+      await db.client.query("begin");
+      await expect(runVerifyQueries(db.client, crafted)).rejects.toThrow();
+      await db.client.query("rollback");
+      expect(await tableExists(db, "victim")).toBe(true);
     } finally {
       await db.drop();
     }

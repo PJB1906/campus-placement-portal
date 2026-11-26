@@ -8,7 +8,7 @@
  *   apply, run rollback.sql, confirm the schema is exactly as before, then apply again.
  */
 import { createHash } from "node:crypto";
-import type { Client } from "pg";
+import type { Client, QueryArrayConfig } from "pg";
 import { findDestructiveStatements, splitStatements, type Finding } from "./destructive-sql";
 import type { Migration } from "./migrations";
 import { createThrowawayDatabase } from "./throwaway-db";
@@ -31,7 +31,7 @@ export type CheckReport = { ok: true; steps: string[]; findings: Finding[] };
 /** Statements Postgres cannot run inside our transaction, or that would end it early. */
 function refuseTransactionControl(m: Migration): void {
   for (const s of splitStatements(m.sql)) {
-    if (TRANSACTION_CONTROL.has(s.firstWord)) {
+    if (TRANSACTION_CONTROL.has(s.firstWord) || /^PREPARE\s+TRANSACTION\b/i.test(s.code)) {
       throw new Error(
         `Migration ${m.name} line ${s.line}: "${s.firstWord}" controls the transaction. ` +
           `Remove it; the runner wraps the whole file in one transaction.`,
@@ -68,7 +68,10 @@ export async function runVerifyQueries(client: Client, m: Migration): Promise<vo
   await client.query("savepoint msafe_verify");
   await client.query("set local transaction_read_only = on");
   for (const query of m.verifyQueries) {
-    const res = await client.query({ text: query, rowMode: "array" });
+    // Extended protocol: Postgres accepts exactly one statement, so a crafted query cannot COMMIT.
+    // pg 8 supports queryMode at runtime; @types/pg does not declare it yet.
+    const config = { text: query, rowMode: "array", queryMode: "extended" } as QueryArrayConfig;
+    const res = await client.query(config);
     const value = (res.rows[0] as unknown[] | undefined)?.[0];
     if (value !== true) throw new Error(`Migration ${m.name}: verify query did not return true: ${query}`);
   }
@@ -125,8 +128,10 @@ export async function applyMigration(client: Client, m: Migration, earlier: Migr
 
 /**
  * A hash of the public schema: columns, constraints, indexes, enums, views, functions, tables and
- * sequences with their row-level security flags, policies, triggers and table grants.
- * Not covered: comments, extensions and other schemas.
+ * sequences with their row-level security flags, policies, triggers, table grants, and function
+ * bodies and security settings.
+ * Not covered: comments, extensions, other schemas, column-level and schema-level grants,
+ * default privileges, owners, domains and composite types.
  */
 export async function schemaFingerprint(client: Client): Promise<string> {
   const queries = [
@@ -139,7 +144,8 @@ export async function schemaFingerprint(client: Client): Promise<string> {
        from pg_type t join pg_enum e on e.enumtypid = t.oid
        where t.typnamespace = 'public'::regnamespace group by 1 order by 1`,
     `select table_name, view_definition from information_schema.views where table_schema = 'public' order by 1`,
-    `select proname, pg_get_function_identity_arguments(oid) as args
+    `select proname, pg_get_function_identity_arguments(oid) as args, prorettype::regtype::text as returns,
+            prosrc, prosecdef, provolatile, proconfig
        from pg_proc where pronamespace = 'public'::regnamespace order by 1, 2`,
     `select relname, relkind, relrowsecurity, relforcerowsecurity
        from pg_class where relnamespace = 'public'::regnamespace and relkind in ('r', 'p', 'S', 'v', 'm') order by 1`,
