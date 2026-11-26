@@ -5,7 +5,7 @@
  */
 import { execSync } from "node:child_process";
 
-const LOCAL_HOSTS = new Set(["127.0.0.1", "localhost"]);
+const LOCAL_HOSTS = new Set(["127.0.0.1", "localhost", "[::1]"]);
 
 export function localSupabaseEnv(): { url: string; publishableKey: string } {
   let url = process.env.E2E_SUPABASE_URL;

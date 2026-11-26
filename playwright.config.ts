@@ -23,7 +23,8 @@ export default defineConfig({
   webServer: {
     command: `npm run build && npm run start -- --port ${PORT}`,
     url: `http://localhost:${PORT}`,
-    reuseExistingServer: !process.env.CI,
+    // Always start our own server: a server already on this port may point at the real project.
+    reuseExistingServer: false,
     timeout: 240_000,
     // Point the app at the local Supabase stack; these override .env.local (the real project).
     env: {
