@@ -44,6 +44,12 @@ The 215 cohort rows are stored in their own read-only table with the original an
 
 A benchmark source loads only when every figure from it has been extracted twice independently with matching results, and the owner has recorded a passed spot-check for that source.
 
+- Figures where the two extractions agree but the second one added a note (for example a spelling slip in the amount in words, or a table row continued on the next page) stay unverified until the owner checks them; the owner's check marks them `human`.
+- A recorded spot-check stores a fingerprint of that source's figures. Changing any figure afterwards blocks the source until it is checked again. A failed spot-check sends every figure of that source back to unverified.
+- Figures are labelled by NIRF category ("UG 4-year", "PG 2-year"), not by degree name. IIT Madras's UG 5-year and PG 3-year tables are not used.
+- 2026-11-26: the owner delegated the spot-check to the agent. It was done as a separate machine check of all 45 figures against the PDFs (tables matched to programmes by structure, not by the earlier extractions) and recorded as `checked_by: "agent, delegated by owner"`. Under a delegated check no figure is marked `human`; the 4 held figures carry a note instead. This is three agreeing machine readings, not a human check, and must not be described as human-verified.
+- Nothing is loaded into the database by PR 1.3; the seed step adds the table and loader, using the same checks.
+
 ## D10. Tool versions
 
 - Prisma is pinned to 7.10.1, the newest stable release. The npm `latest` tag pointed at an 8.0 release candidate when the project was set up.
