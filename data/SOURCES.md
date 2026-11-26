@@ -29,9 +29,14 @@ Planned use (the loader and generator are later steps and not built yet):
 
 ## Hosts
 
-Requests go only to `www.openml.org` / `openml.org` and `data.mendeley.com`. Mendeley's download link
-redirects to its file storage on Amazon S3 (`prod-dcd-datasets-public-files-eu-west-1.s3.eu-west-1.amazonaws.com`),
-which the owner approved on 2026-11-26 as a redirect target for that one file.
+Requests go only to these hosts, each checked on every redirect hop:
+
+- `www.openml.org` / `openml.org` (OpenML datasets)
+- `data.mendeley.com`, plus Mendeley's file storage on Amazon S3
+  (`prod-dcd-datasets-public-files-eu-west-1.s3.eu-west-1.amazonaws.com`), approved by the owner on
+  2026-11-26 as a redirect target for that one file
+- `www.iitm.ac.in`, `iiml.ac.in` and `media.nitdelhi.ac.in` (NIT Delhi's file server, linked from its
+  official NIRF page), each for its own NIRF file only
 
 ## Sources considered and not used
 
@@ -58,3 +63,13 @@ independent second extraction (`data/benchmarks.verify.json`) are compared by
 source against the PDF and records it in `data/benchmarks.spotcheck.json`. `npm run benchmarks:check`
 shows which sources may be loaded. Agreement between two extractions reduces errors; it does not
 prove correctness.
+
+Licence: the NIRF files state no licence. They are public disclosures each institute submits to NIRF
+and publishes on its own website; only aggregate figures are used, each credited with a link to its
+source. The owner accepted this on 2026-11-26.
+
+Status: nothing is loaded into the database yet. The seed step that adds a benchmarks table and
+loader must use the same checks (`validateBenchmarks` with the pinned files, then `loadableFigures`).
+`npm run benchmarks:record-spotcheck` records the owner's result for one source; a recorded check
+stores a fingerprint of that source's figures, so editing them afterwards blocks the source again.
+A failed check sends every figure of that source back to unverified.

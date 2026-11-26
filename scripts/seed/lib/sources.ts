@@ -220,6 +220,8 @@ export function checkMendeleyMetadata(
  */
 export type NirfFile = {
   id: string;
+  /** The only host this file may be fetched from; pinned separately from the URL. */
+  host: string;
   institute: string;
   nirfYear: number;
   url: string;
@@ -231,6 +233,7 @@ export type NirfFile = {
 export const NIRF_FILES: readonly NirfFile[] = [
   {
     id: "nirf-iit-madras-2026",
+    host: "www.iitm.ac.in",
     institute: "IIT Madras",
     nirfYear: 2026,
     url: "https://www.iitm.ac.in/sites/default/files/NIRF/NIRF_Engineering_2026.pdf",
@@ -240,6 +243,7 @@ export const NIRF_FILES: readonly NirfFile[] = [
   },
   {
     id: "nirf-iim-lucknow-2026",
+    host: "iiml.ac.in",
     institute: "IIM Lucknow",
     nirfYear: 2026,
     url: "https://iiml.ac.in/sites/default/files/2026-04/Data%20submitted%20to%20India%20Rankings%202026%20by%20IIM%20Lucknow.pdf",
@@ -249,6 +253,7 @@ export const NIRF_FILES: readonly NirfFile[] = [
   },
   {
     id: "nirf-nit-delhi-2024",
+    host: "media.nitdelhi.ac.in",
     institute: "NIT Delhi",
     nirfYear: 2024,
     url: "https://media.nitdelhi.ac.in/uploads/web_media/NIRF-DATA-2024@nitdelhi4150d3f8-7c55-48f7-aa4c-d5772b99eafd.pdf",
@@ -259,4 +264,7 @@ export const NIRF_FILES: readonly NirfFile[] = [
 ];
 
 /** Each NIRF file may only be fetched from its own institute's host. */
-export const nirfHost = (f: NirfFile): string[] => [new URL(f.url).hostname];
+export function nirfHost(f: NirfFile): string[] {
+  if (new URL(f.url).hostname !== f.host) throw new Error(`${f.id}: url host does not match its pinned host`);
+  return [f.host];
+}

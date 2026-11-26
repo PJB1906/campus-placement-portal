@@ -1,7 +1,7 @@
 // The committed benchmark figures must point at the pinned NIRF files, and pass validation.
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
-import { validateBenchmarks } from "../../scripts/seed/lib/benchmarks";
+import { validateBenchmarks, validateSpotChecks } from "../../scripts/seed/lib/benchmarks";
 import { NIRF_FILES, nirfHost } from "../../scripts/seed/lib/sources";
 
 const figures = validateBenchmarks(JSON.parse(readFileSync("data/benchmarks.json", "utf8")));
@@ -32,11 +32,36 @@ describe("data/benchmarks.json", () => {
     }
   });
 
-  it("loads each NIRF file only from its own institute's https host", () => {
+  it("pins each NIRF file to its institute's official host", () => {
+    expect(Object.fromEntries(NIRF_FILES.map((f) => [f.id, nirfHost(f)]))).toEqual({
+      "nirf-iit-madras-2026": ["www.iitm.ac.in"],
+      "nirf-iim-lucknow-2026": ["iiml.ac.in"],
+      "nirf-nit-delhi-2024": ["media.nitdelhi.ac.in"],
+    });
     for (const f of NIRF_FILES) {
       expect(f.url.startsWith("https://")).toBe(true);
-      expect(nirfHost(f)).toEqual([new URL(f.url).hostname]);
       expect(f.path.startsWith("data/raw/nirf/")).toBe(true);
     }
+  });
+
+  it("refuses a NIRF file whose URL was moved to another host without changing its pin", () => {
+    const first = NIRF_FILES[0];
+    if (!first) throw new Error("no NIRF files");
+    expect(() => nirfHost({ ...first, url: "https://mirror.example.test/x.pdf" })).toThrow(/pinned host/);
+  });
+
+  it("passes the strict validator that ties every figure to a pinned file", () => {
+    const pinned = NIRF_FILES.map((f) => ({ ...f, sha256: f.sha256 }));
+    expect(validateBenchmarks(JSON.parse(readFileSync("data/benchmarks.json", "utf8")), pinned)).toHaveLength(45);
+  });
+
+  it("has a spot-check file that passes strict validation", () => {
+    const json = JSON.parse(readFileSync("data/benchmarks.spotcheck.json", "utf8"));
+    expect(() =>
+      validateSpotChecks(
+        json,
+        NIRF_FILES.map((f) => f.sha256),
+      ),
+    ).not.toThrow();
   });
 });
