@@ -213,3 +213,50 @@ export function checkMendeleyMetadata(
   }
   return { url, size: file.size };
 }
+
+/**
+ * NIRF data PDFs from each institute's official NIRF page (DECISIONS D3, D9). Downloaded once on
+ * 2026-11-26 and pinned: later downloads must match these sizes and checksums exactly.
+ */
+export type NirfFile = {
+  id: string;
+  institute: string;
+  nirfYear: number;
+  url: string;
+  path: string;
+  bytes: number;
+  sha256: string;
+};
+
+export const NIRF_FILES: readonly NirfFile[] = [
+  {
+    id: "nirf-iit-madras-2026",
+    institute: "IIT Madras",
+    nirfYear: 2026,
+    url: "https://www.iitm.ac.in/sites/default/files/NIRF/NIRF_Engineering_2026.pdf",
+    path: "data/raw/nirf/iit-madras/NIRF_Engineering_2026.pdf",
+    bytes: 218_482,
+    sha256: "2ff699c6b1491a8b8e3fa31786e1105000bd8406c146c00bdd9b51ab81e93e1c",
+  },
+  {
+    id: "nirf-iim-lucknow-2026",
+    institute: "IIM Lucknow",
+    nirfYear: 2026,
+    url: "https://iiml.ac.in/sites/default/files/2026-04/Data%20submitted%20to%20India%20Rankings%202026%20by%20IIM%20Lucknow.pdf",
+    path: "data/raw/nirf/iim-lucknow/India_Rankings_2026_IIM_Lucknow.pdf",
+    bytes: 53_092,
+    sha256: "d107c7620d29458493c19bdb3431d2f0bfe9d973176842d4b310ac52d1c6a4f5",
+  },
+  {
+    id: "nirf-nit-delhi-2024",
+    institute: "NIT Delhi",
+    nirfYear: 2024,
+    url: "https://media.nitdelhi.ac.in/uploads/web_media/NIRF-DATA-2024@nitdelhi4150d3f8-7c55-48f7-aa4c-d5772b99eafd.pdf",
+    path: "data/raw/nirf/nit-delhi/NIRF-DATA-2024.pdf",
+    bytes: 8_674,
+    sha256: "40dde8d09562b4a07a1cc7d0fac2bcf3bb19bf1f8d0e3667a2addde956dcfab4",
+  },
+];
+
+/** Each NIRF file may only be fetched from its own institute's host. */
+export const nirfHost = (f: NirfFile): string[] => [new URL(f.url).hostname];

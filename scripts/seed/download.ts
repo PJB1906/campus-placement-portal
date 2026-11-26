@@ -15,13 +15,15 @@ import { parseArff } from "../../src/lib/arff";
 import { compareCohorts } from "./lib/cross-check";
 import { parseCsv } from "./lib/csv";
 import { fetchApproved } from "./lib/fetch-approved";
-import { assertRepoRoot, matchesApproved, verifiedPresent } from "./lib/local-files";
+import { assertRepoRoot, hashFile, matchesApproved, verifiedPresent } from "./lib/local-files";
 import { checkRawFile } from "./lib/raw-checks";
 import {
   checkMendeleyMetadata,
   checkOpenMlDescription,
   MENDELEY_DOWNLOAD_HOSTS,
   MENDELEY_HOSTS,
+  NIRF_FILES,
+  nirfHost,
   OPENML_HOSTS,
   SOURCES,
   type Source,
@@ -121,6 +123,16 @@ async function main() {
     console.log(`    from ${r.fileUrl}`);
     console.log(`    to   ${src.path}`);
   }
+  console.log("\n== NIRF files (pinned checksums)");
+  const nirfPresent = new Map<string, boolean>();
+  for (const f of NIRF_FILES) {
+    const present = existsSync(f.path) && (await hashFile(f.path)).sha256 === f.sha256;
+    nirfPresent.set(f.id, present);
+    console.log(
+      `  ${f.id}: ${f.bytes.toLocaleString("en-US")} bytes, ${present ? "already present and verified" : "to download"}`,
+    );
+    console.log(`    from ${f.url}`);
+  }
   if (!apply) {
     console.log("\nDry run only. Re-run with --yes to download.");
     return;
@@ -141,6 +153,22 @@ async function main() {
     hashes.set(r.src.id, await download(r));
     downloadedNow.add(r.src.id);
     console.log(`  ${r.src.id}: downloaded, checksum ok`);
+  }
+
+  for (const f of NIRF_FILES) {
+    if (nirfPresent.get(f.id)) continue;
+    rmSync(f.path, { force: true });
+    const res = await fetchApproved(f.url, nirfHost(f), {
+      headers: { "user-agent": USER_AGENT },
+      timeoutMs: FILE_TIMEOUT_MS,
+    });
+    if (!res.ok || !res.body) throw new Error(`${f.id}: download returned HTTP ${res.status}`);
+    await storeVerified(Readable.fromWeb(res.body as import("node:stream/web").ReadableStream<Uint8Array>), f.path, {
+      maxBytes: f.bytes,
+      exactBytes: true,
+      accept: (h) => h.sha256 === f.sha256,
+    });
+    console.log(`  ${f.id}: downloaded, checksum ok`);
   }
 
   console.log("\n== Rows and columns");
