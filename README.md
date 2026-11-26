@@ -10,9 +10,9 @@ Work in progress. Stack: Next.js (App Router), TypeScript, Postgres on Supabase,
 
 No real users, and no real personal data. Datasets are downloaded by `npm run seed:download`; raw files are never committed. Full details, checksums and licences: [data/SOURCES.md](data/SOURCES.md).
 
-- **Campus Recruitment** placement cohort, by Ben Roshan, via [OpenML dataset 43307](https://www.openml.org/d/43307). CC0. Anonymised; used for the cohort view and the distributions behind synthetic data.
-- **LinkedIn Job Postings (2023-2024)**, by arshkon, via [OpenML dataset 45952](https://www.openml.org/d/45952). Licensed [CC BY-SA](https://creativecommons.org/licenses/by-sa/4.0/) as listed on OpenML. Planned use (the seed generator is still being built): company names, titles and skills for simulated jobs, with locations mapped to Indian cities, generated packages, personal details stripped from descriptions, and every drive, application and offer labelled as simulated. Material derived from it is shared under the same licence.
-- **campus-placement**, [Mendeley Data 795k59sg3z](https://data.mendeley.com/datasets/795k59sg3z/1), CC BY 4.0. Used only to cross-check the cohort data; no rows are taken from it.
+- **Campus Recruitment** placement cohort, by Ben Roshan, via [OpenML dataset 43307](https://www.openml.org/d/43307). CC0. Anonymised. Planned use: a cohort view and the distributions behind the synthetic data.
+- **LinkedIn Job Postings (2023-2024)**, by arshkon, via [OpenML dataset 45952](https://www.openml.org/d/45952), licensed [CC BY-SA](https://creativecommons.org/licenses/by-sa/) as listed on OpenML (no version given). The postings were scraped from LinkedIn; LinkedIn's terms may also apply, and the licence on the original Kaggle page is unconfirmed. Planned use: company names, job titles, skills and descriptions (with contact details removed), with locations mapped to Indian cities and packages generated in INR; the dataset's salary fields are not used. Every drive, application and offer built on it will be labelled as simulated. Material derived from it is shared under the same licence.
+- **campus-placement**, by Soham Roy, [Mendeley Data 795k59sg3z](https://data.mendeley.com/datasets/795k59sg3z/1) (doi:10.17632/795k59sg3z.1), CC BY 4.0. Used only to cross-check the cohort data; no rows are taken from it.
 
 ## Run locally
 

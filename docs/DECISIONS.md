@@ -16,7 +16,7 @@ Two fictional demo colleges carry all simulated jobs, drives, applications and o
 
 ## D4. Jobs data
 
-Company names, titles and descriptions come from the LinkedIn Job Postings dataset (OpenML mirror, listed CC BY-SA). Locations are mapped to a fixed list of Indian cities. Packages are generated in INR from the salary distribution of the placement cohort; the dataset's USD salary fields are not used. Every drive, application and offer screen shows a "Simulated drive" label.
+Company names, job titles, skills and descriptions (with contact details removed) come from the LinkedIn Job Postings dataset (OpenML mirror, listed CC BY-SA). Locations are mapped to a fixed list of Indian cities. Packages are generated in INR from the salary distribution of the placement cohort; the dataset's USD salary fields are not used. Every drive, application and offer screen shows a "Simulated drive" label.
 
 ## D5. Databases for development and tests
 
@@ -36,6 +36,9 @@ The 215 cohort rows are stored in their own read-only table with the original an
 - The Hugging Face repository listed as a mirror of the Kaggle "Campus Recruitment" data holds a different dataset (CGPA, internships, projects; about 10,000 rows), so it is not used. OpenML dataset 43307 (215 rows, CC0) is used instead.
 - The Mendeley "campus-placement" upload (CC BY 4.0) has the same file name and size profile as the Kaggle original, so it is treated as a copy: used only to cross-check values, never as extra rows.
 - Kaggle originals are not used because no Kaggle API token is configured.
+- The download checked this on 2026-11-26: the Mendeley file matched OpenML 43307 on all 215 rows, with no differences.
+- Mendeley's download link redirects to its file storage on Amazon S3; the owner approved that one host (2026-11-26) as a redirect target for the Mendeley file only. The file must still match Mendeley's published sha256.
+- NIRF files are downloaded with the benchmark extraction (PR 1.3), not with the datasets (PR 1.2), to keep each change small.
 
 ## D9. Benchmark figures gate
 
