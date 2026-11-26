@@ -44,6 +44,8 @@ export type JobView = {
 
 /** Drives in these states block a second request for the same job and college. */
 const OPEN_DRIVE: DriveStatus[] = ["REQUESTED", "APPROVED"];
+/** A drive that was ever approved (and may have applicants) fixes the job's rules (D17). */
+const LOCKING_DRIVE: DriveStatus[] = ["APPROVED", "CLOSED"];
 
 const JOB_SELECT = {
   id: true,
@@ -78,7 +80,7 @@ function toView(job: JobRow): JobView {
     maxPackage: job.maxPackage.toNumber(),
     minCgpa: job.minCgpa.toNumber(),
     branches: job.allowedBranches,
-    locked: job.drives.some((d) => d.status === "APPROVED"),
+    locked: job.drives.some((d) => LOCKING_DRIVE.includes(d.status)),
     drives: job.drives.map((d) => ({
       id: d.id,
       collegeId: d.collegeId,
@@ -90,10 +92,14 @@ function toView(job: JobRow): JobView {
   };
 }
 
+function requireCompany(actor: Actor): string {
+  if (!actor.companyId) throw new DomainError("Your recruiter role has no company.");
+  return actor.companyId;
+}
+
 /** Jobs of the recruiter's own company in their own world. */
 function ownJobs(actor: Actor): Prisma.JobWhereInput {
-  if (!actor.companyId) throw new DomainError("Your recruiter role has no company.");
-  return { companyId: actor.companyId, company: { ownerAuthUserId: actor.authUserId } };
+  return { companyId: requireCompany(actor), company: { ownerAuthUserId: actor.authUserId } };
 }
 
 export async function listCompanyJobs(db: PrismaClient, actor: Actor): Promise<JobView[]> {
@@ -106,22 +112,32 @@ export async function getCompanyJob(db: PrismaClient, actor: Actor, jobId: strin
   return job ? toView(job) : null;
 }
 
-/** Locks the job row for this transaction, then loads it if it is the recruiter's own. */
+/**
+ * Locks the job row for this transaction, but only if it is the recruiter's own (so nobody can
+ * hold a lock on another visitor's job), then loads it. Every writer of a job's drives must take
+ * this lock first, including the officer's drive approval in Phase 5 (D17).
+ */
 async function lockOwnJob(tx: Tx, actor: Actor, jobId: string): Promise<JobRow> {
-  await tx.$queryRaw`select id from job where id = ${jobId}::uuid for update`;
+  const companyId = requireCompany(actor);
+  const locked = await tx.$queryRaw<{ id: string }[]>`
+    select j.id from job j join company c on c.id = j.company_id
+    where j.id = ${jobId}::uuid and j.company_id = ${companyId}::uuid
+      and c.owner_auth_user_id = ${actor.authUserId}::uuid
+    for update of j`;
+  if (locked.length !== 1) throw new DomainError("That job is not in your demo.");
   const job = await tx.job.findFirst({ where: { id: jobId, ...ownJobs(actor) }, select: JOB_SELECT });
   if (!job) throw new DomainError("That job is not in your demo.");
   return job;
 }
 
 export async function createJob(db: PrismaClient, actor: Actor, input: JobFieldsInput): Promise<string> {
-  const where = ownJobs(actor);
+  const companyId = requireCompany(actor);
   return db.$transaction(async (tx) => {
-    const company = await tx.company.count({ where: { id: actor.companyId!, ownerAuthUserId: actor.authUserId } });
+    const company = await tx.company.count({ where: { id: companyId, ownerAuthUserId: actor.authUserId } });
     if (company !== 1) throw new DomainError("Your company is not in your demo.");
     const job = await tx.job.create({
       data: {
-        companyId: where.companyId as string,
+        companyId,
         createdBy: actor.profileId,
         title: input.title,
         description: input.description,

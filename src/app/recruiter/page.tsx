@@ -31,7 +31,8 @@ async function RecruiterHome() {
       })
     : null;
 
-  const jobs = await listCompanyJobs(getPrisma(), actor);
+  // Every recruiter role is created with a company; guard anyway rather than fail the page.
+  const jobs = actor.companyId ? await listCompanyJobs(getPrisma(), actor) : [];
 
   return (
     <>

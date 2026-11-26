@@ -158,6 +158,30 @@ describe("jobs", () => {
     expect((await prisma.job.findUniqueOrThrow({ where: { id } })).title).toBe("Renamed After Approval");
   });
 
+  it("keeps the rules locked after an approved drive is closed, and treats reordered branches as unchanged", async () => {
+    const id = await newJob("asha");
+    await requestDrives(prisma, actor.asha.RECRUITER, { jobId: id, collegeIds: [collegeOf.asha] });
+    await prisma.drive.updateMany({ where: { jobId: id }, data: { status: "CLOSED" } });
+    await expectDomainError(updateJob(prisma, actor.asha.RECRUITER, { ...JOB, jobId: id, minCgpa: 5 }), /locked/);
+    const result = await updateJob(prisma, actor.asha.RECRUITER, { ...JOB, jobId: id, branches: ["IT", "CSE"] });
+    expect(result.status).toBe("ok");
+  });
+
+  it("never leaves a job deleted with a drive, or a drive without its job, when delete and request race", async () => {
+    for (let round = 0; round < 5; round++) {
+      const id = await newJob("asha", { title: `Race ${round}` });
+      const results = await Promise.allSettled([
+        deleteJob(prisma, actor.asha.RECRUITER, { jobId: id }),
+        requestDrives(prisma, actor.asha.RECRUITER, { jobId: id, collegeIds: [collegeOf.asha] }),
+      ]);
+      for (const r of results) if (r.status === "rejected") expect(r.reason).toBeInstanceOf(DomainError);
+      const jobLeft = await prisma.job.count({ where: { id } });
+      const drives = await prisma.drive.count({ where: { jobId: id } });
+      // Exactly one of them won: either the job is gone (and so are its drives), or it has its drive.
+      expect([jobLeft, drives]).toEqual(jobLeft === 0 ? [0, 0] : [1, 1]);
+    }
+  });
+
   it("deletes a job only while it has no drives", async () => {
     const free = await newJob("asha");
     await deleteJob(prisma, actor.asha.RECRUITER, { jobId: free });
@@ -210,6 +234,15 @@ describe("drive requests", () => {
     const results = await Promise.allSettled([1, 2, 3].map(() => requestDrives(prisma, actor.asha.RECRUITER, input)));
     expect(await prisma.drive.count({ where: { jobId: id } })).toBe(1);
     for (const r of results) if (r.status === "rejected") expect(r.reason).toBeInstanceOf(DomainError);
+  });
+
+  it("writes nothing when one of several colleges is not the visitor's", async () => {
+    const id = await newJob("asha");
+    await expectDomainError(
+      requestDrives(prisma, actor.asha.RECRUITER, { jobId: id, collegeIds: [collegeOf.asha, collegeOf.bala] }),
+      /your demo/,
+    );
+    expect(await prisma.drive.count({ where: { jobId: id } })).toBe(0);
   });
 
   it("refuses requesting another visitor's job", async () => {
