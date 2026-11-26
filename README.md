@@ -30,5 +30,6 @@ npm run lint
 npm run format:check
 npm test              # unit tests
 npm run test:integration  # needs Postgres: docker compose up -d
-npm run test:e2e      # builds the app, runs Playwright at phone, tablet and laptop widths
+npm run supabase:start   # local Supabase (auth, API, database) in Docker, needed by the e2e tests
+npm run test:e2e      # builds the app against local Supabase, runs Playwright at phone, tablet and laptop widths
 ```
