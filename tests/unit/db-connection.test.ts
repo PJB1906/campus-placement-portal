@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { describeError, isLocalUrl } from "../../scripts/lib/db-connection";
+import { describeError, isLocalUrl, sslFor } from "../../scripts/lib/db-connection";
 import { parseVerifyQueries } from "../../scripts/lib/migrations";
 import { createThrowawayDatabase } from "../../scripts/lib/throwaway-db";
 
@@ -95,4 +95,23 @@ describe("parseVerifyQueries safety", () => {
   ])("rejects %s", (_label, notes) => {
     expect(() => parseVerifyQueries(notes)).toThrow(/verify/i);
   });
+});
+
+describe("sslFor", () => {
+  it("uses no TLS for local databases", () => {
+    expect(sslFor("postgresql://u@127.0.0.1:5432/db")).toBe(false);
+  });
+
+  it("verifies certificates for remote databases", () => {
+    expect(sslFor("postgresql://u@db.remote.example.test:5432/db?pgbouncer=true")).toMatchObject({
+      rejectUnauthorized: true,
+    });
+  });
+
+  it.each(["sslmode=no-verify", "sslmode=require", "uselibpqcompat=true&sslmode=require", "SSLROOTCERT=x", "ssl=0"])(
+    "refuses a remote URL that overrides TLS with %s",
+    (params) => {
+      expect(() => sslFor(`postgresql://u@db.remote.example.test:5432/db?${params}`)).toThrow(/TLS settings/);
+    },
+  );
 });

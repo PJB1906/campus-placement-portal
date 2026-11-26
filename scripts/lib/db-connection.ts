@@ -16,8 +16,17 @@ export function isLocalUrl(url: string): boolean {
   return LOCAL_HOSTS.has(parsed.hostname);
 }
 
+// pg lets these URL parameters override the ssl object below (e.g. sslmode=no-verify turns
+// certificate checks off, sslmode=require drops our CA), so remote URLs may not carry them.
+const SSL_URL_PARAMS = new Set(["ssl", "sslmode", "sslrootcert", "sslcert", "sslkey", "uselibpqcompat"]);
+
 export function sslFor(url: string): false | ConnectionOptions {
   if (isLocalUrl(url)) return false;
+  for (const key of new URL(url).searchParams.keys()) {
+    if (SSL_URL_PARAMS.has(key.toLowerCase())) {
+      throw new Error(`Remove "${key}" from the database URL: TLS settings come from DB_CA_CERT_PATH only.`);
+    }
+  }
   const caPath = process.env.DB_CA_CERT_PATH;
   return { rejectUnauthorized: true, ...(caPath ? { ca: readFileSync(caPath, "utf8") } : {}) };
 }
