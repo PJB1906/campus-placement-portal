@@ -7,18 +7,9 @@ import { migratedDatabase } from "./helpers/db";
 
 let db: ThrowawayDatabase;
 
-beforeAll(async () => {
-  db = await migratedDatabase();
-});
-
-afterAll(async () => {
-  await db?.drop();
-});
-
-it("has no drift between the migrations and schema.prisma", () => {
-  // prisma.config.ts reads DIRECT_URL; point it at the throwaway database for this one read-only command.
-  // Run the pinned Prisma CLI with Node directly: no shell, so no argument quoting issues.
-  const result = spawnSync(
+/** Runs the pinned Prisma CLI with Node directly (no shell) against `url`. */
+function prismaDiff(url: string) {
+  return spawnSync(
     process.execPath,
     [
       "node_modules/prisma/build/index.js",
@@ -29,9 +20,29 @@ it("has no drift between the migrations and schema.prisma", () => {
       "prisma/schema.prisma",
       "--exit-code",
     ],
-    { env: { ...process.env, DIRECT_URL: db.url }, encoding: "utf8" },
+    { env: { ...process.env, PRISMA_DIFF_URL: url }, encoding: "utf8" },
   );
+}
+
+beforeAll(async () => {
+  db = await migratedDatabase();
+});
+
+afterAll(async () => {
+  await db?.drop();
+});
+
+it("has no drift between the migrations and schema.prisma", () => {
+  // prisma.config.ts reads PRISMA_DIFF_URL; point it at the throwaway database.
+  const result = prismaDiff(db.url);
   // --exit-code: 0 = no difference, 2 = difference, 1 = error.
   expect(result.stdout + result.stderr).not.toMatch(/error/i);
   expect(result.status, `Prisma reported a difference:\n${result.stdout}`).toBe(0);
+}, 60_000);
+
+it("refuses to point the Prisma CLI at a non-local database", () => {
+  // Guards against `prisma migrate reset` or `db push` ever reaching Supabase.
+  const result = prismaDiff("postgresql://u@db.remote.example.test:5432/postgres");
+  expect(result.status).not.toBe(0);
+  expect(result.stdout + result.stderr).toMatch(/local database/i);
 }, 60_000);

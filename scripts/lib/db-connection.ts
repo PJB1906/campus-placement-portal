@@ -8,7 +8,12 @@ import type { ConnectionOptions } from "node:tls";
 const LOCAL_HOSTS = new Set(["localhost", "127.0.0.1", "[::1]"]);
 
 export function isLocalUrl(url: string): boolean {
-  return LOCAL_HOSTS.has(new URL(url).hostname);
+  const parsed = new URL(url);
+  // pg honours host / hostaddr query parameters over the URL host, so a URL with them is never "local".
+  for (const key of parsed.searchParams.keys()) {
+    if (["host", "hostaddr"].includes(key.toLowerCase())) return false;
+  }
+  return LOCAL_HOSTS.has(parsed.hostname);
 }
 
 export function sslFor(url: string): false | ConnectionOptions {
@@ -17,13 +22,14 @@ export function sslFor(url: string): false | ConnectionOptions {
   return { rejectUnauthorized: true, ...(caPath ? { ca: readFileSync(caPath, "utf8") } : {}) };
 }
 
-/** An error description safe to print: no URLs, credentials or Supabase host names. */
+/** An error description safe to print: no URLs, credentials, Supabase hosts or pooler user names. */
 export function describeError(err: unknown): string {
-  const e = err as { code?: string; message?: string };
+  const e = (err ?? {}) as { code?: string; message?: string };
   const message = (e.message ?? "")
     .split("\n")[0]
     ?.replace(/\b[a-z][a-z0-9+.-]*:\/\/\S+/gi, "[url]")
     .replace(/[\w.-]+\.supabase\.(co|com)\b/gi, "[supabase-host]")
     .replace(/postgres\.[a-z0-9]+/gi, "postgres.[project]");
-  return e.code ? `${e.code}: ${message}` : (message ?? "unknown error");
+  if (!message) return e.code ?? "unknown error";
+  return e.code ? `${e.code}: ${message}` : message;
 }
