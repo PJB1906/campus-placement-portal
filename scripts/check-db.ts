@@ -3,21 +3,13 @@
  * Never prints the URLs, hosts, user names or error messages, since those can contain
  * the password or project identifiers. Usage: npm run db:check
  */
-import { readFileSync } from "node:fs";
 import { config } from "dotenv";
 import { Client } from "pg";
+import { sslFor } from "./lib/db-connection";
 
 config({ path: ".env.local", quiet: true });
 
 const NAMES = ["DATABASE_URL", "DIRECT_URL", "TEST_DATABASE_URL"] as const;
-
-function sslFor(url: string) {
-  const host = new URL(url).hostname;
-  if (host === "localhost" || host === "127.0.0.1" || host === "[::1]") return false;
-  // Supabase signs its certificates with its own root CA (DB_CA_CERT_PATH); verification stays on.
-  const caPath = process.env.DB_CA_CERT_PATH;
-  return { rejectUnauthorized: true, ...(caPath ? { ca: readFileSync(caPath, "utf8") } : {}) };
-}
 
 async function check(name: string, url: string | undefined): Promise<boolean> {
   if (!url) {

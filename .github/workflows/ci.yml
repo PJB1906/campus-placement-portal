@@ -2,6 +2,8 @@ name: CI
 
 on:
   pull_request:
+    # labeled/unlabeled: re-run the migration guard when destructive-approved is added or removed.
+    types: [opened, synchronize, reopened, labeled, unlabeled]
   push:
     branches: [main]
 
@@ -14,12 +16,14 @@ concurrency:
 
 jobs:
   checks:
-    name: Typecheck, lint, format, unit tests
+    name: Typecheck, lint, format, unit tests, migration guard
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
+          # Full history so the migration guard can compare against the base branch.
+          fetch-depth: 0
       - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
         with:
           node-version: 24
@@ -29,6 +33,16 @@ jobs:
       - run: npm run lint
       - run: npm run format:check
       - run: npm test
+      - name: Migration guard
+        env:
+          ALLOW_DESTRUCTIVE: ${{ contains(github.event.pull_request.labels.*.name, 'destructive-approved') }}
+          BASE_REF: ${{ github.base_ref }}
+        run: |
+          if [ -n "$BASE_REF" ]; then
+            npm run check:migrations -- --changed-since "origin/$BASE_REF"
+          else
+            npm run check:migrations
+          fi
 
   integration:
     name: Integration tests (Postgres)
