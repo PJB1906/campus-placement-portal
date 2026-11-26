@@ -4,13 +4,15 @@
  *
  * Supported: comments (%), @relation, @attribute with numeric/real/integer, string, date and
  * nominal {a, b} types, quoted values with \' \" \\ \n \t \r escapes, quoted values spanning
- * several lines, and ? for missing values. Not supported (rejected with an error): sparse rows
- * and relational attributes.
+ * several lines, and ? for missing values. Rejected with an error: sparse rows, relational
+ * attributes, and anything over the size limits (so a broken or hostile file fails cleanly
+ * instead of exhausting memory). Error messages name the line and attribute, never the value.
  */
 
 export type ArffAttribute = { name: string; type: "numeric" | "string" | "date" | "nominal"; values?: string[] };
 export type ArffValue = string | number | null;
 export type ArffHeader = { relation: string; attributes: ArffAttribute[] };
+export type ArffLimits = { maxFieldLength?: number; maxHeaderLineLength?: number; maxAttributes?: number };
 
 export class ArffParseError extends Error {
   constructor(
@@ -23,46 +25,58 @@ export class ArffParseError extends Error {
 }
 
 const ESCAPES: Record<string, string> = { n: "\n", t: "\t", r: "\r" };
+// Plain decimal numbers only: rejects hex/binary/octal, "Infinity" and digit separators.
+const DECIMAL = /^[-+]?(\d+\.?\d*|\.\d+)([eE][-+]?\d+)?$/;
+const DEFAULT_LIMITS = { maxFieldLength: 1_000_000, maxHeaderLineLength: 1_000_000, maxAttributes: 10_000 };
+
+/** Reads a quoted string starting at text[start] (the quote). Returns the value and the index after it. */
+function readQuoted(text: string, start: number, line: number): { value: string; end: number } {
+  const q = text[start];
+  let out = "";
+  for (let i = start + 1; i < text.length; i++) {
+    const c = text[i] ?? "";
+    if (c === "\\" && i + 1 < text.length) {
+      const e = text[++i] ?? "";
+      out += ESCAPES[e] ?? e;
+    } else if (c === q) {
+      return { value: out, end: i + 1 };
+    } else out += c;
+  }
+  throw new ArffParseError("unterminated quote in header", line);
+}
 
 /** Reads a possibly quoted token at the start of `s`. Returns the token and the rest. */
 function readToken(s: string, line: number): { token: string; rest: string } {
   const text = s.trimStart();
-  const q = text[0];
-  if (q === "'" || q === '"') {
-    let out = "";
-    for (let i = 1; i < text.length; i++) {
-      const c = text[i] ?? "";
-      if (c === "\\" && i + 1 < text.length) {
-        const e = text[++i] ?? "";
-        out += ESCAPES[e] ?? e;
-      } else if (c === q) {
-        return { token: out, rest: text.slice(i + 1) };
-      } else out += c;
-    }
-    throw new ArffParseError("unterminated quote in header", line);
+  if (text[0] === "'" || text[0] === '"') {
+    const { value, end } = readQuoted(text, 0, line);
+    return { token: value, rest: text.slice(end) };
   }
-  const m = /^\S+/.exec(text);
-  return { token: m?.[0] ?? "", rest: text.slice(m?.[0].length ?? 0) };
+  const word = /^\S+/.exec(text)?.[0] ?? "";
+  return { token: word, rest: text.slice(word.length) };
 }
 
-/** Splits the inside of a nominal {a, 'b c'} list. */
+/** Splits the inside of a nominal {a, 'b c'} list in one pass. Unquoted values run to the next comma. */
 function nominalValues(inner: string, line: number): string[] {
   const values: string[] = [];
-  let rest = inner;
-  while (rest.trim().length > 0) {
-    const { token, rest: after } = readToken(rest, line);
-    let tail = after.trimStart();
-    // An unquoted token can include a trailing comma: "a," -> "a".
-    let value = token;
-    if (!/^['"]/.test(rest.trimStart()) && value.includes(",")) {
-      const cut = value.indexOf(",");
-      tail = value.slice(cut) + after;
-      value = value.slice(0, cut);
-      tail = tail.trimStart();
+  let i = 0;
+  while (i < inner.length) {
+    while (i < inner.length && /\s/.test(inner[i] ?? "")) i++;
+    if (i >= inner.length) break;
+    const c = inner[i];
+    if (c === "'" || c === '"') {
+      const { value, end } = readQuoted(inner, i, line);
+      values.push(value);
+      i = end;
+      while (i < inner.length && /\s/.test(inner[i] ?? "")) i++;
+      if (i < inner.length && inner[i] !== ",") throw new ArffParseError("text after a quoted nominal value", line);
+      i++;
+    } else {
+      const comma = inner.indexOf(",", i);
+      const end = comma === -1 ? inner.length : comma;
+      values.push(inner.slice(i, end).trim());
+      i = end + 1;
     }
-    values.push(value.trim());
-    if (tail.startsWith(",")) tail = tail.slice(1);
-    rest = tail;
   }
   return values;
 }
@@ -80,15 +94,18 @@ function parseAttribute(body: string, line: number): ArffAttribute {
   if (word === "numeric" || word === "real" || word === "integer") return { name, type: "numeric" };
   if (word === "string") return { name, type: "string" };
   if (word === "date") return { name, type: "date" };
-  throw new ArffParseError(`attribute ${name} has an unsupported type "${type}"`, line);
+  throw new ArffParseError(`attribute ${name} has an unsupported type`, line);
 }
 
 export class ArffStreamParser {
   private relation = "";
   private attributes: ArffAttribute[] = [];
+  private nominalSets: (Set<string> | null)[] = [];
   private headerDone = false;
   private headerLine = "";
   private line = 1;
+  private pendingCR = false;
+  private readonly limits: Required<ArffLimits>;
 
   // Data-row state.
   private fields: ArffValue[] = [];
@@ -101,7 +118,12 @@ export class ArffStreamParser {
   private recordLine = 0;
   private rows = 0;
 
-  constructor(private readonly onRow: (row: ArffValue[]) => void) {}
+  constructor(
+    private readonly onRow: (row: ArffValue[]) => void,
+    limits: ArffLimits = {},
+  ) {
+    this.limits = { ...DEFAULT_LIMITS, ...limits };
+  }
 
   get header(): ArffHeader | null {
     return this.headerDone ? { relation: this.relation, attributes: this.attributes } : null;
@@ -113,13 +135,21 @@ export class ArffStreamParser {
 
   push(chunk: string): void {
     for (const c of chunk) {
-      if (c === "\r") continue; // CRLF and LF behave the same
-      if (this.headerDone) this.dataChar(c);
-      else this.headerChar(c);
+      // CRLF counts as one newline, even when split across chunks; a lone CR is kept as data.
+      if (this.pendingCR) {
+        this.pendingCR = false;
+        if (c !== "\n") this.char("\r");
+      }
+      if (c === "\r") this.pendingCR = true;
+      else this.char(c);
     }
   }
 
   end(): void {
+    if (this.pendingCR) {
+      this.pendingCR = false;
+      this.char("\r");
+    }
     if (!this.headerDone) {
       if (this.headerLine.trim()) this.headerLineDone();
       if (!this.headerDone) throw new ArffParseError("no @data section", this.line);
@@ -129,13 +159,23 @@ export class ArffStreamParser {
     if (this.recordStarted()) this.finishRecord();
   }
 
+  private char(c: string): void {
+    if (this.headerDone) this.dataChar(c);
+    else this.headerChar(c);
+  }
+
   // ---- header ---------------------------------------------------------------------------
 
   private headerChar(c: string): void {
     if (c === "\n") {
       this.headerLineDone();
       this.line++;
-    } else this.headerLine += c;
+      return;
+    }
+    this.headerLine += c;
+    if (this.headerLine.length > this.limits.maxHeaderLineLength) {
+      throw new ArffParseError("header line is too long", this.line);
+    }
   }
 
   private headerLineDone(): void {
@@ -145,17 +185,29 @@ export class ArffStreamParser {
     const keyword = (/^@\S+/.exec(text)?.[0] ?? "").toLowerCase();
     const body = text.slice(keyword.length);
     if (keyword === "@relation") this.relation = readToken(body, this.line).token;
-    else if (keyword === "@attribute") this.attributes.push(parseAttribute(body, this.line));
-    else if (keyword === "@data") {
+    else if (keyword === "@attribute") {
+      if (this.attributes.length >= this.limits.maxAttributes) {
+        throw new ArffParseError(`more than ${this.limits.maxAttributes} attributes`, this.line);
+      }
+      this.attributes.push(parseAttribute(body, this.line));
+    } else if (keyword === "@data") {
       if (this.attributes.length === 0) throw new ArffParseError("@data before any @attribute", this.line);
+      this.nominalSets = this.attributes.map((a) => (a.values ? new Set(a.values) : null));
       this.headerDone = true;
-    } else throw new ArffParseError(`unexpected line before @data: ${text.slice(0, 40)}`, this.line);
+    } else throw new ArffParseError("unexpected line before @data", this.line);
   }
 
   // ---- data -------------------------------------------------------------------------------
 
   private recordStarted(): boolean {
     return this.fields.length > 0 || this.field.trim().length > 0 || this.quoted;
+  }
+
+  private append(c: string): void {
+    this.field += c;
+    if (this.field.length > this.limits.maxFieldLength) {
+      throw new ArffParseError("value is too long", this.recordLine || this.line);
+    }
   }
 
   private dataChar(c: string): void {
@@ -168,7 +220,7 @@ export class ArffStreamParser {
     }
     if (this.quote) {
       if (this.escape) {
-        this.field += ESCAPES[c] ?? c;
+        this.append(ESCAPES[c] ?? c);
         this.escape = false;
       } else if (c === "\\") this.escape = true;
       else if (c === this.quote) {
@@ -176,7 +228,7 @@ export class ArffStreamParser {
         this.afterQuote = true;
       } else {
         if (c === "\n") this.line++;
-        this.field += c;
+        this.append(c);
       }
       return;
     }
@@ -205,7 +257,7 @@ export class ArffStreamParser {
       this.quoted = true;
       this.field = "";
     } else {
-      this.field += c;
+      this.append(c);
     }
   }
 
@@ -218,14 +270,11 @@ export class ArffStreamParser {
     let value: ArffValue;
     if (!this.quoted && raw === "?") value = null;
     else if (attr.type === "numeric") {
-      const n = Number(raw);
-      if (raw === "" || !Number.isFinite(n)) {
-        throw new ArffParseError(`"${raw.slice(0, 30)}" is not a number (attribute ${attr.name})`, line);
-      }
-      value = n;
+      if (!DECIMAL.test(raw)) throw new ArffParseError(`value of ${attr.name} is not a number`, line);
+      value = Number(raw);
     } else if (attr.type === "nominal") {
-      if (!attr.values?.includes(raw)) {
-        throw new ArffParseError(`"${raw.slice(0, 30)}" is not a declared value of ${attr.name}`, line);
+      if (!this.nominalSets[index]?.has(raw)) {
+        throw new ArffParseError(`value of ${attr.name} is not one of its declared values`, line);
       }
       value = raw;
     } else value = raw;
@@ -249,9 +298,9 @@ export class ArffStreamParser {
   }
 }
 
-export function parseArff(text: string): { header: ArffHeader; rows: ArffValue[][] } {
+export function parseArff(text: string, limits: ArffLimits = {}): { header: ArffHeader; rows: ArffValue[][] } {
   const rows: ArffValue[][] = [];
-  const parser = new ArffStreamParser((row) => rows.push(row));
+  const parser = new ArffStreamParser((row) => rows.push(row), limits);
   parser.push(text);
   parser.end();
   const header = parser.header;

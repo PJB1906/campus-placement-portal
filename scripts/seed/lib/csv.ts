@@ -18,7 +18,7 @@ export function parseCsv(text: string): string[][] {
   };
   const endRow = () => {
     endField();
-    if (rowHasContent || row.length > 1) rows.push(row);
+    if (rowHasContent) rows.push(row);
     row = [];
     rowHasContent = false;
   };
@@ -34,7 +34,8 @@ export function parseCsv(text: string): string[][] {
       else field += c;
       continue;
     }
-    if (c === '"') {
+    if (c === '"' && field === "") {
+      // A quote only opens a quoted field at the start of the field; elsewhere it is plain text.
       inQuotes = true;
       quoteLine = line;
       rowHasContent = true;
@@ -51,6 +52,6 @@ export function parseCsv(text: string): string[][] {
     }
   }
   if (inQuotes) throw new Error(`CSV line ${quoteLine}: a quoted field is never closed`);
-  if (rowHasContent || field.length > 0 || row.length > 0) endRow();
+  if (rowHasContent) endRow();
   return rows;
 }
