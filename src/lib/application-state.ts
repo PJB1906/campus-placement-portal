@@ -1,5 +1,5 @@
 /**
- * The application state machine (PLAN.md section 2). This is the only place that decides whether
+ * The application state machine. This is the only place that decides whether
  * an application may move from one status to another, and who may move it.
  *
  *   APPLIED -> SHORTLISTED -> INTERVIEWED -> OFFERED -> ACCEPTED | DECLINED

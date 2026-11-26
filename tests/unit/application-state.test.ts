@@ -10,7 +10,7 @@ import {
   type ApplicationStatus,
 } from "@/lib/application-state";
 
-// Expected values come from the acceptance criteria (PLAN: application state machine), written out by hand here
+// Expected values come from the acceptance criteria (application state machine), written out by hand here
 // on purpose so the tests do not mirror the implementation's own table.
 
 const STATUSES: ApplicationStatus[] = [

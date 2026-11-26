@@ -1,4 +1,4 @@
-// Data model, first version (PLAN.md section 4, plus CohortRecord from DECISIONS D7).
+// Data model, first version (docs/DECISIONS.md D12, plus CohortRecord from D7).
 // Tables and columns are snake_case in Postgres (@@map / @map) so report SQL stays readable.
 // Rules Prisma cannot express (CHECK constraints) are added by hand in the migration SQL.
 // Connection URLs live in prisma.config.ts, not here (Prisma 7).
@@ -211,7 +211,7 @@ model Offer {
   @@map("offer")
 }
 
-// No names, emails or ids of people (PLAN section 4).
+// No names, emails or ids of people, by design.
 model UsageEvent {
   id          String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
   at          DateTime @default(now()) @db.Timestamptz(3)
