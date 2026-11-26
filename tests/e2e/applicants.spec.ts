@@ -62,10 +62,12 @@ test("a recruiter shortlists an applicant, interviews them and makes an offer", 
 test("a recruiter rejects an applicant only after confirming", async ({ page }) => {
   const card = await jobWithApplicant(page);
   const reject = card.getByRole("button", { name: "Reject" });
+  const confirm = card.getByLabel("Yes, reject this applicant");
   await reject.click();
-  // The browser blocks the submit until the confirmation box is ticked.
+  // The browser blocks the submit until the confirmation box is ticked (the server checks it too).
+  expect(await confirm.evaluate((el: HTMLInputElement) => el.validity.valueMissing)).toBe(true);
   await expect(card.getByTestId("application-status")).toHaveText("Applied");
-  await card.getByLabel("Yes, reject this applicant").check();
+  await confirm.check();
   await reject.click();
   await expect(card.getByTestId("application-status")).toHaveText("Rejected");
   await expect(card.getByRole("button")).toHaveCount(0);

@@ -1,7 +1,7 @@
 /**
  * One applicant to a recruiter's job, with the moves the state machine allows next: the next
  * stage, an offer (package and joining date) after the interview, or a rejection, which must be
- * ticked to confirm. The server checks every move again.
+ * ticked to confirm (the server checks the tick too). The server checks every move again.
  */
 import { changeStageAction, makeOfferAction } from "@/app/actions/applications";
 import { ActionForm } from "@/components/action-form";
@@ -38,7 +38,8 @@ export function ApplicantCard({
         <p className="text-sm text-zinc-700 dark:text-zinc-300">
           {a.collegeName} · {profile}
         </p>
-        <p>
+        {/* Announced when it changes: after a move the form that made it is gone or replaced. */}
+        <p aria-live="polite">
           Status: <strong data-testid="application-status">{APPLICATION_STATUS_LABEL[a.status]}</strong>
         </p>
         {a.offer && (

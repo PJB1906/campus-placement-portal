@@ -18,8 +18,16 @@ describe("todayInIndia and addYear", () => {
 });
 
 describe("StageChange", () => {
-  it.each(["SHORTLISTED", "INTERVIEWED", "REJECTED"])("accepts a move to %s", (to) => {
+  it.each(["SHORTLISTED", "INTERVIEWED"])("accepts a move to %s", (to) => {
     expect(StageChange.parse({ applicationId: UUID, to })).toEqual({ applicationId: UUID, to });
+  });
+
+  it("accepts a rejection only with the confirmation ticked", () => {
+    expect(StageChange.safeParse({ applicationId: UUID, to: "REJECTED", confirm: "on" }).success).toBe(true);
+    const result = StageChange.safeParse({ applicationId: UUID, to: "REJECTED" });
+    expect(result.error?.issues.find((i) => i.path[0] === "confirm")?.message).toBe(
+      "Tick the box to confirm the rejection.",
+    );
   });
 
   it.each(["OFFERED", "ACCEPTED", "DECLINED", "WITHDRAWN", "APPLIED", "nonsense"])(
@@ -52,6 +60,13 @@ describe("OfferInput", () => {
   it("allows today and exactly one year from today", () => {
     expect(OfferInput.safeParse({ ...GOOD, joiningDate: "2026-11-27" }).success).toBe(true);
     expect(OfferInput.safeParse({ ...GOOD, joiningDate: "2027-11-27" }).success).toBe(true);
+  });
+
+  it("judges today by India's date, not UTC's", () => {
+    vi.setSystemTime(new Date("2026-11-27T20:00:00Z")); // already 28 November in India
+    const result = OfferInput.safeParse({ ...GOOD, joiningDate: "2026-11-27" });
+    expect(result.error?.issues.find((i) => i.path[0] === "joiningDate")?.message).toBe("Choose a date from today on.");
+    expect(OfferInput.safeParse({ ...GOOD, joiningDate: "2027-11-28" }).success).toBe(true);
   });
 
   it.each([

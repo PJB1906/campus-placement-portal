@@ -25,7 +25,7 @@ vi.mock("next/cache", () => ({ refresh: vi.fn() }));
 
 const { createOfficer, createRecruiter, createStudent, listWorldColleges, loadActor } =
   await import("@/lib/demo/world");
-const { createJob, listCompanyJobs, requestDrives } = await import("@/lib/demo/jobs");
+const { createJob, requestDrives } = await import("@/lib/demo/jobs");
 const { changeStage, listJobApplicants, makeOffer } = await import("@/lib/demo/applications");
 const actions = await import("@/app/actions/applications");
 
@@ -66,9 +66,8 @@ async function expectDomainError(promise: Promise<unknown>, message: RegExp) {
 async function applicationFor(
   who: "asha" | "bala",
   title = "Graduate Engineer",
-): Promise<{ jobId: string; id: string }> {
-  await createJob(prisma, actor[who].RECRUITER, { ...JOB, title });
-  const jobId = (await listCompanyJobs(prisma, actor[who].RECRUITER))[0]!.id; // newest first
+): Promise<{ jobId: string; driveId: string; id: string }> {
+  const jobId = await createJob(prisma, actor[who].RECRUITER, { ...JOB, title });
   await requestDrives(prisma, actor[who].RECRUITER, { jobId, collegeIds: [collegeOf[who]] });
   const drive = await prisma.drive.update({
     where: { id: (await prisma.drive.findFirstOrThrow({ where: { jobId } })).id },
@@ -80,7 +79,7 @@ async function applicationFor(
     await tx.applicationEvent.create({ data: { applicationId: app.id, toStatus: "APPLIED", actorId: studentId } });
     return app.id;
   });
-  return { jobId, id };
+  return { jobId, driveId: drive.id, id };
 }
 
 async function eventsOf(applicationId: string) {
@@ -238,18 +237,46 @@ describe("stage changes", () => {
     expect(await eventsOf(id)).toHaveLength(1);
   });
 
-  it("turns racing changes to one application into exactly one move", async () => {
+  it("turns racing copies of the same move into exactly one move", async () => {
     for (let round = 0; round < 5; round++) {
       const { id } = await applicationFor("asha");
-      const results = await Promise.allSettled([
-        changeStage(prisma, actor.asha.RECRUITER, { applicationId: id, to: "SHORTLISTED" }),
-        changeStage(prisma, actor.asha.RECRUITER, { applicationId: id, to: "SHORTLISTED" }),
-        changeStage(prisma, actor.asha.RECRUITER, { applicationId: id, to: "REJECTED" }),
-      ]);
+      const input = { applicationId: id, to: "SHORTLISTED" } as const;
+      const results = await Promise.allSettled([1, 2, 3].map(() => changeStage(prisma, actor.asha.RECRUITER, input)));
       expect(results.filter((r) => r.status === "fulfilled")).toHaveLength(1);
       for (const r of results) if (r.status === "rejected") expect(r.reason).toBeInstanceOf(DomainError);
       expect(await eventsOf(id)).toHaveLength(2);
     }
+  });
+
+  it("keeps the event chain unbroken when different moves race", async () => {
+    // A shortlist and a rejection may both apply, one after the other (APPLIED -> SHORTLISTED -> REJECTED
+    // is allowed), but never two moves from the same status.
+    for (let round = 0; round < 5; round++) {
+      const { id } = await applicationFor("asha");
+      await Promise.allSettled(
+        (["SHORTLISTED", "REJECTED", "SHORTLISTED"] as const).map((to) =>
+          changeStage(prisma, actor.asha.RECRUITER, { applicationId: id, to }),
+        ),
+      );
+      const events = await eventsOf(id);
+      for (let i = 1; i < events.length; i++) expect(events[i]![0]).toBe(events[i - 1]![1]);
+      expect(await statusOf(id)).toBe(events.at(-1)![1]);
+    }
+  });
+
+  it("refuses moves on a drive that was neither approved nor closed, and allows them on a closed one", async () => {
+    const rejected = await applicationFor("asha");
+    await prisma.drive.update({ where: { id: rejected.driveId }, data: { status: "REJECTED" } });
+    await expectDomainError(
+      changeStage(prisma, actor.asha.RECRUITER, { applicationId: rejected.id, to: "SHORTLISTED" }),
+      /drive is not open/,
+    );
+    expect(await eventsOf(rejected.id)).toHaveLength(1);
+
+    const closed = await applicationFor("asha");
+    await prisma.drive.update({ where: { id: closed.driveId }, data: { status: "CLOSED" } });
+    await changeStage(prisma, actor.asha.RECRUITER, { applicationId: closed.id, to: "SHORTLISTED" });
+    expect(await statusOf(closed.id)).toBe("SHORTLISTED");
   });
 });
 
@@ -327,10 +354,6 @@ describe("offers", () => {
     expect(await prisma.offer.count({ where: { applicationId: id } })).toBe(1);
     expect(await eventsOf(id)).toHaveLength(4);
   });
-
-  it("leaves the records reconciled after every flow in this file", async () => {
-    expect(await runReconciliation(db.client)).toEqual([]);
-  });
 });
 
 describe("the real application actions", () => {
@@ -395,5 +418,25 @@ describe("the real application actions", () => {
     });
     expect(await statusOf(id)).toBe("INTERVIEWED");
     expect(await prisma.offer.count({ where: { applicationId: id } })).toBe(0);
+  });
+
+  it("rejects only with the confirmation ticked", async () => {
+    const { id } = await applicationFor("asha");
+    current.actor = actor.asha.RECRUITER;
+    const unconfirmed = await actions.changeStageAction(IDLE, form({ applicationId: id, to: "REJECTED" }));
+    expect(unconfirmed.status === "error" && unconfirmed.fieldErrors?.confirm).toEqual([
+      "Tick the box to confirm the rejection.",
+    ]);
+    expect(await statusOf(id)).toBe("APPLIED");
+    const confirmed = await actions.changeStageAction(IDLE, form({ applicationId: id, to: "REJECTED", confirm: "on" }));
+    expect(confirmed.status).toBe("ok");
+    expect(await statusOf(id)).toBe("REJECTED");
+  });
+});
+
+// Last, so it covers every flow above.
+describe("reconciliation", () => {
+  it("finds the records consistent after every flow in this file", async () => {
+    expect(await runReconciliation(db.client)).toEqual([]);
   });
 });

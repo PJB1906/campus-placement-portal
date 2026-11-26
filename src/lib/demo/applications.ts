@@ -12,6 +12,7 @@ import type { ApplicationStatus, OfferStatus, Role } from "@/generated/prisma/en
 import { assertTransition, allowedNextStatuses, InvalidTransitionError } from "@/lib/application-state";
 import { DomainError, type ActionState, type Actor } from "@/lib/auth/action-core";
 import { APPLICATION_STATUS_LABEL, formatInr } from "@/lib/format";
+import { LOCKING_DRIVE, ownJobs } from "./jobs";
 import { audit } from "./world";
 
 type Tx = Prisma.TransactionClient;
@@ -24,21 +25,14 @@ export type ApplicantView = {
   branch: string | null;
   cgpa: number | null;
   status: ApplicationStatus;
-  appliedAt: Date;
   /** The moves the recruiter may make next, from the state machine. */
   next: ApplicationStatus[];
   offer: { offerPackage: number; joiningDate: string; status: OfferStatus } | null;
 };
 
-/** Jobs of the recruiter's own company in their own world. */
-function ownJob(actor: Actor): Prisma.JobWhereInput {
-  if (!actor.companyId) throw new DomainError("Your recruiter role has no company.");
-  return { companyId: actor.companyId, company: { ownerAuthUserId: actor.authUserId } };
-}
-
-/** Applications to drives of those jobs. */
+/** Applications to drives of the recruiter's own company's jobs in their own world. */
 function ownApplications(actor: Actor): Prisma.ApplicationWhereInput {
-  return { drive: { job: ownJob(actor) } };
+  return { drive: { job: ownJobs(actor) } };
 }
 
 const dateOnly = (d: Date) => d.toISOString().slice(0, 10);
@@ -49,14 +43,13 @@ export async function listJobApplicants(
   actor: Actor,
   jobId: string,
 ): Promise<ApplicantView[] | null> {
-  const job = await db.job.count({ where: { id: jobId, ...ownJob(actor) } });
-  if (job !== 1) return null;
+  const owned = await db.job.count({ where: { id: jobId, ...ownJobs(actor) } });
+  if (owned !== 1) return null;
   const rows = await db.application.findMany({
-    where: { drive: { jobId, job: ownJob(actor) } },
+    where: { drive: { jobId, job: ownJobs(actor) } },
     select: {
       id: true,
       status: true,
-      appliedAt: true,
       student: { select: { fullName: true, studentDetail: { select: { branch: true, cgpa: true } } } },
       drive: { select: { college: { select: { name: true } } } },
       offer: { select: { package: true, joiningDate: true, status: true } },
@@ -70,7 +63,6 @@ export async function listJobApplicants(
     branch: a.student.studentDetail?.branch ?? null,
     cgpa: a.student.studentDetail?.cgpa.toNumber() ?? null,
     status: a.status,
-    appliedAt: a.appliedAt,
     next: allowedNextStatuses(a.status, "RECRUITER"),
     offer: a.offer
       ? { offerPackage: a.offer.package.toNumber(), joiningDate: dateOnly(a.offer.joiningDate), status: a.offer.status }
@@ -108,9 +100,16 @@ export async function transitionApplication(
 async function loadOwnApplication(tx: Tx, actor: Actor, applicationId: string) {
   const app = await tx.application.findFirst({
     where: { id: applicationId, ...ownApplications(actor) },
-    select: { id: true, status: true, drive: { select: { job: { select: { minPackage: true, maxPackage: true } } } } },
+    select: {
+      id: true,
+      status: true,
+      drive: { select: { status: true, job: { select: { minPackage: true, maxPackage: true } } } },
+    },
   });
   if (!app) throw new DomainError("That application is not in your demo.");
+  // Only drives that were approved (and may since be closed). The job's rules are locked for exactly
+  // these drives (D17), which is what lets an offer trust the job's package range below.
+  if (!LOCKING_DRIVE.includes(app.drive.status)) throw new DomainError("This drive is not open for changes.");
   return app;
 }
 
@@ -141,7 +140,8 @@ export async function makeOffer(
 ): Promise<ActionState> {
   await db.$transaction(async (tx) => {
     const app = await loadOwnApplication(tx, actor, input.applicationId);
-    // The job's range can't change under us: it is locked once a drive is approved (D17).
+    // The job's range can't change under us: the drive was approved (checked on load), so the job's
+    // package range is locked (D17).
     const [min, max] = [app.drive.job.minPackage.toNumber(), app.drive.job.maxPackage.toNumber()];
     if (input.offerPackage < min || input.offerPackage > max) {
       throw new DomainError(

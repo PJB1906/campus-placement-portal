@@ -129,10 +129,17 @@ export function addYear(date: string): string {
 }
 
 /** A recruiter's stage moves; the move to "offered" goes through OfferInput, with the offer. */
-export const StageChange = z.object({
-  applicationId: z.uuid("Unknown application."),
-  to: z.enum(["SHORTLISTED", "INTERVIEWED", "REJECTED"], "Choose a stage."),
-});
+export const StageChange = z
+  .object({
+    applicationId: z.uuid("Unknown application."),
+    to: z.enum(["SHORTLISTED", "INTERVIEWED", "REJECTED"], "Choose a stage."),
+    /** The ticked box a browser sends as "on". A rejection can't be undone, so it must be confirmed. */
+    confirm: z.literal("on").optional(),
+  })
+  .refine((v) => v.to !== "REJECTED" || v.confirm === "on", {
+    message: "Tick the box to confirm the rejection.",
+    path: ["confirm"],
+  });
 
 /** A real calendar date written YYYY-MM-DD (so not 2027-02-30). */
 function isCalendarDate(v: string): boolean {
