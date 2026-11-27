@@ -3,7 +3,7 @@
 // direct update. The real exported actions are called as every role; only the request plumbing is
 // replaced (getActor, getPrisma, refresh). Each test makes its own visitors. All data is synthetic.
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
-import type { Prisma, PrismaClient } from "@/generated/prisma/client";
+import type { PrismaClient } from "@/generated/prisma/client";
 import type { DriveStatus } from "@/generated/prisma/enums";
 import { DomainError } from "@/lib/auth/action-core";
 import { createPrismaClient } from "@/lib/db";
@@ -12,6 +12,7 @@ import { runReconciliation } from "../../scripts/lib/reconcile";
 import type { ThrowawayDatabase } from "../../scripts/lib/throwaway-db";
 import { migratedDatabase } from "./helpers/db";
 import { drive as makeDrive, JOB, visitor as makeVisitor, type Visitor } from "./helpers/demo-world";
+import { holdOpen as holdLock, outcome, pause, untilWaitingOrDone as untilLockWaitOrDone } from "./helpers/locks";
 
 const current = vi.hoisted(() => ({ prisma: null as unknown, actor: null as unknown }));
 vi.mock("@/lib/auth/actor", () => ({ getActor: async () => current.actor }));
@@ -21,9 +22,10 @@ vi.mock("@/lib/db", async (importOriginal) => ({
 }));
 vi.mock("next/cache", () => ({ refresh: vi.fn() }));
 
-const { changeStage, createApplication, makeOffer, transitionApplication } = await import("@/lib/demo/applications");
+const { changeStage, createApplication, makeOffer } = await import("@/lib/demo/applications");
 const { getStudentProfile, listStudentDrives, lockOwnStudent, saveStudentDetail } = await import("@/lib/demo/students");
-const { applyToDrive, listStudentApplications, withdrawApplication } = await import("@/lib/demo/student-applications");
+const { acceptOffer, applyToDrive, listStudentApplications, withdrawApplication } =
+  await import("@/lib/demo/student-applications");
 const actions = await import("@/app/actions/students");
 
 let db: ThrowawayDatabase;
@@ -75,52 +77,8 @@ async function applied(v: Visitor, driveId: string): Promise<string> {
   return app.id;
 }
 
-/**
- * Runs `work` in a transaction and keeps it open, holding its locks, until `release()`. Stands in
- * for another request that is midway through its own change.
- */
-function holdOpen(work: (tx: Prisma.TransactionClient) => Promise<void>) {
-  let release!: () => void;
-  let held!: () => void;
-  const isHeld = new Promise<void>((resolve) => (held = resolve));
-  const released = new Promise<void>((resolve) => (release = resolve));
-  const done = prisma.$transaction(
-    async (tx) => {
-      await work(tx);
-      held();
-      await released;
-    },
-    { timeout: 20_000 },
-  );
-  return { isHeld, release, done };
-}
-
-const pause = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
-
-/** Settles to the error, or to "done", so a pending promise can't become an unhandled rejection. */
-const outcome = (promise: Promise<unknown>) =>
-  promise.then(
-    () => "done",
-    (err: unknown) => err,
-  );
-
-/**
- * Waits until `settles` has settled or a session of this test database is waiting for a lock, so a
- * lock test doesn't rely on timing: it releases the held lock only once the apply is either stuck
- * behind it or already done (which, on correct code, the test then catches).
- */
-async function untilWaitingOrDone(settles: Promise<unknown>): Promise<void> {
-  let done = false;
-  void settles.then(() => (done = true));
-  for (let i = 0; i < 500 && !done; i++) {
-    const { rows } = await db.client.query<{ n: number }>(
-      `select count(*)::int as n from pg_stat_activity where datname = current_database() and wait_event_type = 'Lock'`,
-    );
-    if (rows[0]!.n > 0) return;
-    await pause(20);
-  }
-  if (!done) throw new Error("the apply neither finished nor waited for a lock within 10 seconds");
-}
+const holdOpen = (work: Parameters<typeof holdLock>[1]) => holdLock(prisma, work);
+const untilWaitingOrDone = (settles: Promise<unknown>) => untilLockWaitOrDone(db.client, settles);
 
 beforeAll(async () => {
   db = await migratedDatabase();
@@ -191,12 +149,7 @@ describe("applying", () => {
     await changeStage(prisma, v.RECRUITER, { applicationId: first, to: "SHORTLISTED" });
     await changeStage(prisma, v.RECRUITER, { applicationId: first, to: "INTERVIEWED" });
     await makeOffer(prisma, v.RECRUITER, { applicationId: first, offerPackage: 700000, joiningDate: JOINING });
-    // Accepting, as PR 4.3 will: the move through the state machine and the offer, together.
-    await prisma.$transaction(async (tx) => {
-      const move = { applicationId: first, from: "OFFERED", to: "ACCEPTED", role: "STUDENT" } as const;
-      await transitionApplication(tx, { ...move, actorId: v.STUDENT.profileId });
-      await tx.offer.update({ where: { applicationId: first }, data: { status: "ACCEPTED" } });
-    });
+    await acceptOffer(prisma, v.STUDENT, { applicationId: first });
     await expectDomainError(
       applyToDrive(prisma, v.STUDENT, { driveId: await drive(v, { title: "Another Role" }) }),
       /^You have accepted an offer, so you can't apply to more drives\.$/,
@@ -429,7 +382,7 @@ describe("the student's applications", () => {
       status: "OFFERED",
       history: ["APPLIED", "SHORTLISTED", "INTERVIEWED", "OFFERED"].map((status) => ({ status, on: today })),
       canWithdraw: false,
-      offer: { offerPackage: 750000, joiningDate: JOINING },
+      offer: { offerPackage: 750000, joiningDate: JOINING, status: "OPEN", canAccept: true },
     });
   });
 
