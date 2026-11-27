@@ -26,6 +26,7 @@ const PERMISSIONS = {
   "drive.approve": ["OFFICER"],
   "drive.reject": ["OFFICER"],
   "drive.setDate": ["OFFICER"],
+  "drive.close": ["OFFICER"],
   // Phase 6: reports
   "report.export": ["OFFICER"],
 } as const satisfies Record<string, readonly Role[]>;

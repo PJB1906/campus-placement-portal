@@ -130,17 +130,30 @@ export function DateField({
   min,
   max,
   hint,
+  defaultValue,
+  required = true,
 }: {
   name: string;
   label: string;
   min: string;
   max: string;
   hint?: string;
+  defaultValue?: string;
+  /** False where an empty field means "no date". */
+  required?: boolean;
 }) {
   return (
     <label className="flex flex-col gap-1">
       <span className="font-medium">{label}</span>
-      <input type="date" name={name} min={min} max={max} required className={INPUT} />
+      <input
+        type="date"
+        name={name}
+        min={min}
+        max={max}
+        defaultValue={defaultValue}
+        required={required}
+        className={INPUT}
+      />
       {hint && <span className="text-sm text-zinc-600 dark:text-zinc-400">{hint}</span>}
     </label>
   );

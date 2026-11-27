@@ -1,3 +1,4 @@
+import Link from "next/link";
 import { Suspense } from "react";
 import { saveCollege } from "@/app/actions/settings";
 import { ActionForm } from "@/components/action-form";
@@ -31,6 +32,12 @@ async function OfficerHome() {
   return (
     <>
       <AreaHeader actor={actor} />
+      <Link
+        href="/officer/drives"
+        className="self-start rounded bg-zinc-900 px-4 py-2 text-white hover:bg-zinc-700 dark:bg-zinc-100 dark:text-zinc-900"
+      >
+        Drive requests
+      </Link>
       {college && (
         <section aria-labelledby="college-heading" className="flex flex-col gap-3">
           <h2 id="college-heading" className="text-lg font-semibold">

@@ -169,6 +169,28 @@ export const OfferInput = z.object({
   joiningDate: JoiningDateInput,
 });
 
+// The officer's drive requests (PR 5.1, D20).
+
+export const ApproveDriveInput = z.object({ driveId: z.uuid("Unknown drive.") });
+
+/** Rejecting can't be undone (the recruiter may request again), so it must be confirmed. */
+export const RejectDriveInput = z.object({
+  driveId: z.uuid("Unknown drive."),
+  confirm: z.literal("on", "Tick the box to confirm you reject this drive request."),
+});
+
+/** Closing can't be undone: students can't apply any more. */
+export const CloseDriveInput = z.object({
+  driveId: z.uuid("Unknown drive."),
+  confirm: z.literal("on", "Tick the box to confirm you close this drive."),
+});
+
+/** A drive date in the same window as a joining date; an empty field clears it. */
+export const DriveDateInput = z.object({
+  driveId: z.uuid("Unknown drive."),
+  driveDate: z.preprocess((v) => (v === "" ? null : v), JoiningDateInput.nullable()),
+});
+
 // Student profile and drive filters (Phase 4, D18).
 
 /** Graduation years a student may choose: last year to four years ahead, by India's calendar. */
