@@ -244,6 +244,17 @@ export const WithdrawInput = z.object({
   confirm: z.literal("on", "Tick the box to confirm you want to withdraw."),
 });
 
+/** Answering an offer can't be undone (accepting also ends applying, D18), so it must be confirmed. */
+export const AcceptOfferInput = z.object({
+  applicationId: z.uuid("Unknown application."),
+  confirm: z.literal("on", "Tick the box to confirm you accept this offer."),
+});
+
+export const DeclineOfferInput = z.object({
+  applicationId: z.uuid("Unknown application."),
+  confirm: z.literal("on", "Tick the box to confirm you decline this offer."),
+});
+
 export const DriveRequest = z.object({
   jobId: z.uuid("Unknown job."),
   collegeIds: z

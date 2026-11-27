@@ -8,10 +8,10 @@ import { redirect } from "next/navigation";
 import { executeAction, type ActionState } from "@/lib/auth/action-core";
 import { getActor } from "@/lib/auth/actor";
 import { getPrisma } from "@/lib/db";
-import { applyToDrive, withdrawApplication } from "@/lib/demo/student-applications";
+import { acceptOffer, applyToDrive, declineOffer, withdrawApplication } from "@/lib/demo/student-applications";
 import { saveStudentDetail } from "@/lib/demo/students";
 import { formToObject } from "@/lib/form-data";
-import { ApplyInput, StudentDetailInput, WithdrawInput } from "@/lib/validation";
+import { AcceptOfferInput, ApplyInput, DeclineOfferInput, StudentDetailInput, WithdrawInput } from "@/lib/validation";
 
 function refreshOnSuccess(state: ActionState): ActionState {
   if (state.status === "ok") refresh();
@@ -51,6 +51,30 @@ export async function withdrawAction(_prev: ActionState, formData: FormData): Pr
       raw: formToObject(formData),
       actor: await getActor(),
       handler: (actor, data) => withdrawApplication(getPrisma(), actor, { applicationId: data.applicationId }),
+    }),
+  );
+}
+
+export async function acceptOfferAction(_prev: ActionState, formData: FormData): Promise<ActionState> {
+  return refreshOnSuccess(
+    await executeAction({
+      name: "offer.respond",
+      schema: AcceptOfferInput,
+      raw: formToObject(formData),
+      actor: await getActor(),
+      handler: (actor, data) => acceptOffer(getPrisma(), actor, { applicationId: data.applicationId }),
+    }),
+  );
+}
+
+export async function declineOfferAction(_prev: ActionState, formData: FormData): Promise<ActionState> {
+  return refreshOnSuccess(
+    await executeAction({
+      name: "offer.respond",
+      schema: DeclineOfferInput,
+      raw: formToObject(formData),
+      actor: await getActor(),
+      handler: (actor, data) => declineOffer(getPrisma(), actor, { applicationId: data.applicationId }),
     }),
   );
 }
