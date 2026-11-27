@@ -1,5 +1,5 @@
 /**
- * Applying, withdrawing and the student's own applications (PR 4.2, D18). Every query is limited to
+ * Applying, withdrawing, answering offers (PR 4.3) and the student's own applications (PR 4.2, D18). Every query is limited to
  * the student's own profile and demo world (D16).
  *
  * Applying takes two locks, always in this order: the student's profile row, then the drive's job
@@ -9,14 +9,14 @@
  * approved (D17). Share mode still lets many students apply to the same job at once.
  */
 import type { Prisma, PrismaClient } from "@/generated/prisma/client";
-import type { ApplicationStatus } from "@/generated/prisma/enums";
+import type { ApplicationStatus, OfferStatus } from "@/generated/prisma/enums";
 import { canTransition } from "@/lib/application-state";
 import { DomainError, type ActionState, type Actor } from "@/lib/auth/action-core";
 import { eligibilityReasons, type EligibilityReason } from "@/lib/eligibility";
 import { dateInIndia } from "@/lib/validation";
 import { createApplication, transitionApplication } from "./applications";
 import { isPlaced, lockOwnStudent } from "./students";
-import { audit } from "./world";
+import { audit, isUniqueViolation } from "./world";
 
 type Tx = Prisma.TransactionClient;
 
@@ -31,8 +31,8 @@ export type StudentApplicationView = {
   /** Every status the application has had, oldest first. */
   history: { status: ApplicationStatus; on: string }[];
   canWithdraw: boolean;
-  /** Accepting or declining comes in PR 4.3, with the offer's status. */
-  offer: { offerPackage: number; joiningDate: string } | null;
+  /** `canAccept` is false once answered, or once the student has accepted another offer (D18). */
+  offer: { offerPackage: number; joiningDate: string; status: OfferStatus; canAccept: boolean } | null;
 };
 
 /** What the student is told when the eligibility check refuses them; the first reason is shown. */
@@ -147,6 +147,80 @@ export async function withdrawApplication(
   return { status: "ok", message: "Application withdrawn." };
 }
 
+const ALREADY_ANSWERED = "You have already answered this offer.";
+const ALREADY_PLACED = "You have already accepted another offer.";
+
+/**
+ * Accepts or declines the student's own open offer (PR 4.3, D18, D19): the application moves from
+ * OFFERED through the state machine and the offer takes the same answer, in one transaction.
+ *
+ * It takes the student's profile lock first, the same first lock as applying and profile saves, and
+ * no job lock: answering reads nothing about the job. While the lock is held, nothing else can
+ * accept an offer for this student, so only one accept gets past the "already placed" check. The
+ * unique index from migration 0005 backs that up in the database.
+ */
+async function answerOffer(
+  db: PrismaClient,
+  actor: Actor,
+  input: { applicationId: string },
+  answer: "ACCEPTED" | "DECLINED",
+): Promise<void> {
+  await db.$transaction(async (tx) => {
+    await lockOwnStudent(tx, actor);
+    const app = await tx.application.findFirst({
+      where: { id: input.applicationId, ...ownApplications(actor) },
+      select: { id: true, status: true, offer: { select: { id: true, status: true } } },
+    });
+    if (!app) throw new DomainError("That application is not in your demo.");
+    if (!app.offer) throw new DomainError("This application has no offer.");
+    if (app.offer.status !== "OPEN") throw new DomainError(ALREADY_ANSWERED);
+    // Checked here too, for a plain message; transitionApplication checks it again.
+    if (!canTransition(app.status, answer, "STUDENT")) throw new DomainError("You can't answer this offer now.");
+    // Read under the profile lock, so a racing accept has either committed or not started.
+    if (answer === "ACCEPTED" && (await isPlaced(tx, actor.profileId))) throw new DomainError(ALREADY_PLACED);
+
+    try {
+      await transitionApplication(tx, {
+        applicationId: app.id,
+        from: app.status,
+        to: answer,
+        role: actor.role,
+        actorId: actor.profileId,
+      });
+    } catch (err) {
+      // Only reachable if something accepted without the lock: the 0005 index refused it.
+      if (isUniqueViolation(err)) throw new DomainError(ALREADY_PLACED);
+      throw err;
+    }
+    const updated = await tx.offer.updateMany({
+      where: { id: app.offer.id, status: "OPEN" },
+      data: { status: answer },
+    });
+    if (updated.count !== 1) throw new DomainError("This offer just changed. Please reload the page.");
+    // No amounts or dates in the audit log: an offer's terms are personal.
+    const action = answer === "ACCEPTED" ? "offer.accept" : "offer.decline";
+    await audit(tx, actor.profileId, action, "offer", app.offer.id, { applicationId: app.id });
+  });
+}
+
+export async function acceptOffer(
+  db: PrismaClient,
+  actor: Actor,
+  input: { applicationId: string },
+): Promise<ActionState> {
+  await answerOffer(db, actor, input, "ACCEPTED");
+  return { status: "ok", message: "Offer accepted." };
+}
+
+export async function declineOffer(
+  db: PrismaClient,
+  actor: Actor,
+  input: { applicationId: string },
+): Promise<ActionState> {
+  await answerOffer(db, actor, input, "DECLINED");
+  return { status: "ok", message: "Offer declined." };
+}
+
 /** The student's own applications, newest first. */
 export async function listStudentApplications(db: PrismaClient, actor: Actor): Promise<StudentApplicationView[]> {
   const rows = await db.application.findMany({
@@ -157,10 +231,12 @@ export async function listStudentApplications(db: PrismaClient, actor: Actor): P
       appliedAt: true,
       drive: { select: { job: { select: { title: true, location: true, company: { select: { name: true } } } } } },
       events: { select: { toStatus: true, at: true }, orderBy: { seq: "asc" } },
-      offer: { select: { package: true, joiningDate: true } },
+      offer: { select: { package: true, joiningDate: true, status: true } },
     },
     orderBy: [{ appliedAt: "desc" }, { id: "asc" }],
   });
+  // Every application of this student is in `rows`, so this is the same answer as isPlaced.
+  const placed = rows.some((a) => a.offer?.status === "ACCEPTED");
   return rows.map((a) => ({
     id: a.id,
     title: a.drive.job.title,
@@ -171,7 +247,12 @@ export async function listStudentApplications(db: PrismaClient, actor: Actor): P
     history: a.events.map((e) => ({ status: e.toStatus, on: dateInIndia(e.at) })),
     canWithdraw: canTransition(a.status, "WITHDRAWN", "STUDENT"),
     offer: a.offer
-      ? { offerPackage: a.offer.package.toNumber(), joiningDate: a.offer.joiningDate.toISOString().slice(0, 10) }
+      ? {
+          offerPackage: a.offer.package.toNumber(),
+          joiningDate: a.offer.joiningDate.toISOString().slice(0, 10),
+          status: a.offer.status,
+          canAccept: a.offer.status === "OPEN" && !placed && canTransition(a.status, "ACCEPTED", "STUDENT"),
+        }
       : null,
   }));
 }

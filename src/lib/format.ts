@@ -35,10 +35,18 @@ export const APPLICATION_STATUS_LABEL: Record<ApplicationStatus, string> = {
   WITHDRAWN: "Withdrawn",
 };
 
+/** An offer's status as the recruiter reads it. */
 export const OFFER_STATUS_LABEL: Record<OfferStatus, string> = {
   OPEN: "Waiting for the student",
   ACCEPTED: "Accepted by the student",
   DECLINED: "Declined by the student",
+};
+
+/** The same statuses in the student's words (PR 4.3). */
+export const STUDENT_OFFER_LABEL: Record<OfferStatus, string> = {
+  OPEN: "Waiting for your answer",
+  ACCEPTED: "You accepted",
+  DECLINED: "You declined",
 };
 
 export const DRIVE_STATUS_LABEL: Record<DriveStatus, string> = {

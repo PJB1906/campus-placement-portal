@@ -1,7 +1,15 @@
-// Input rules for the student profile, the drive filters (PR 4.1, D18), and applying and withdrawing
-// (PR 4.2).
+// Input rules for the student profile, the drive filters (PR 4.1, D18), applying and withdrawing
+// (PR 4.2), and accepting or declining an offer (PR 4.3).
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { ApplyInput, DriveFilters, gradYearRange, StudentDetailInput, WithdrawInput } from "@/lib/validation";
+import {
+  AcceptOfferInput,
+  ApplyInput,
+  DeclineOfferInput,
+  DriveFilters,
+  gradYearRange,
+  StudentDetailInput,
+  WithdrawInput,
+} from "@/lib/validation";
 
 beforeEach(() => {
   vi.useFakeTimers();
@@ -124,5 +132,24 @@ describe("WithdrawInput", () => {
 
   it("refuses any other value for the box", () => {
     expect(WithdrawInput.safeParse({ applicationId: ID, confirm: "yes" }).success).toBe(false);
+  });
+});
+
+describe.each([
+  ["AcceptOfferInput", AcceptOfferInput, "Tick the box to confirm you accept this offer."],
+  ["DeclineOfferInput", DeclineOfferInput, "Tick the box to confirm you decline this offer."],
+] as const)("%s", (_name, schema, untickedMessage) => {
+  it("needs the ticked confirmation box, because the answer can't be changed", () => {
+    expect(schema.parse({ applicationId: ID, confirm: "on" })).toEqual({ applicationId: ID, confirm: "on" });
+    expect(schema.safeParse({ applicationId: ID }).error?.issues).toEqual([
+      expect.objectContaining({ path: ["confirm"], message: untickedMessage }),
+    ]);
+  });
+
+  it("refuses an application id that is not a uuid, and any other value for the box", () => {
+    expect(schema.safeParse({ applicationId: "1", confirm: "on" }).error?.issues[0]?.message).toBe(
+      "Unknown application.",
+    );
+    expect(schema.safeParse({ applicationId: ID, confirm: "yes" }).success).toBe(false);
   });
 });
