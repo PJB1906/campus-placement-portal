@@ -137,7 +137,10 @@ export async function setDriveDate(
       where: { id: drive.id },
       data: { driveDate: input.driveDate ? new Date(`${input.driveDate}T00:00:00Z`) : null },
     });
-    await audit(tx, actor.profileId, "drive.setDate", "drive", drive.id, { cleared: input.driveDate === null });
+    await audit(tx, actor.profileId, "drive.setDate", "drive", drive.id, {
+      jobId: drive.jobId,
+      cleared: input.driveDate === null,
+    });
   });
   return { status: "ok", message: input.driveDate ? "Drive date saved." : "Drive date cleared." };
 }

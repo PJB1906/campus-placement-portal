@@ -350,13 +350,20 @@ describe("the job lock (D17)", () => {
     expect((await prisma.job.findUniqueOrThrow({ where: { id: jobId } })).minCgpa.toNumber()).toBe(JOB.minCgpa);
   });
 
-  it("ends an approval and a rejection at once in exactly one", async () => {
+  it("ends an approval and a rejection queued together in exactly one", async () => {
     const v = await visitor();
     const id = await drive(v);
-    const results = await Promise.allSettled([
-      approveDrive(prisma, v.OFFICER, { driveId: id }),
-      rejectDrive(prisma, v.OFFICER, { driveId: id }),
-    ]);
+    // Both are made to overlap: they queue behind a held job lock, then run once it is released.
+    const writer = holdJob(await jobOf(id));
+    await writer.isHeld;
+    const approving = approveDrive(prisma, v.OFFICER, { driveId: id });
+    const rejecting = rejectDrive(prisma, v.OFFICER, { driveId: id });
+    const both = Promise.allSettled([approving, rejecting]);
+    await untilWaitingOrDone(db.client, both, 2);
+    expect(await statusOf(id)).toBe("REQUESTED");
+    writer.release();
+    await writer.done;
+    const results = await both;
     expect(results.filter((r) => r.status === "fulfilled")).toHaveLength(1);
     const loser = results.find((r) => r.status === "rejected");
     expect(loser?.reason).toBeInstanceOf(DomainError);
