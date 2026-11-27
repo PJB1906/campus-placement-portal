@@ -53,4 +53,5 @@ Results (2026-11-27, local Docker Postgres 17):
   database is refused (`23505`), and the app turns that into its plain message.
 - With the index made non-unique on purpose, the verify query fails and the migration is refused.
 - Also applied by `scripts/e2e-db.ts` to the local Supabase stack's database for the e2e tests.
-- Not yet applied to Supabase dev: after merge, with the owner's approval.
+- Applied to Supabase dev on 2026-11-28, at the owner's request: the duplicate check above returned
+  no rows, the dry run passed, and `--apply` applied it; the verify query passed after commit.
