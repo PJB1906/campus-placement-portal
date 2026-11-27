@@ -23,7 +23,9 @@ length of the (short) transaction; the safe runner's 5-second `lock_timeout` mak
 of queueing behind a long transaction.
 
 If any student already has two accepted applications, creating the index fails and nothing changes.
-No code path could create that until PR 4.3, so no target should have one.
+No code path could create that until PR 4.3, so no target should have one. Before applying to
+Supabase dev, this should return no rows:
+`select student_id from application where status = 'ACCEPTED' group by 1 having count(*) > 1;`
 
 `schema.prisma` can't describe a partial index, so the schema has no line for it. Prisma's diff
 doesn't report it either: `tests/integration/schema-drift.test.ts` checks that.

@@ -316,6 +316,9 @@ describe("one accepted offer per student, under races", () => {
     await untilWaitingOrDone(db.client, applying);
     // The accept queues on the profile lock the apply holds; it never takes the job lock.
     const accepting = outcome(acceptOffer(prisma, v.STUDENT, { applicationId: id }));
+    // Released only once both are waiting: the apply for the job, the accept for the profile.
+    await untilWaitingOrDone(db.client, accepting, 2);
+    expect(await statusOf(id)).toEqual(["OFFERED", "OPEN"]);
     writer.release();
     await writer.done;
     expect([await applying, await accepting]).toEqual(["done", "done"]);
@@ -369,6 +372,9 @@ describe("one accepted offer per student, under races", () => {
     );
     await expectDomainError(acceptOffer(prisma, v.STUDENT, { applicationId: second }), PLACED);
     expect(await statusOf(second)).toEqual(["OFFERED", "OPEN"]);
+    // Finish the first accept, so later reconciliation checks of this database stay clean.
+    await prisma.offer.update({ where: { applicationId: first }, data: { status: "ACCEPTED" } });
+    expect(await runReconciliation(db.client)).toEqual([]);
   });
 });
 

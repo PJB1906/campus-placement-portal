@@ -196,6 +196,8 @@ model Application {
 
   @@unique([driveId, studentId])
   @@index([studentId])
+  // Also, written by hand in migration 0005 (Prisma can't describe it): a partial unique index
+  // "application_one_accepted_per_student" on (student_id) where status = 'ACCEPTED' (D19).
   @@map("application")
 }
 
