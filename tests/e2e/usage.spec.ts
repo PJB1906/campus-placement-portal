@@ -6,7 +6,7 @@ import { createHash } from "node:crypto";
 import { expect, test } from "@playwright/test";
 import { Client } from "pg";
 import { localSupabaseEnv } from "./local-supabase";
-import { createOfficer, createRecruiter, createStudent, postJob, startDemo } from "./demo-steps";
+import { createOfficer, createRecruiter, postJob, startDemo } from "./demo-steps";
 
 async function rowsFor(hash: string): Promise<{ event_name: string; role: string | null; route: string }[]> {
   const client = new Client({ connectionString: localSupabaseEnv().databaseUrl });
@@ -93,7 +93,7 @@ test("a page-view report from another site, or without a usage cookie, is ignore
 
 test("a same-site report is recorded, with the role only if the visitor holds it", async ({ page, context }) => {
   await startDemo(page);
-  await createStudent(page);
+  await createRecruiter(page);
   const cookie = (await context.cookies()).find((c) => c.name === "cpp_usage")!;
   const hash = createHash("sha256").update(cookie.value).digest("hex");
   const origin = new URL(page.url()).origin;
@@ -102,7 +102,7 @@ test("a same-site report is recorded, with the role only if the visitor holds it
   // This visitor holds no officer role, so a hand-set role cookie is not believed.
   await context.addCookies([{ name: "demo_role", value: "OFFICER", url: origin }]);
   expect((await send()).status()).toBe(204);
-  await context.addCookies([{ name: "demo_role", value: "STUDENT", url: origin }]);
+  await context.addCookies([{ name: "demo_role", value: "RECRUITER", url: origin }]);
   expect((await send()).status()).toBe(204);
 
   await expect
@@ -117,5 +117,5 @@ test("a same-site report is recorded, with the role only if the visitor holds it
       },
     )
     // The two writes may land in either order.
-    .toEqual(["STUDENT", "none"]);
+    .toEqual(["RECRUITER", "none"]);
 });
