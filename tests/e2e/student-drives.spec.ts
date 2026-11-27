@@ -1,10 +1,9 @@
-// Student profile and the eligible-drives list (PR 4.1, D18), against the local Supabase stack. Drive
-// approval is the officer's step (Phase 5), so a fixture approves drives until then; applying goes
-// through the real form (PR 4.2). All names are synthetic.
+// Student profile and the eligible-drives list (PR 4.1, D18), against the local Supabase stack. The
+// officer approves drives (PR 5.1) and applying goes through the real forms (PR 4.2). All names are synthetic.
 import { expect, test, type Page } from "@playwright/test";
-import { approveDrive } from "./db-fixtures";
 import {
   applyTo,
+  approveAsOfficer,
   createOfficer,
   createRecruiter,
   createStudent,
@@ -21,7 +20,7 @@ async function approvedDrive(page: Page, job: Parameters<typeof postJob>[1]): Pr
   await expect(page).toHaveURL(/\/recruiter\/jobs\/[0-9a-f-]{36}$/);
   await requestDrive(page);
   const jobId = page.url().split("/").pop()!;
-  await approveDrive(jobId);
+  await approveAsOfficer(page, job?.title ?? "Graduate Engineer");
   return jobId;
 }
 

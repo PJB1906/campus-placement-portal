@@ -154,3 +154,16 @@ jobs, drives, applications or offers are seeded, so no invented figure can be mi
 - Other applications and offers stay as they are after accepting, for the student to withdraw or decline (D18). Declining doesn't count as placed, so the student can still apply elsewhere.
 - Students see an offer's status in their own words ("Waiting for your answer", "You accepted", "You declined"); recruiters keep theirs. The audit log records who answered and which application, never the offer's amount or date.
 - Not checked by reconciliation yet: a declined offer on an application that isn't declined. Phase 6 can add it with the other report checks.
+
+## D20. The officer's drive requests (Phase 5)
+
+- Owner decisions (2026-11-27, the recommended options):
+  - Phase 5 is two PRs: 5.1 drive requests (approve, reject, close, date) and 5.2 the college's applications table.
+  - An officer can reject a drive only while it is requested. An approved drive may have applicants, whose fate would need deciding first (D17), so it can only be closed.
+  - Closing is added (`drive.close`, officers only): an approved drive stops taking applications, and its applicants carry on, as D17 already allows stage changes and offers on closed drives. A recruiter may request the job again at that college once it is closed or rejected.
+  - Rejecting and closing need a ticked confirmation, checked on the server too. Approving doesn't: it is the normal path, and the form says it fixes the job's package range, minimum CGPA and branches.
+  - The drive date is optional, set or cleared on a requested or approved drive, within the same window as a joining date (today to 12 months ahead, India's calendar).
+- Every officer change (`src/lib/demo/officer-drives.ts`) first locks the drive's job row `for update`, the lock D17 requires of every writer of a job's drives. The lock query matches only a drive at the college of the officer's own profile (checked in the database, by profile id, auth user and role) in the officer's own world, so nobody can hold a lock on another visitor's job. The status is read only under the lock, and a move from any other status is refused with the drive's current status.
+- This takes no other lock, so it can't deadlock with applying (profile, then job in share mode, D18). Integration tests check each change waits for a writer holding the job, that a recruiter's rule change queued behind an approval is refused, that an approval and a rejection queued together behind the job lock end in one, and that a close queued behind an apply lets the apply finish first.
+- The officer's drive list shows only drives at their own college, of jobs in their own world, and is empty for any other role.
+- The e2e database fixture that approved drives directly is gone: every e2e test now approves through the officer's page.

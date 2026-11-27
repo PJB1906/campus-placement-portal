@@ -101,3 +101,19 @@ export async function applyTo(page: Page, title: string) {
   });
   await expect(card.getByTestId("application-status")).toHaveText("Applied");
 }
+
+/** The card of a job's drive on the officer's drive requests page. */
+export function officerDriveCard(page: Page, title: string) {
+  return page.getByRole("region", { name: "Drive requests" }).getByRole("listitem").filter({ hasText: title });
+}
+
+/** As the officer, approves the requested drive of the job titled `title`, then goes back to the recruiter. */
+export async function approveAsOfficer(page: Page, title: string) {
+  await switchTo(page, "officer");
+  await page.getByRole("link", { name: "Drive requests" }).click();
+  await expect(page).toHaveURL(/\/officer\/drives$/);
+  const card = officerDriveCard(page, title);
+  await card.getByRole("button", { name: `Approve ${title}` }).click();
+  await expect(card.getByTestId("drive-status")).toHaveText("Approved");
+  await switchTo(page, "recruiter");
+}

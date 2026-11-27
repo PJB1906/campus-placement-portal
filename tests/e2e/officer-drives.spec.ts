@@ -1,0 +1,109 @@
+// The officer's drive requests (PR 5.1), against the local Supabase stack. The first test is Phase 5's
+// "done when": an officer approves a drive and it becomes visible to eligible students. All names are
+// synthetic.
+import { expect, test } from "@playwright/test";
+import {
+  createOfficer,
+  createRecruiter,
+  createStudent,
+  fillProfile,
+  officerDriveCard,
+  postJob,
+  requestDrive,
+  startDemo,
+  switchTo,
+} from "./demo-steps";
+
+/** A date about a month ahead, as the date input expects it. */
+function soon(): string {
+  return new Date(Date.now() + 30 * 86_400_000).toISOString().slice(0, 10);
+}
+
+test.beforeEach(async ({ page }) => {
+  await startDemo(page);
+  await createOfficer(page);
+  await createStudent(page);
+  await fillProfile(page, "8");
+  await createRecruiter(page);
+  await postJob(page, { title: "Graduate Engineer", minCgpa: "7" });
+  await requestDrive(page);
+  await postJob(page, { title: "Research Fellow", minCgpa: "9" });
+  await requestDrive(page);
+  await switchTo(page, "officer");
+  await page.getByRole("link", { name: "Drive requests" }).click();
+  await expect(page).toHaveURL(/\/officer\/drives$/);
+});
+
+test("an officer approves drives and they become visible to eligible students", async ({ page }) => {
+  for (const title of ["Graduate Engineer", "Research Fellow"]) {
+    const card = officerDriveCard(page, title);
+    await expect(card.getByTestId("drive-status")).toHaveText("Requested");
+    await expect(card).toContainText("Approving fixes this job's package range, minimum CGPA and branches.");
+    await card.getByRole("button", { name: `Approve ${title} at Example Labs` }).click();
+    await expect(card.getByTestId("drive-status")).toHaveText("Approved");
+  }
+
+  // The student (CGPA 8) sees the drive they are eligible for, and a count of the other.
+  await switchTo(page, "student");
+  await page.getByRole("link", { name: "Find drives" }).click();
+  const list = page.getByRole("region", { name: "Drives you can apply to" });
+  await expect(list.getByRole("heading", { name: "Graduate Engineer" })).toBeVisible();
+  await expect(list.getByRole("heading", { name: "Research Fellow" })).toHaveCount(0);
+  await expect(list).toContainText("1 more drive at your college needs a higher CGPA.");
+
+  // The recruiter sees both approved.
+  await switchTo(page, "recruiter");
+  await page.getByRole("link", { name: "Graduate Engineer" }).click();
+  await expect(page.getByRole("region", { name: "Drives" }).getByTestId("drive-list")).toContainText(
+    "Sunrise College, Pune: Approved",
+  );
+});
+
+test("an officer rejects a drive request only after confirming", async ({ page }) => {
+  const card = officerDriveCard(page, "Graduate Engineer");
+  const reject = card.getByRole("button", { name: "Reject Graduate Engineer at Example Labs" });
+  const confirm = card.getByLabel("Yes, reject this drive request. The recruiter can request it again.");
+  await reject.click();
+  expect(await confirm.evaluate((el: HTMLInputElement) => el.validity.valueMissing)).toBe(true);
+  await confirm.check();
+  await reject.click();
+  await expect(card.getByTestId("drive-status")).toHaveText("Rejected");
+  await expect(card.getByRole("button")).toHaveCount(0);
+
+  await switchTo(page, "recruiter");
+  await page.getByRole("link", { name: "Graduate Engineer" }).click();
+  await expect(page.getByRole("region", { name: "Drives" }).getByTestId("drive-list")).toContainText(
+    "Sunrise College, Pune: Rejected",
+  );
+});
+
+test("an officer dates a drive, then closes it, and students stop seeing it", async ({ page }) => {
+  const card = officerDriveCard(page, "Graduate Engineer");
+  await card.getByRole("button", { name: "Approve Graduate Engineer at Example Labs" }).click();
+  await expect(card.getByTestId("drive-status")).toHaveText("Approved");
+
+  const date = soon();
+  await card.getByLabel("Drive date").fill(date);
+  await card.getByRole("button", { name: "Save date for Graduate Engineer at Example Labs" }).click();
+  await expect(card.getByRole("status")).toHaveText("Drive date saved.");
+
+  await switchTo(page, "student");
+  await page.getByRole("link", { name: "Find drives" }).click();
+  const list = page.getByRole("region", { name: "Drives you can apply to" });
+  await expect(list.getByRole("listitem").filter({ hasText: "Graduate Engineer" })).toContainText("Drive on");
+
+  await switchTo(page, "officer");
+  await page.getByRole("link", { name: "Drive requests" }).click();
+  const close = card.getByRole("button", { name: "Close Graduate Engineer at Example Labs" });
+  const confirm = card.getByLabel("Yes, close this drive. Students can't apply any more; its applicants carry on.");
+  await close.click();
+  expect(await confirm.evaluate((el: HTMLInputElement) => el.validity.valueMissing)).toBe(true);
+  await confirm.check();
+  await close.click();
+  await expect(card.getByTestId("drive-status")).toHaveText("Closed");
+  await expect(card.getByRole("button")).toHaveCount(0);
+
+  await switchTo(page, "student");
+  await page.getByRole("link", { name: "Find drives" }).click();
+  await expect(list).toContainText("No drives you can apply to yet.");
+});
