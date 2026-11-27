@@ -4,14 +4,14 @@
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import type { PrismaClient } from "@/generated/prisma/client";
 import { createPrismaClient } from "@/lib/db";
-import { gradYearRange } from "@/lib/validation";
+import { gradYearRange, todayInIndia } from "@/lib/validation";
 import type { ThrowawayDatabase } from "../../scripts/lib/throwaway-db";
 import { migratedDatabase } from "./helpers/db";
 import { drive as makeDrive, visitor as makeVisitor, type Visitor } from "./helpers/demo-world";
 
-const { changeStage } = await import("@/lib/demo/applications");
+const { changeStage, makeOffer } = await import("@/lib/demo/applications");
 const { saveStudentDetail } = await import("@/lib/demo/students");
-const { applyToDrive } = await import("@/lib/demo/student-applications");
+const { acceptOffer, applyToDrive, declineOffer } = await import("@/lib/demo/student-applications");
 const { worldReconciliation } = await import("@/lib/reconciliation");
 
 let db: ThrowawayDatabase;
@@ -58,6 +58,19 @@ describe("the officer's reconciliation", () => {
     expect(await worldReconciliation(prisma, v.OFFICER)).toEqual([]);
   });
 
+  it.each(["accepted", "declined"] as const)(
+    "passes every check after an offer is %s through the app",
+    async (answer) => {
+      const { v, app } = await world();
+      const joiningDate = new Date(Date.parse(todayInIndia()) + 60 * 86_400_000).toISOString().slice(0, 10);
+      await changeStage(prisma, v.RECRUITER, { applicationId: app, to: "INTERVIEWED" });
+      await makeOffer(prisma, v.RECRUITER, { applicationId: app, offerPackage: 700000, joiningDate });
+      const respond = answer === "accepted" ? acceptOffer : declineOffer;
+      await respond(prisma, v.STUDENT, { applicationId: app });
+      expect(await worldReconciliation(prisma, v.OFFICER)).toEqual([]);
+    },
+  );
+
   it("reports a problem in the officer's world, with ids and a readable message only", async () => {
     const { v, app } = await world();
     const problems = await withBrokenStatus(app, () => worldReconciliation(prisma, v.OFFICER));
@@ -71,10 +84,16 @@ describe("the officer's reconciliation", () => {
     expect(JSON.stringify(problems)).not.toMatch(/Test Student|Example Labs|@/);
   });
 
-  it("doesn't show another visitor's problems", async () => {
+  it("shows each officer their own world's problems and no other's", async () => {
     const mine = await world();
     const theirs = await world();
-    expect(await withBrokenStatus(theirs.app, () => worldReconciliation(prisma, mine.v.OFFICER))).toEqual([]);
+    const seen = await withBrokenStatus(mine.app, () =>
+      withBrokenStatus(theirs.app, async () => [
+        await worldReconciliation(prisma, mine.v.OFFICER),
+        await worldReconciliation(prisma, theirs.v.OFFICER),
+      ]),
+    );
+    expect(seen.map((problems) => problems?.map((p) => p.entity_id))).toEqual([[mine.app], [theirs.app]]);
   });
 
   it.each(["STUDENT", "RECRUITER"] as const)("is null for the same world's %s", async (role) => {

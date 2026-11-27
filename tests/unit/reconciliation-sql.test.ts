@@ -1,6 +1,6 @@
 // The reconciliation query must only ever read: one statement, a SELECT, no data-changing words.
 import { describe, expect, it } from "vitest";
-import { CHECK_TITLES, RECONCILIATION_SQL } from "@/lib/reconciliation-sql";
+import { CHECK_RECORD, CHECK_TITLES, RECONCILIATION_SQL } from "@/lib/reconciliation-sql";
 import { splitStatements } from "../../scripts/lib/destructive-sql";
 
 describe("RECONCILIATION_SQL", () => {
@@ -27,14 +27,14 @@ describe("RECONCILIATION_SQL", () => {
     }
   });
 
-  it("has a plain-words title for every check it can report", () => {
+  it("has a plain-words title and a record kind for every check it can report", () => {
     const names = [...RECONCILIATION_SQL.matchAll(/select '([a-z_]+)'/g)].map((m) => m[1]).sort();
     expect(names).toHaveLength(8);
     expect(Object.keys(CHECK_TITLES).sort()).toEqual(names);
+    expect(Object.keys(CHECK_RECORD).sort()).toEqual(names);
   });
 
   it("takes the world as its only parameter, so one query serves the whole database and one world", () => {
-    expect([...RECONCILIATION_SQL.matchAll(/\$(\d+)/g)].map((m) => m[1])).toEqual(expect.arrayContaining(["1"]));
-    expect(RECONCILIATION_SQL).not.toMatch(/\$[2-9]/);
+    expect([...new Set([...RECONCILIATION_SQL.matchAll(/\$(\d+)/g)].map((m) => m[1]))]).toEqual(["1"]);
   });
 });

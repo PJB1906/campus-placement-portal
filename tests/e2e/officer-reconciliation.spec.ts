@@ -31,7 +31,9 @@ test("an officer runs the reconciliation checks on their college's records", asy
   await page.getByRole("link", { name: "Reconciliation" }).click();
   await expect(page).toHaveURL(/\/officer\/reconciliation$/);
   const result = page.getByRole("region", { name: "Result" });
-  await expect(result.getByRole("status")).toHaveText("All 8 checks passed: your records agree with each other.");
+  await expect(result.getByTestId("reconciliation-result")).toHaveText(
+    "All 8 checks passed: your records agree with each other.",
+  );
   const checks = page.getByRole("region", { name: "What is checked" }).getByRole("listitem");
   await expect(checks).toHaveCount(8);
   await expect(checks.first()).toContainText("Every accepted offer belongs to an accepted application");

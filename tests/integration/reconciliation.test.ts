@@ -118,10 +118,9 @@ describe("reconciliation", () => {
     expect(await withDefect(`update offer set status = 'OPEN' where id = $1`, [ids.offer])).toEqual([
       "accepted_application_without_accepted_offer",
     ]);
-    // Declined, the offer also disagrees with the application under the declined check (D19).
+    // Declined, it is still reported once: the declined checks leave accepted records to check 2.
     expect(await withDefect(`update offer set status = 'DECLINED' where id = $1`, [ids.offer])).toEqual([
       "accepted_application_without_accepted_offer",
-      "declined_offer_without_declined_application",
     ]);
   });
 

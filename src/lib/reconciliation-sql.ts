@@ -11,7 +11,8 @@
  * - accepted_offer_without_accepted_application / accepted_application_without_accepted_offer:
  *   every accepted offer belongs to an ACCEPTED application, and vice versa.
  * - declined_offer_without_declined_application / declined_application_without_declined_offer: the
- *   same for declined offers (D19).
+ *   same for declined offers (D19). They leave out accepted records, which the accepted checks
+ *   already report, so one bad offer is reported once.
  * - offer_on_withdrawn_or_rejected_application: no offer on an application the student withdrew or
  *   was rejected from.
  * - offered_application_without_offer: an OFFERED or DECLINED application has its offer (the move to
@@ -31,6 +32,18 @@
 export type ReconciliationProblem = { check_name: string; entity_id: string; detail: string };
 
 /** What each check means, in plain words, for the officer's page. */
+/** What kind of record each check's id points at. */
+export const CHECK_RECORD: Record<string, "Offer" | "Application" | "College"> = {
+  accepted_offer_without_accepted_application: "Offer",
+  accepted_application_without_accepted_offer: "Application",
+  declined_offer_without_declined_application: "Offer",
+  declined_application_without_declined_offer: "Application",
+  offer_on_withdrawn_or_rejected_application: "Offer",
+  offered_application_without_offer: "Application",
+  status_differs_from_latest_event: "Application",
+  placed_count_differs: "College",
+};
+
 export const CHECK_TITLES: Record<string, string> = {
   accepted_offer_without_accepted_application: "Every accepted offer belongs to an accepted application",
   accepted_application_without_accepted_offer: "Every accepted application has an accepted offer",
@@ -77,14 +90,14 @@ select 'declined_offer_without_declined_application', o.id::text,
        format('offer is DECLINED but application %s is %s', a.id, a.status)
 from offer o
 join scoped_application a on a.id = o.application_id
-where o.status = 'DECLINED' and a.status <> 'DECLINED'
+where o.status = 'DECLINED' and a.status not in ('DECLINED', 'ACCEPTED')
 
 union all
 select 'declined_application_without_declined_offer', a.id::text,
        format('application is DECLINED but its offer is %s', o.status)
 from scoped_application a
 join offer o on o.application_id = a.id
-where a.status = 'DECLINED' and o.status <> 'DECLINED'
+where a.status = 'DECLINED' and o.status not in ('DECLINED', 'ACCEPTED')
 
 union all
 select 'offer_on_withdrawn_or_rejected_application', o.id::text,

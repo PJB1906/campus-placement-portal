@@ -4,7 +4,7 @@ import { AreaHeader } from "@/components/area-header";
 import { requireActor } from "@/lib/auth/actor";
 import { getPrisma } from "@/lib/db";
 import { worldReconciliation } from "@/lib/reconciliation";
-import { CHECK_TITLES } from "@/lib/reconciliation-sql";
+import { CHECK_RECORD, CHECK_TITLES } from "@/lib/reconciliation-sql";
 
 export default function OfficerReconciliationPage() {
   return (
@@ -21,6 +21,7 @@ const CHECKS = Object.entries(CHECK_TITLES);
 
 async function Reconciliation() {
   const actor = await requireActor("OFFICER");
+  // Never null here: requireActor has already made sure this is an officer.
   const problems = (await worldReconciliation(getPrisma(), actor)) ?? [];
 
   return (
@@ -39,10 +40,14 @@ async function Reconciliation() {
           Result
         </h2>
         {problems.length === 0 ? (
-          <p role="status">All {CHECKS.length} checks passed: your records agree with each other.</p>
+          <p data-testid="reconciliation-result">
+            All {CHECKS.length} checks passed: your records agree with each other.
+          </p>
         ) : (
           <>
-            <p role="status">{problems.length === 1 ? "1 problem found." : `${problems.length} problems found.`}</p>
+            <p data-testid="reconciliation-result">
+              {problems.length === 1 ? "1 problem found." : `${problems.length} problems found.`}
+            </p>
             <ul className="flex flex-col gap-3">
               {problems.map((p) => (
                 <li
@@ -51,7 +56,9 @@ async function Reconciliation() {
                 >
                   <span className="font-medium">{CHECK_TITLES[p.check_name] ?? p.check_name}: failed</span>
                   <span className="text-sm">{p.detail}</span>
-                  <span className="text-sm text-zinc-600 dark:text-zinc-400">Record {p.entity_id}</span>
+                  <span className="text-sm text-zinc-600 dark:text-zinc-400">
+                    {CHECK_RECORD[p.check_name] ?? "Record"} {p.entity_id}
+                  </span>
                 </li>
               ))}
             </ul>
