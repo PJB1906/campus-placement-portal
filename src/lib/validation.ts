@@ -4,6 +4,7 @@
  * can be stored. Every server action parses its input with one of the form schemas below.
  */
 import { z } from "zod";
+import type { ApplicationStatus } from "@/generated/prisma/enums";
 import { BRANCHES } from "@/lib/branches";
 
 const LETTERS_DIGITS = "\\p{L}\\p{M}\\p{N}";
@@ -255,6 +256,27 @@ export const DriveFilters = z.object({
   location: FilterText,
   minPackage: z.preprocess(firstValue, PackageInput.optional()),
 });
+
+/** Every application status, in the order of the state machine, for the officer's filter (PR 5.2). */
+export const APPLICATION_STATUSES = [
+  "APPLIED",
+  "SHORTLISTED",
+  "INTERVIEWED",
+  "OFFERED",
+  "ACCEPTED",
+  "DECLINED",
+  "REJECTED",
+  "WITHDRAWN",
+] as const satisfies readonly ApplicationStatus[];
+
+/** The officer's applications table filters (PR 5.2), from the address bar like DriveFilters. */
+export const ApplicationFilters = z.object({
+  status: z.preprocess(firstValue, z.enum(APPLICATION_STATUSES).optional()),
+  company: FilterText,
+  title: FilterText,
+  branch: z.preprocess(firstValue, z.enum(BRANCHES).optional()),
+});
+export type ApplicationFilterValues = z.infer<typeof ApplicationFilters>;
 
 // Applying and withdrawing (PR 4.2).
 export const ApplyInput = z.object({ driveId: z.uuid("Unknown drive.") });
