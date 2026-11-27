@@ -164,6 +164,71 @@ export const OfferInput = z.object({
   joiningDate: JoiningDateInput,
 });
 
+// Student profile and drive filters (Phase 4, D18).
+
+/** Graduation years a student may choose: last year to four years ahead, by India's calendar. */
+export function gradYearRange(now = new Date()): { from: number; to: number } {
+  const year = Number(todayInIndia(now).slice(0, 4));
+  return { from: year - 1, to: year + 4 };
+}
+
+/**
+ * A four-digit year. Whether it is in today's range is checked by the server code, which keeps a
+ * saved year that has since left the range when the student doesn't change it (D18).
+ */
+const GradYearInput = z.unknown().transform((v, ctx) => {
+  const year = typeof v === "string" && /^\d{4}$/.test(v.trim()) ? Number(v) : typeof v === "number" ? v : NaN;
+  if (!Number.isInteger(year) || year < 2000 || year > 2100) {
+    ctx.addIssue({ code: "custom", message: "Choose a graduation year." });
+    return z.NEVER;
+  }
+  return year;
+});
+
+const CgpaInput = z.preprocess(
+  (v) => (typeof v === "string" && v.trim() === "" ? undefined : v),
+  z.coerce
+    .number("Enter your CGPA.")
+    .min(0, "Use 0 to 10.")
+    .max(10, "Use 0 to 10.")
+    .refine((v) => Math.abs(v * 100 - Math.round(v * 100)) < 1e-6, "Use at most two decimals."),
+);
+
+const SkillInput = text(2, 30, `${LETTERS_DIGITS} +#./\\-`, "A skill");
+
+/** Entered comma-separated; empty entries and repeats (ignoring case) are dropped before counting. */
+const SkillsInput = z.preprocess(
+  (v) => {
+    if (typeof v !== "string") return v;
+    const skills = v
+      .split(",")
+      .map((s) => s.trim().replace(/ {2,}/g, " "))
+      .filter(Boolean);
+    return skills.filter((s, i) => skills.findIndex((t) => t.toLowerCase() === s.toLowerCase()) === i);
+  },
+  z.array(SkillInput, "List your skills, or leave the box empty.").max(10, "List at most 10 skills."),
+);
+
+export const StudentDetailInput = z.object({
+  branch: z.enum(BRANCHES, "Choose your branch."),
+  gradYear: GradYearInput,
+  cgpa: CgpaInput,
+  skills: SkillsInput,
+});
+
+/** Search filters from the address bar: the first value of each, empty meaning "no filter". */
+const firstValue = (v: unknown) => {
+  const value = Array.isArray(v) ? v[0] : v;
+  return typeof value === "string" && value.trim() === "" ? undefined : value;
+};
+const FilterText = z.preprocess(firstValue, text(1, 60, `${LETTERS_DIGITS} .,'&()/+#:\\-`, "A filter").optional());
+
+export const DriveFilters = z.object({
+  title: FilterText,
+  location: FilterText,
+  minPackage: z.preprocess(firstValue, PackageInput.optional()),
+});
+
 export const DriveRequest = z.object({
   jobId: z.uuid("Unknown job."),
   collegeIds: z
