@@ -4,14 +4,17 @@ import { Suspense } from "react";
 import { z } from "zod";
 import { deleteJobAction, requestDriveAction, updateJobAction } from "@/app/actions/jobs";
 import { ActionForm } from "@/components/action-form";
+import { ApplicantCard } from "@/components/applicant-card";
 import { AreaHeader } from "@/components/area-header";
 import { CheckboxGroup } from "@/components/fields";
 import { JobForm } from "@/components/job-form";
 import { requireActor } from "@/lib/auth/actor";
 import { getPrisma } from "@/lib/db";
+import { listJobApplicants } from "@/lib/demo/applications";
 import { getCompanyJob } from "@/lib/demo/jobs";
 import { listWorldColleges } from "@/lib/demo/world";
 import { DRIVE_STATUS_LABEL, formatBranches, formatPackageRange } from "@/lib/format";
+import { addYear, todayInIndia } from "@/lib/validation";
 
 export default function JobPage({ params }: PageProps<"/recruiter/jobs/[id]">) {
   return (
@@ -32,6 +35,8 @@ async function Job({ params }: { params: PageProps<"/recruiter/jobs/[id]">["para
   const job = await getCompanyJob(db, actor, id);
   if (!job) notFound();
   const colleges = await listWorldColleges(db, actor.authUserId);
+  const applicants = (await listJobApplicants(db, actor, job.id)) ?? [];
+  const today = todayInIndia();
   const openCollegeIds = new Set(
     job.drives.filter((d) => d.status === "REQUESTED" || d.status === "APPROVED").map((d) => d.collegeId),
   );
@@ -80,6 +85,26 @@ async function Job({ params }: { params: PageProps<"/recruiter/jobs/[id]">["para
               hint="The college's placement officer approves or rejects each request."
             />
           </ActionForm>
+        )}
+      </section>
+
+      <section aria-labelledby="applicants-heading" className="flex flex-col gap-3">
+        <h2 id="applicants-heading" className="text-lg font-semibold">
+          Applicants
+        </h2>
+        {applicants.length === 0 ? (
+          <p>No applicants yet. Students can apply once a college approves a drive for this job.</p>
+        ) : (
+          <ul className="flex flex-col gap-3">
+            {applicants.map((a) => (
+              <ApplicantCard
+                key={a.id}
+                applicant={a}
+                packageRange={{ min: job.minPackage, max: job.maxPackage }}
+                joiningWindow={{ from: today, to: addYear(today) }}
+              />
+            ))}
+          </ul>
         )}
       </section>
 

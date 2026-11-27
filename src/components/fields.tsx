@@ -113,6 +113,29 @@ export function NumberField({
   );
 }
 
+/** A YYYY-MM-DD date with the browser's date picker. */
+export function DateField({
+  name,
+  label,
+  min,
+  max,
+  hint,
+}: {
+  name: string;
+  label: string;
+  min: string;
+  max: string;
+  hint?: string;
+}) {
+  return (
+    <label className="flex flex-col gap-1">
+      <span className="font-medium">{label}</span>
+      <input type="date" name={name} min={min} max={max} required className={INPUT} />
+      {hint && <span className="text-sm text-zinc-600 dark:text-zinc-400">{hint}</span>}
+    </label>
+  );
+}
+
 export function CheckboxGroup({
   name,
   legend,

@@ -45,7 +45,7 @@ export type JobView = {
 /** Drives in these states block a second request for the same job and college. */
 const OPEN_DRIVE: DriveStatus[] = ["REQUESTED", "APPROVED"];
 /** A drive that was ever approved (and may have applicants) fixes the job's rules (D17). */
-const LOCKING_DRIVE: DriveStatus[] = ["APPROVED", "CLOSED"];
+export const LOCKING_DRIVE: DriveStatus[] = ["APPROVED", "CLOSED"];
 
 const JOB_SELECT = {
   id: true,
@@ -98,7 +98,7 @@ function requireCompany(actor: Actor): string {
 }
 
 /** Jobs of the recruiter's own company in their own world. */
-function ownJobs(actor: Actor): Prisma.JobWhereInput {
+export function ownJobs(actor: Actor): Prisma.JobWhereInput {
   return { companyId: requireCompany(actor), company: { ownerAuthUserId: actor.authUserId } };
 }
 

@@ -115,6 +115,55 @@ function withPackageOrder<T extends z.ZodType<{ minPackage: number; maxPackage: 
 export const JobInput = withPackageOrder(JobFields);
 export const JobUpdate = withPackageOrder(JobFields.extend({ jobId: z.uuid("Unknown job.") }));
 export const JobDelete = z.object({ jobId: z.uuid("Unknown job.") });
+// Stage changes and offers (PR 3.2).
+
+/** Today's date in India as YYYY-MM-DD: the demo's colleges and companies are Indian. */
+export function todayInIndia(now = new Date()): string {
+  return new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Kolkata" }).format(now);
+}
+
+/** The same date one year later; 29 February becomes 1 March. */
+export function addYear(date: string): string {
+  const [y, m, d] = date.split("-").map(Number) as [number, number, number];
+  return new Date(Date.UTC(y + 1, m - 1, d)).toISOString().slice(0, 10);
+}
+
+/** A recruiter's stage moves; the move to "offered" goes through OfferInput, with the offer. */
+export const StageChange = z
+  .object({
+    applicationId: z.uuid("Unknown application."),
+    to: z.enum(["SHORTLISTED", "INTERVIEWED", "REJECTED"], "Choose a stage."),
+    /** The ticked box a browser sends as "on". A rejection can't be undone, so it must be confirmed. */
+    confirm: z.literal("on").optional(),
+  })
+  .refine((v) => v.to !== "REJECTED" || v.confirm === "on", {
+    message: "Tick the box to confirm the rejection.",
+    path: ["confirm"],
+  });
+
+/** A real calendar date written YYYY-MM-DD (so not 2027-02-30). */
+function isCalendarDate(v: string): boolean {
+  const match = /^(\d{4})-(\d{2})-(\d{2})$/.exec(v);
+  if (!match) return false;
+  const [y, m, d] = match.slice(1).map(Number) as [number, number, number];
+  const date = new Date(Date.UTC(y, m - 1, d));
+  return date.getUTCFullYear() === y && date.getUTCMonth() === m - 1 && date.getUTCDate() === d;
+}
+
+/** From today up to 12 months ahead (owner decision, Phase 3). Compared as YYYY-MM-DD strings. */
+const JoiningDateInput = z
+  .string("Enter a date.")
+  .refine(isCalendarDate, { message: "Enter a date.", abort: true })
+  .refine((v) => v >= todayInIndia(), "Choose a date from today on.")
+  .refine((v) => v <= addYear(todayInIndia()), "Choose a date within the next 12 months.");
+
+/** The package's range check needs the job, so it happens in the domain code. */
+export const OfferInput = z.object({
+  applicationId: z.uuid("Unknown application."),
+  offerPackage: PackageInput,
+  joiningDate: JoiningDateInput,
+});
+
 export const DriveRequest = z.object({
   jobId: z.uuid("Unknown job."),
   collegeIds: z

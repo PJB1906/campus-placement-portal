@@ -6,6 +6,8 @@
  *   every accepted offer belongs to an ACCEPTED application, and vice versa.
  * - offer_on_withdrawn_or_rejected_application: no offer on an application the student withdrew
  *   or was rejected from.
+ * - offered_application_without_offer: an OFFERED or DECLINED application has its offer (the move to
+ *   OFFERED and the offer are written in one transaction, D17). ACCEPTED is covered above.
  * - status_differs_from_latest_event: every application's status equals the to_status of its latest
  *   event (an application with no events fails too). "Latest" is the highest seq (insertion order).
  *
@@ -45,6 +47,13 @@ select 'offer_on_withdrawn_or_rejected_application', o.id::text,
 from offer o
 join application a on a.id = o.application_id
 where a.status in ('WITHDRAWN', 'REJECTED')
+
+union all
+select 'offered_application_without_offer', a.id::text,
+       format('application is %s but has no offer', a.status)
+from application a
+left join offer o on o.application_id = a.id
+where a.status in ('OFFERED', 'DECLINED') and o.id is null
 
 union all
 select 'status_differs_from_latest_event', a.id::text,

@@ -1,5 +1,5 @@
 /** Display helpers shared by pages. */
-import type { DriveStatus } from "@/generated/prisma/enums";
+import type { ApplicationStatus, DriveStatus, OfferStatus } from "@/generated/prisma/enums";
 import { BRANCH_LABEL, type Branch } from "@/lib/branches";
 
 const INR = new Intl.NumberFormat("en-IN", { style: "currency", currency: "INR", maximumFractionDigits: 0 });
@@ -16,6 +16,30 @@ export function formatBranches(codes: string[]): string {
   if (codes.length === 0) return "All branches";
   return codes.map((c) => BRANCH_LABEL[c as Branch] ?? c).join(", ");
 }
+
+const DATE = new Intl.DateTimeFormat("en-IN", { day: "numeric", month: "short", year: "numeric", timeZone: "UTC" });
+
+/** A YYYY-MM-DD date as "1 Jul 2027". */
+export function formatDate(date: string): string {
+  return DATE.format(new Date(`${date}T00:00:00Z`));
+}
+
+export const APPLICATION_STATUS_LABEL: Record<ApplicationStatus, string> = {
+  APPLIED: "Applied",
+  SHORTLISTED: "Shortlisted",
+  INTERVIEWED: "Interviewed",
+  OFFERED: "Offered",
+  ACCEPTED: "Accepted",
+  DECLINED: "Declined",
+  REJECTED: "Rejected",
+  WITHDRAWN: "Withdrawn",
+};
+
+export const OFFER_STATUS_LABEL: Record<OfferStatus, string> = {
+  OPEN: "Waiting for the student",
+  ACCEPTED: "Accepted by the student",
+  DECLINED: "Declined by the student",
+};
 
 export const DRIVE_STATUS_LABEL: Record<DriveStatus, string> = {
   REQUESTED: "Requested",
