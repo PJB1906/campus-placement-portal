@@ -1,6 +1,7 @@
-// The reconciliation checks (scripts/lib/reconcile.ts). A small synthetic dataset passes every
-// check; each kind of defect is injected inside a rolled-back transaction and must be caught by the
-// right check. All people below are made up.
+// The reconciliation checks (src/lib/reconciliation-sql.ts, run by scripts/lib/reconcile.ts). A
+// small synthetic dataset passes every check; each kind of defect is injected inside a rolled-back
+// transaction and must be caught by the right check, over the whole database and within its world.
+// All people below are made up.
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { runReconciliation } from "../../scripts/lib/reconcile";
 import type { ThrowawayDatabase } from "../../scripts/lib/throwaway-db";
@@ -40,6 +41,7 @@ beforeAll(async () => {
   ids.college = await id(
     `insert into college (name, city, kind, owner_auth_user_id) values ('Test College', 'Pune', 'DEMO', gen_random_uuid()) returning id`,
   );
+  ids.world = await id(`select owner_auth_user_id as id from college where id = $1`, [ids.college]);
   const person = (role: string, n: number) =>
     id(`insert into profile (role, college_id, full_name, email) values ($1, $2, $3, $4) returning id`, [
       role,
@@ -83,12 +85,15 @@ afterAll(async () => {
   await db?.drop();
 });
 
-/** Runs `defect` inside a transaction, reconciles, and rolls back. Returns the failing check names. */
-async function withDefect(defect: string, params: unknown[] = []): Promise<string[]> {
+/**
+ * Runs `defect` inside a transaction, reconciles (the whole database, or one world), and rolls back.
+ * Returns the failing check names.
+ */
+async function withDefect(defect: string, params: unknown[] = [], world: string | null = null): Promise<string[]> {
   await db.client.query("begin");
   try {
     await db.client.query(defect, params);
-    const problems = await runReconciliation(db.client);
+    const problems = await runReconciliation(db.client, world);
     return [...new Set(problems.map((p) => p.check_name))].sort();
   } finally {
     await db.client.query("rollback");
@@ -110,9 +115,48 @@ describe("reconciliation", () => {
   });
 
   it("check 2: an accepted application whose offer is not accepted", async () => {
+    expect(await withDefect(`update offer set status = 'OPEN' where id = $1`, [ids.offer])).toEqual([
+      "accepted_application_without_accepted_offer",
+    ]);
+    // Declined, it is still reported once: the declined checks leave accepted records to check 2.
     expect(await withDefect(`update offer set status = 'DECLINED' where id = $1`, [ids.offer])).toEqual([
       "accepted_application_without_accepted_offer",
     ]);
+  });
+
+  it("declined check: a declined offer on an application that is only offered", async () => {
+    await db.client.query("begin");
+    try {
+      const appId = await applicationWithEvents(ids.dan!, ["APPLIED", "SHORTLISTED", "INTERVIEWED", "OFFERED"]);
+      await db.client.query(
+        `insert into offer (application_id, package, joining_date, status) values ($1, 600000, '2027-07-01', 'DECLINED')`,
+        [appId],
+      );
+      const problems = await runReconciliation(db.client);
+      expect(problems.map((p) => [p.check_name, p.detail])).toEqual([
+        ["declined_offer_without_declined_application", `offer is DECLINED but application ${appId} is OFFERED`],
+      ]);
+    } finally {
+      await db.client.query("rollback");
+    }
+  });
+
+  it("declined check: a declined application whose offer is still open", async () => {
+    await db.client.query("begin");
+    try {
+      const path = ["APPLIED", "SHORTLISTED", "INTERVIEWED", "OFFERED", "DECLINED"];
+      const appId = await applicationWithEvents(ids.dan!, path);
+      await db.client.query(
+        `insert into offer (application_id, package, joining_date) values ($1, 600000, '2027-07-01')`,
+        [appId],
+      );
+      const problems = await runReconciliation(db.client);
+      expect(problems.map((p) => [p.check_name, p.entity_id, p.detail])).toEqual([
+        ["declined_application_without_declined_offer", appId, "application is DECLINED but its offer is OPEN"],
+      ]);
+    } finally {
+      await db.client.query("rollback");
+    }
   });
 
   it("check 2: an accepted offer on an application that is not accepted", async () => {
@@ -183,6 +227,20 @@ describe("reconciliation", () => {
         await db.client.query("rollback");
       }
     }
+  });
+
+  it("within one world, reports that world's problems and no other's", async () => {
+    const defect = `update application set status = 'APPLIED' where id = $1`;
+    expect(await withDefect(defect, [ids.withdrawn], ids.world)).toEqual(["status_differs_from_latest_event"]);
+    const otherWorld = "00000000-0000-4000-8000-000000000001";
+    expect(await withDefect(defect, [ids.withdrawn], otherWorld)).toEqual([]);
+  });
+
+  it("within one world, checks that world's colleges for check 1", async () => {
+    // The placed student's profile loses its college: the drive's college now disagrees.
+    const defect = `update profile set college_id = null where id = $1`;
+    expect(await withDefect(defect, [ids.alice], ids.world)).toEqual(["placed_count_differs"]);
+    expect(await withDefect(defect, [ids.alice], "00000000-0000-4000-8000-000000000001")).toEqual([]);
   });
 
   it("reports ids only, never names or emails", async () => {

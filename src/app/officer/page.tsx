@@ -44,6 +44,9 @@ async function OfficerHome() {
       <Link href="/officer/reports" className="self-start underline">
         Reports
       </Link>
+      <Link href="/officer/reconciliation" className="self-start underline">
+        Reconciliation
+      </Link>
       {college && (
         <section aria-labelledby="college-heading" className="flex flex-col gap-3">
           <h2 id="college-heading" className="text-lg font-semibold">
