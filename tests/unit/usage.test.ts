@@ -46,6 +46,7 @@ describe("routePattern", () => {
   it("stores anything else as 'other', so no id or typed text reaches the table", () => {
     for (const path of [
       "/recruiter/jobs/a/b",
+      "/recruiter/jobs//",
       "/student/drives/8f3a2c1e-0000-4000-8000-000000000001",
       "/test.student@example.test",
       "/officer/reports/export",

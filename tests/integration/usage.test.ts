@@ -127,6 +127,31 @@ describe("recordUsage", () => {
     expect(logs).toContain("usage event not recorded");
   });
 
+  it("checks the name before the database is asked at all", async () => {
+    const spy = vi.spyOn(prisma.usageEvent, "create");
+    try {
+      await captureLogs(() =>
+        recordUsage(prisma, { eventName: "login" as never, role: null, route: "/", sessionValue: newSessionValue() }),
+      );
+      expect(spy).not.toHaveBeenCalled();
+    } finally {
+      spy.mockRestore();
+    }
+  });
+
+  it("logs the error's kind only, never its message, which could repeat a value", async () => {
+    const spy = vi.spyOn(prisma.usageEvent, "create").mockRejectedValue(new Error("failed for route /secret-marker"));
+    try {
+      const logs = await captureLogs(() =>
+        recordUsage(prisma, { eventName: "apply", role: "STUDENT", route: "/", sessionValue: newSessionValue() }),
+      );
+      expect(logs).toContain("usage event not recorded");
+      expect(logs).not.toContain("secret-marker");
+    } finally {
+      spy.mockRestore();
+    }
+  });
+
   it("never throws when the database is down, and logs no values", async () => {
     const broken = createPrismaClient("postgresql://nobody:nopass@127.0.0.1:1/none");
     const value = newSessionValue();
@@ -235,6 +260,18 @@ describe("Phase 7 done when: the recorded flows leave no personal data in usage_
       expect(stored, `usage_event holds ${text}`).not.toContain(text);
       expect(logs, `the logs hold ${text}`).not.toContain(text);
     }
+  });
+
+  it("records nothing when the action is refused", async () => {
+    const v = await visitor();
+    await saveStudentDetail(prisma, v.STUDENT, PROFILE);
+    current.cookie = newSessionValue();
+    // Still requested, so the student can't apply yet.
+    const driveId = await makeDrive(prisma, v, {}, "REQUESTED");
+    current.actor = v.STUDENT;
+    expect(await studentActions.applyAction(IDLE, form({ driveId }))).toMatchObject({ status: "error" });
+    await settle();
+    expect(await prisma.usageEvent.count()).toBe(0);
   });
 
   it("never fails the visitor's action when recording fails", async () => {
