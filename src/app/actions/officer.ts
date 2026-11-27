@@ -10,6 +10,7 @@ import { getActor } from "@/lib/auth/actor";
 import { getPrisma } from "@/lib/db";
 import { approveDrive, closeDrive, rejectDrive, setDriveDate } from "@/lib/demo/officer-drives";
 import { formToObject } from "@/lib/form-data";
+import { recordActionEvent } from "@/lib/usage-next";
 import { ApproveDriveInput, CloseDriveInput, DriveDateInput, RejectDriveInput } from "@/lib/validation";
 
 function refreshOnSuccess(state: ActionState): ActionState {
@@ -24,7 +25,11 @@ export async function approveDriveAction(_prev: ActionState, formData: FormData)
       schema: ApproveDriveInput,
       raw: formToObject(formData),
       actor: await getActor(),
-      handler: (actor, data) => approveDrive(getPrisma(), actor, data),
+      handler: async (actor, data) => {
+        const state = await approveDrive(getPrisma(), actor, data);
+        if (state.status === "ok") await recordActionEvent("drive_approved", actor.role, "/officer/drives");
+        return state;
+      },
     }),
   );
 }
