@@ -15,11 +15,20 @@ const IDLE: ActionState = { status: "idle" };
 export function ActionForm({
   action,
   submitLabel,
+  pendingLabel = "Saving…",
+  submitName,
   fieldLabels,
   children,
 }: {
   action: (state: ActionState, formData: FormData) => Promise<ActionState>;
   submitLabel: string;
+  /** Shown on the button while the action runs. */
+  pendingLabel?: string;
+  /**
+   * The button's name for screen readers when the same label repeats on a page (one "Apply" per
+   * drive). It must start with the visible label, so voice control still finds the button.
+   */
+  submitName?: string;
   fieldLabels: Record<string, string>;
   children: ReactNode;
 }) {
@@ -57,9 +66,10 @@ export function ActionForm({
       <button
         type="submit"
         disabled={pending}
+        aria-label={submitName}
         className="self-start rounded bg-zinc-900 px-4 py-2 text-white hover:bg-zinc-700 disabled:opacity-60 dark:bg-zinc-100 dark:text-zinc-900"
       >
-        {pending ? "Saving…" : submitLabel}
+        {pending ? pendingLabel : submitLabel}
       </button>
     </form>
   );

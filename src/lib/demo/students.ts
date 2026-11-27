@@ -44,6 +44,11 @@ function ownStudent(actor: Actor): Prisma.ProfileWhereInput {
 
 const NOT_IN_DEMO = "Your student role is not in your demo.";
 
+/** Whether the student has accepted an offer: they may not apply any more (D18). */
+export async function isPlaced(db: PrismaClient | Tx, studentId: string): Promise<boolean> {
+  return (await db.offer.count({ where: { status: "ACCEPTED", application: { studentId } } })) > 0;
+}
+
 /**
  * Locks the student's own profile row for this transaction. Profile changes, applying (PR 4.2) and
  * accepting an offer (PR 4.3) take it first (D18).
@@ -129,7 +134,10 @@ export async function saveStudentDetail(
 const insensitive = (value: string | undefined) =>
   value ? { contains: value, mode: "insensitive" as const } : undefined;
 
-/** Approved drives at the student's own college, split by eligibility, after the filters. */
+/**
+ * Approved drives at the student's own college that they haven't applied to (withdrawn ones
+ * included: they can't apply again), split by eligibility, after the filters.
+ */
 export async function listStudentDrives(
   db: PrismaClient,
   actor: Actor,
@@ -143,14 +151,14 @@ export async function listStudentDrives(
   const detail = profile.studentDetail
     ? { branch: profile.studentDetail.branch, cgpa: profile.studentDetail.cgpa.toNumber() }
     : null;
-  const placed =
-    (await db.offer.count({ where: { status: "ACCEPTED", application: { studentId: actor.profileId } } })) > 0;
+  const placed = await isPlaced(db, actor.profileId);
 
   const drives = profile.collegeId
     ? await db.drive.findMany({
         where: {
           status: "APPROVED",
           collegeId: profile.collegeId,
+          applications: { none: { studentId: actor.profileId } },
           college: { kind: "DEMO", ownerAuthUserId: actor.authUserId },
           job: {
             company: { ownerAuthUserId: actor.authUserId },

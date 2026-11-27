@@ -1,5 +1,7 @@
 import Link from "next/link";
 import { Suspense } from "react";
+import { applyAction } from "@/app/actions/students";
+import { ActionForm } from "@/components/action-form";
 import { AreaHeader } from "@/components/area-header";
 import { requireActor } from "@/lib/auth/actor";
 import { getPrisma } from "@/lib/db";
@@ -28,7 +30,10 @@ const NEED: Partial<Record<EligibilityReason, string>> = {
   BRANCH_NOT_ALLOWED: "another branch",
 };
 
-/** Only CGPA and branch can show up here: the list holds approved drives at the student's own college. */
+/**
+ * Only CGPA and branch can show up here: the list holds approved drives at the student's own college
+ * that they haven't applied to.
+ */
 function ineligibleLine({ count, reasons }: StudentDrives["ineligible"], filtering: boolean): string | null {
   if (count === 0) return null;
   const what = reasons
@@ -51,9 +56,14 @@ async function Drives({ searchParams }: { searchParams: PageProps<"/student/driv
   return (
     <>
       <AreaHeader actor={actor} />
-      <Link href="/student" className="self-start underline">
-        Back to your profile
-      </Link>
+      <div className="flex flex-wrap gap-4">
+        <Link href="/student" className="underline">
+          Back to your profile
+        </Link>
+        <Link href="/student/applications" className="underline">
+          Your applications
+        </Link>
+      </div>
 
       <form role="search" aria-label="Filter drives" method="get" className="flex flex-col gap-3">
         <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
@@ -116,8 +126,11 @@ async function Drives({ searchParams }: { searchParams: PageProps<"/student/driv
         ) : (
           <ul className="flex flex-col gap-3">
             {drives.eligible.map((d) => (
-              <li key={d.driveId} className="rounded border border-zinc-300 p-3 dark:border-zinc-700">
-                <p className="font-medium">{d.title}</p>
+              <li
+                key={d.driveId}
+                className="flex flex-col gap-2 rounded border border-zinc-300 p-3 dark:border-zinc-700"
+              >
+                <h3 className="font-medium">{d.title}</h3>
                 <p className="text-sm text-zinc-700 dark:text-zinc-300">
                   {d.companyName} · {d.location} · {formatPackageRange(d.minPackage, d.maxPackage)}
                 </p>
@@ -125,6 +138,16 @@ async function Drives({ searchParams }: { searchParams: PageProps<"/student/driv
                   Minimum CGPA {d.minCgpa > 0 ? d.minCgpa : "none"} · {formatBranches(d.branches)}
                   {d.driveDate && ` · Drive on ${formatDate(d.driveDate)}`}
                 </p>
+                {/* The server checks eligibility again; on success the student lands on their applications. */}
+                <ActionForm
+                  action={applyAction}
+                  submitLabel="Apply"
+                  pendingLabel="Applying…"
+                  submitName={`Apply to ${d.title} at ${d.companyName}`}
+                  fieldLabels={{ driveId: "Drive" }}
+                >
+                  <input type="hidden" name="driveId" value={d.driveId} />
+                </ActionForm>
               </li>
             ))}
           </ul>

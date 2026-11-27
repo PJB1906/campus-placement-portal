@@ -1,0 +1,177 @@
+/**
+ * Applying, withdrawing and the student's own applications (PR 4.2, D18). Every query is limited to
+ * the student's own profile and demo world (D16).
+ *
+ * Applying takes two locks, always in this order: the student's profile row, then the drive's job
+ * row in share mode. While both are held, nothing the eligibility check reads can change before the
+ * application is written: profile saves and accepting an offer take the profile lock (D18), every
+ * writer of a job's drives takes the job lock (D17), and a job's rules are fixed once a drive is
+ * approved (D17). Share mode still lets many students apply to the same job at once.
+ */
+import type { Prisma, PrismaClient } from "@/generated/prisma/client";
+import type { ApplicationStatus } from "@/generated/prisma/enums";
+import { canTransition } from "@/lib/application-state";
+import { DomainError, type ActionState, type Actor } from "@/lib/auth/action-core";
+import { eligibilityReasons, type EligibilityReason } from "@/lib/eligibility";
+import { dateInIndia } from "@/lib/validation";
+import { createApplication, transitionApplication } from "./applications";
+import { isPlaced, lockOwnStudent } from "./students";
+import { audit } from "./world";
+
+type Tx = Prisma.TransactionClient;
+
+export type StudentApplicationView = {
+  id: string;
+  title: string;
+  companyName: string;
+  location: string;
+  status: ApplicationStatus;
+  /** Dates are YYYY-MM-DD in India's calendar. */
+  appliedOn: string;
+  /** Every status the application has had, oldest first. */
+  history: { status: ApplicationStatus; on: string }[];
+  canWithdraw: boolean;
+  /** Accepting or declining comes in PR 4.3, with the offer's status. */
+  offer: { offerPackage: number; joiningDate: string } | null;
+};
+
+/** What the student is told when the eligibility check refuses them; the first reason is shown. */
+const REFUSAL: Record<EligibilityReason, string> = {
+  DRIVE_NOT_APPROVED: "This drive is not open for applications.",
+  OTHER_COLLEGE: "This drive is for another college.",
+  NO_PROFILE: "Complete your profile before applying.",
+  CGPA_TOO_LOW: "Your CGPA is below this job's minimum.",
+  BRANCH_NOT_ALLOWED: "This job is not open to your branch.",
+  ALREADY_PLACED: "You have accepted an offer, so you can't apply to more drives.",
+};
+
+/** Why an application can't be withdrawn any more; the state machine allows it only before an offer. */
+const CANT_WITHDRAW: Partial<Record<ApplicationStatus, string>> = {
+  OFFERED: "You can't withdraw once you have an offer.",
+  ACCEPTED: "You can't withdraw once you have answered the offer.",
+  DECLINED: "You can't withdraw once you have answered the offer.",
+  REJECTED: "You can't withdraw: the recruiter has rejected this application.",
+  WITHDRAWN: "You have already withdrawn this application.",
+};
+
+/** The student's own applications in their own world. */
+function ownApplications(actor: Actor): Prisma.ApplicationWhereInput {
+  return { studentId: actor.profileId, student: { authUserId: actor.authUserId, role: "STUDENT" } };
+}
+
+/**
+ * Locks the drive's job row in share mode, but only for a drive whose college and company are both
+ * in the student's own world, so nobody can hold a lock on another visitor's job.
+ */
+async function lockDriveJob(tx: Tx, actor: Actor, driveId: string): Promise<void> {
+  const rows = await tx.$queryRaw<{ id: string }[]>`
+    select j.id from drive d
+      join job j on j.id = d.job_id
+      join company co on co.id = j.company_id
+      join college c on c.id = d.college_id
+    where d.id = ${driveId}::uuid
+      and co.owner_auth_user_id = ${actor.authUserId}::uuid
+      and c.owner_auth_user_id = ${actor.authUserId}::uuid and c.kind = 'DEMO'
+    for share of j`;
+  if (rows.length !== 1) throw new DomainError("That drive is not in your demo.");
+}
+
+export async function applyToDrive(db: PrismaClient, actor: Actor, input: { driveId: string }): Promise<ActionState> {
+  await db.$transaction(async (tx) => {
+    await lockOwnStudent(tx, actor);
+    await lockDriveJob(tx, actor, input.driveId);
+
+    // One application per student and drive (a unique key); withdrawing doesn't free the drive again.
+    const existing = await tx.application.findUnique({
+      where: { driveId_studentId: { driveId: input.driveId, studentId: actor.profileId } },
+      select: { status: true },
+    });
+    if (existing?.status === "WITHDRAWN") {
+      throw new DomainError("You withdrew from this drive, so you can't apply to it again.");
+    }
+    if (existing) throw new DomainError("You have already applied to this drive.");
+
+    // Read only now, under both locks, so the check sees what the application will be judged by.
+    const drive = await tx.drive.findUnique({
+      where: { id: input.driveId },
+      select: { status: true, collegeId: true, job: { select: { minCgpa: true, allowedBranches: true } } },
+    });
+    const student = await tx.profile.findUnique({
+      where: { id: actor.profileId },
+      select: { collegeId: true, studentDetail: { select: { branch: true, cgpa: true } } },
+    });
+    if (!drive || !student) throw new DomainError("That drive is not in your demo.");
+    const detail = student.studentDetail;
+    const [reason] = eligibilityReasons({
+      drive: { status: drive.status, collegeId: drive.collegeId },
+      job: { minCgpa: drive.job.minCgpa.toNumber(), allowedBranches: drive.job.allowedBranches },
+      student: {
+        collegeId: student.collegeId,
+        detail: detail ? { branch: detail.branch, cgpa: detail.cgpa.toNumber() } : null,
+        placed: await isPlaced(tx, actor.profileId),
+      },
+    });
+    if (reason) throw new DomainError(REFUSAL[reason]);
+
+    const id = await createApplication(tx, { driveId: input.driveId, studentId: actor.profileId });
+    await audit(tx, actor.profileId, "application.apply", "application", id, { driveId: input.driveId });
+  });
+  return { status: "ok", message: "Applied." };
+}
+
+/** Withdraws the student's own application, from any stage before an offer (the state machine decides). */
+export async function withdrawApplication(
+  db: PrismaClient,
+  actor: Actor,
+  input: { applicationId: string },
+): Promise<ActionState> {
+  await db.$transaction(async (tx) => {
+    const app = await tx.application.findFirst({
+      where: { id: input.applicationId, ...ownApplications(actor) },
+      select: { id: true, status: true },
+    });
+    if (!app) throw new DomainError("That application is not in your demo.");
+    // Checked here too, for a plain message; transitionApplication checks it again.
+    if (!canTransition(app.status, "WITHDRAWN", "STUDENT")) {
+      throw new DomainError(CANT_WITHDRAW[app.status] ?? "You can't withdraw this application now.");
+    }
+    await transitionApplication(tx, {
+      applicationId: app.id,
+      from: app.status,
+      to: "WITHDRAWN",
+      role: actor.role,
+      actorId: actor.profileId,
+    });
+    await audit(tx, actor.profileId, "application.withdraw", "application", app.id, { from: app.status });
+  });
+  return { status: "ok", message: "Application withdrawn." };
+}
+
+/** The student's own applications, newest first. */
+export async function listStudentApplications(db: PrismaClient, actor: Actor): Promise<StudentApplicationView[]> {
+  const rows = await db.application.findMany({
+    where: ownApplications(actor),
+    select: {
+      id: true,
+      status: true,
+      appliedAt: true,
+      drive: { select: { job: { select: { title: true, location: true, company: { select: { name: true } } } } } },
+      events: { select: { toStatus: true, at: true }, orderBy: { seq: "asc" } },
+      offer: { select: { package: true, joiningDate: true } },
+    },
+    orderBy: [{ appliedAt: "desc" }, { id: "asc" }],
+  });
+  return rows.map((a) => ({
+    id: a.id,
+    title: a.drive.job.title,
+    companyName: a.drive.job.company.name,
+    location: a.drive.job.location,
+    status: a.status,
+    appliedOn: dateInIndia(a.appliedAt),
+    history: a.events.map((e) => ({ status: e.toStatus, on: dateInIndia(e.at) })),
+    canWithdraw: canTransition(a.status, "WITHDRAWN", "STUDENT"),
+    offer: a.offer
+      ? { offerPackage: a.offer.package.toNumber(), joiningDate: a.offer.joiningDate.toISOString().slice(0, 10) }
+      : null,
+  }));
+}

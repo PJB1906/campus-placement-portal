@@ -1,17 +1,16 @@
 // Student profile and the eligible-drives list (PR 4.1, D18) against a database built from the real
-// migrations. Drive approval is Phase 5 and applying is PR 4.2, so both are written directly here
-// (an application with its APPLIED event, as the apply flow will write it). The real exported action
-// is called as every role; only the request plumbing is replaced. Each test makes its own visitors,
-// so tests don't depend on each other. All data is synthetic.
-import { randomUUID } from "node:crypto";
+// migrations. Drive approval is Phase 5, so drives are approved by a direct update; applications go
+// through the real apply flow (PR 4.2). The real exported action is called as every role; only the
+// request plumbing is replaced. Each test makes its own visitors, so tests don't depend on each
+// other. All data is synthetic.
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import type { PrismaClient } from "@/generated/prisma/client";
-import type { Actor } from "@/lib/auth/action-core";
 import { DomainError } from "@/lib/auth/action-core";
 import { createPrismaClient } from "@/lib/db";
 import { gradYearRange } from "@/lib/validation";
 import type { ThrowawayDatabase } from "../../scripts/lib/throwaway-db";
 import { migratedDatabase } from "./helpers/db";
+import { drive as makeDrive, JOB, visitor as makeVisitor, type Visitor } from "./helpers/demo-world";
 
 const current = vi.hoisted(() => ({ prisma: null as unknown, actor: null as unknown }));
 vi.mock("@/lib/auth/actor", () => ({ getActor: async () => current.actor }));
@@ -21,10 +20,8 @@ vi.mock("@/lib/db", async (importOriginal) => ({
 }));
 vi.mock("next/cache", () => ({ refresh: vi.fn() }));
 
-const { createOfficer, createRecruiter, createStudent, listWorldColleges, loadActor } =
-  await import("@/lib/demo/world");
-const { createJob, requestDrives } = await import("@/lib/demo/jobs");
 const { getStudentProfile, listStudentDrives, saveStudentDetail } = await import("@/lib/demo/students");
+const { applyToDrive } = await import("@/lib/demo/student-applications");
 const actions = await import("@/app/actions/students");
 
 let db: ThrowawayDatabase;
@@ -33,32 +30,6 @@ let prisma: PrismaClient;
 /** A graduation year always inside today's range, so the tests don't expire. */
 const YEAR = gradYearRange().from + 1;
 const PROFILE = { branch: "CSE", gradYear: YEAR, cgpa: 8, skills: ["Python", "SQL"] };
-const JOB = {
-  title: "Graduate Engineer",
-  description: "Build and test backend services.",
-  location: "Pune",
-  minPackage: 600000,
-  maxPackage: 900000,
-  minCgpa: 7,
-  branches: ["CSE", "IT"],
-};
-
-type Visitor = { STUDENT: Actor; RECRUITER: Actor; OFFICER: Actor; collegeId: string };
-
-/** A new visitor with all three roles in their own demo world. */
-async function visitor(): Promise<Visitor> {
-  const authUserId = randomUUID();
-  await createOfficer(prisma, authUserId, { fullName: "Test Officer", collegeName: "Sunrise College", city: "Pune" });
-  await createRecruiter(prisma, authUserId, { fullName: "Test Recruiter", companyName: "Example Labs" });
-  const [college] = await listWorldColleges(prisma, authUserId);
-  await createStudent(prisma, authUserId, { fullName: "Test Student", collegeId: college!.id });
-  return {
-    STUDENT: (await loadActor(prisma, authUserId, "STUDENT"))!,
-    RECRUITER: (await loadActor(prisma, authUserId, "RECRUITER"))!,
-    OFFICER: (await loadActor(prisma, authUserId, "OFFICER"))!,
-    collegeId: college!.id,
-  };
-}
 
 function form(fields: Record<string, string>): FormData {
   const data = new FormData();
@@ -74,27 +45,17 @@ async function expectDomainError(promise: Promise<unknown>, message: RegExp) {
   await expect(promise).rejects.toThrow(message);
 }
 
-/** A job of the visitor's company with one drive at their college, in the given state. */
-async function drive(
-  v: Visitor,
-  job: Partial<typeof JOB> = {},
-  status: "REQUESTED" | "APPROVED" | "REJECTED" | "CLOSED" = "APPROVED",
-): Promise<string> {
-  const jobId = await createJob(prisma, v.RECRUITER, { ...JOB, ...job });
-  await requestDrives(prisma, v.RECRUITER, { jobId, collegeIds: [v.collegeId] });
-  const { id } = await prisma.drive.findFirstOrThrow({ where: { jobId } });
-  if (status !== "REQUESTED") await prisma.drive.update({ where: { id }, data: { status } }); // Phase 5's step
-  return id;
-}
+const visitor = () => makeVisitor(prisma);
+const drive = (v: Visitor, job: Partial<typeof JOB> = {}, status?: Parameters<typeof makeDrive>[3]) =>
+  makeDrive(prisma, v, job, status);
 
-/** The application the apply flow (PR 4.2) will write: the row and its APPLIED event. */
+/** Applies through the real apply flow (PR 4.2) and returns the application's id. */
 async function apply(v: Visitor, driveId: string): Promise<string> {
-  const studentId = v.STUDENT.profileId;
-  return prisma.$transaction(async (tx) => {
-    const app = await tx.application.create({ data: { driveId, studentId }, select: { id: true } });
-    await tx.applicationEvent.create({ data: { applicationId: app.id, toStatus: "APPLIED", actorId: studentId } });
-    return app.id;
+  await applyToDrive(prisma, v.STUDENT, { driveId });
+  const app = await prisma.application.findUniqueOrThrow({
+    where: { driveId_studentId: { driveId, studentId: v.STUDENT.profileId } },
   });
+  return app.id;
 }
 
 const titles = async (v: Visitor, filters = {}) =>

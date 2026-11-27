@@ -43,12 +43,17 @@ async function StudentHome() {
           </p>
         </section>
       )}
-      <Link
-        href="/student/drives"
-        className="self-start rounded bg-zinc-900 px-4 py-2 text-white hover:bg-zinc-700 dark:bg-zinc-100 dark:text-zinc-900"
-      >
-        Find drives
-      </Link>
+      <div className="flex flex-wrap items-center gap-4">
+        <Link
+          href="/student/drives"
+          className="rounded bg-zinc-900 px-4 py-2 text-white hover:bg-zinc-700 dark:bg-zinc-100 dark:text-zinc-900"
+        >
+          Find drives
+        </Link>
+        <Link href="/student/applications" className="underline">
+          Your applications
+        </Link>
+      </div>
       <section aria-labelledby="profile-heading" className="flex flex-col gap-3">
         <h2 id="profile-heading" className="text-lg font-semibold">
           Your profile

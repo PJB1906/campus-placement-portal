@@ -1,20 +1,19 @@
 // Student profile and the eligible-drives list (PR 4.1, D18), against the local Supabase stack. Drive
-// approval is the officer's step (Phase 5), so a fixture approves drives until then. All names are
-// synthetic.
+// approval is the officer's step (Phase 5), so a fixture approves drives until then; applying goes
+// through the real form (PR 4.2). All names are synthetic.
 import { expect, test, type Page } from "@playwright/test";
-import { approveDrive, approveDriveAndApply } from "./db-fixtures";
+import { approveDrive } from "./db-fixtures";
 import {
+  applyTo,
   createOfficer,
   createRecruiter,
   createStudent,
+  fillProfile,
   postJob,
   requestDrive,
   startDemo,
   switchTo,
 } from "./demo-steps";
-
-/** A graduation year inside the form's range whatever today is: next year. */
-const YEAR = String(new Date().getUTCFullYear() + 1);
 
 /** Posts a job, requests a drive at the visitor's college and approves it; returns the job id. */
 async function approvedDrive(page: Page, job: Parameters<typeof postJob>[1]): Promise<string> {
@@ -26,25 +25,12 @@ async function approvedDrive(page: Page, job: Parameters<typeof postJob>[1]): Pr
   return jobId;
 }
 
-async function fillProfile(page: Page, cgpa: string) {
-  await page.goto("/student");
-  const profile = page.getByRole("region", { name: "Your profile" });
-  await profile.getByLabel("Branch").selectOption({ label: "Computer Science" });
-  await profile.getByLabel("Graduation year").selectOption(YEAR);
-  await profile.getByLabel("CGPA", { exact: true }).fill(cgpa);
-  await profile.getByLabel("Skills").fill("Python, SQL");
-  await profile.getByRole("button", { name: "Save profile" }).click();
-  await expect(profile.getByRole("status")).toHaveText("Profile saved.");
-}
-
-let engineerJobId = "";
-
 test.beforeEach(async ({ page }) => {
   await startDemo(page);
   await createOfficer(page);
   await createStudent(page);
   await createRecruiter(page);
-  engineerJobId = await approvedDrive(page, { title: "Graduate Engineer" });
+  await approvedDrive(page, { title: "Graduate Engineer" });
   await approvedDrive(page, { title: "Management Trainee", branch: "MBA", minCgpa: "" });
   await switchTo(page, "student");
 });
@@ -85,8 +71,8 @@ test("a student below a job's minimum CGPA is told what the other drives need", 
 
 test("after applying, branch and CGPA are fixed but the rest of the profile can still be saved", async ({ page }) => {
   await fillProfile(page, "8");
-  await approveDriveAndApply(engineerJobId); // the student's apply step (PR 4.2)
-  await page.reload();
+  await applyTo(page, "Graduate Engineer");
+  await page.goto("/student");
   const profile = page.getByRole("region", { name: "Your profile" });
   await expect(profile).toContainText("Fixed because you have applied to a drive:");
   await expect(profile).toContainText("Branch: Computer Science");

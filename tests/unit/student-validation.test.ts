@@ -1,6 +1,7 @@
-// Input rules for the student profile and the drive filters (PR 4.1, D18).
+// Input rules for the student profile, the drive filters (PR 4.1, D18), and applying and withdrawing
+// (PR 4.2).
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { DriveFilters, gradYearRange, StudentDetailInput } from "@/lib/validation";
+import { ApplyInput, DriveFilters, gradYearRange, StudentDetailInput, WithdrawInput } from "@/lib/validation";
 
 beforeEach(() => {
   vi.useFakeTimers();
@@ -89,5 +90,39 @@ describe("DriveFilters", () => {
     ["a title that is too long", { title: "x".repeat(61) }],
   ])("refuses %s", (_label, raw) => {
     expect(DriveFilters.safeParse(raw).success).toBe(false);
+  });
+});
+
+const ID = "0b9f6b2e-6a43-4d0e-9a51-6a2d6f1c9e10";
+
+describe("ApplyInput", () => {
+  it("takes one drive id", () => {
+    expect(ApplyInput.parse({ driveId: ID })).toEqual({ driveId: ID });
+  });
+
+  it.each([
+    ["no id", {}],
+    ["an id that is not a uuid", { driveId: "drive-1" }],
+  ])("refuses %s", (_label, raw) => {
+    expect(ApplyInput.safeParse(raw).error?.issues[0]?.message).toBe("Unknown drive.");
+  });
+});
+
+describe("WithdrawInput", () => {
+  it("needs the ticked confirmation box, because withdrawing can't be undone", () => {
+    expect(WithdrawInput.parse({ applicationId: ID, confirm: "on" })).toEqual({ applicationId: ID, confirm: "on" });
+    const unticked = WithdrawInput.safeParse({ applicationId: ID });
+    expect(unticked.error?.issues).toEqual([
+      expect.objectContaining({ path: ["confirm"], message: "Tick the box to confirm you want to withdraw." }),
+    ]);
+  });
+
+  it("refuses an application id that is not a uuid", () => {
+    const result = WithdrawInput.safeParse({ applicationId: "1", confirm: "on" });
+    expect(result.error?.issues[0]?.message).toBe("Unknown application.");
+  });
+
+  it("refuses any other value for the box", () => {
+    expect(WithdrawInput.safeParse({ applicationId: ID, confirm: "yes" }).success).toBe(false);
   });
 });

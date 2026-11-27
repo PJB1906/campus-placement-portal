@@ -1,9 +1,18 @@
 // Applicants, stage changes and offers (PR 3.2), against the local Supabase stack. The drive approval
-// and the application are inserted by a fixture until Phases 4 and 5 add their screens; Phase 4's
-// e2e then covers apply, shortlist, offer and accept through the browser. All names are synthetic.
+// is written by a fixture until Phase 5 adds its screen; the student applies through the real form
+// (PR 4.2). All names are synthetic.
 import { expect, test, type Page } from "@playwright/test";
-import { approveDriveAndApply } from "./db-fixtures";
-import { createOfficer, createRecruiter, createStudent, postJob, startDemo } from "./demo-steps";
+import { approveDrive } from "./db-fixtures";
+import {
+  applyTo,
+  createOfficer,
+  createRecruiter,
+  createStudent,
+  fillProfile,
+  postJob,
+  startDemo,
+  switchTo,
+} from "./demo-steps";
 
 /** A world with all three roles, a job with an approved drive and one applicant; ends on the job page. */
 async function jobWithApplicant(page: Page) {
@@ -20,8 +29,12 @@ async function jobWithApplicant(page: Page) {
   await expect(drives.getByTestId("drive-list")).toHaveText("Sunrise College, Pune: Requested");
 
   const jobId = page.url().split("/").pop()!;
-  await approveDriveAndApply(jobId);
-  await page.reload();
+  await approveDrive(jobId);
+  await switchTo(page, "student");
+  await fillProfile(page);
+  await applyTo(page, "Graduate Engineer");
+  await switchTo(page, "recruiter");
+  await page.goto(`/recruiter/jobs/${jobId}`);
   const applicants = page.getByRole("region", { name: "Applicants" });
   const card = applicants.getByRole("listitem").filter({ hasText: "Test Student" });
   await expect(card.getByTestId("application-status")).toHaveText("Applied");

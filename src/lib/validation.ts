@@ -117,9 +117,14 @@ export const JobUpdate = withPackageOrder(JobFields.extend({ jobId: z.uuid("Unkn
 export const JobDelete = z.object({ jobId: z.uuid("Unknown job.") });
 // Stage changes and offers (PR 3.2).
 
-/** Today's date in India as YYYY-MM-DD: the demo's colleges and companies are Indian. */
+/** A moment's date in India as YYYY-MM-DD: the demo's colleges and companies are Indian. */
+export function dateInIndia(at: Date): string {
+  return new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Kolkata" }).format(at);
+}
+
+/** Today's date in India as YYYY-MM-DD. */
 export function todayInIndia(now = new Date()): string {
-  return new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Kolkata" }).format(now);
+  return dateInIndia(now);
 }
 
 /** The same date one year later; 29 February becomes 1 March. */
@@ -227,6 +232,16 @@ export const DriveFilters = z.object({
   title: FilterText,
   location: FilterText,
   minPackage: z.preprocess(firstValue, PackageInput.optional()),
+});
+
+// Applying and withdrawing (PR 4.2).
+export const ApplyInput = z.object({ driveId: z.uuid("Unknown drive.") });
+
+/** Withdrawing can't be undone (the student can't apply to that drive again), so it must be confirmed. */
+export const WithdrawInput = z.object({
+  applicationId: z.uuid("Unknown application."),
+  /** The ticked box a browser sends as "on"; an unticked box sends nothing. */
+  confirm: z.literal("on", "Tick the box to confirm you want to withdraw."),
 });
 
 export const DriveRequest = z.object({

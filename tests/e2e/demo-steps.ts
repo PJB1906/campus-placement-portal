@@ -72,3 +72,32 @@ export async function createRecruiter(page: Page) {
   await section.getByRole("button", { name: "Create recruiter role" }).click();
   await expect(page).toHaveURL(/\/recruiter$/);
 }
+
+/** A graduation year inside the profile form's range whatever today is: next year. */
+export const GRAD_YEAR = String(new Date().getUTCFullYear() + 1);
+
+/** As the student: fills in and saves the profile (Computer Science, the given CGPA). */
+export async function fillProfile(page: Page, cgpa = "8") {
+  await page.goto("/student");
+  const profile = page.getByRole("region", { name: "Your profile" });
+  await profile.getByLabel("Branch").selectOption({ label: "Computer Science" });
+  await profile.getByLabel("Graduation year").selectOption(GRAD_YEAR);
+  await profile.getByLabel("CGPA", { exact: true }).fill(cgpa);
+  await profile.getByLabel("Skills").fill("Python, SQL");
+  await profile.getByRole("button", { name: "Save profile" }).click();
+  await expect(profile.getByRole("status")).toHaveText("Profile saved.");
+}
+
+/** As the student: applies to the drive with this job title; ends on "Your applications". */
+export async function applyTo(page: Page, title: string) {
+  await page.goto("/student/drives");
+  const drive = page.getByRole("region", { name: "Drives you can apply to" }).getByRole("listitem").filter({
+    hasText: title,
+  });
+  await drive.getByRole("button", { name: "Apply" }).click();
+  await expect(page).toHaveURL(/\/student\/applications$/);
+  const card = page.getByRole("region", { name: "Your applications" }).getByRole("listitem").filter({
+    hasText: title,
+  });
+  await expect(card.getByTestId("application-status")).toHaveText("Applied");
+}
