@@ -34,15 +34,25 @@ export function SelectField({
   name,
   label,
   options,
+  defaultValue,
+  placeholder,
 }: {
   name: string;
   label: string;
   options: { value: string; label: string }[];
+  defaultValue?: string;
+  /** An empty first choice, so the visitor must pick one (the field is required). */
+  placeholder?: string;
 }) {
   return (
     <label className="flex flex-col gap-1">
       <span className="font-medium">{label}</span>
-      <select name={name} required className={INPUT}>
+      <select name={name} required defaultValue={defaultValue ?? (placeholder ? "" : undefined)} className={INPUT}>
+        {placeholder && (
+          <option value="" disabled>
+            {placeholder}
+          </option>
+        )}
         {options.map((o) => (
           <option key={o.value} value={o.value}>
             {o.label}

@@ -1,8 +1,11 @@
+import Link from "next/link";
 import { Suspense } from "react";
 import { DisplayNameForm } from "@/components/display-name-form";
 import { AreaHeader } from "@/components/area-header";
+import { StudentProfileForm } from "@/components/student-profile-form";
 import { requireActor } from "@/lib/auth/actor";
 import { getPrisma } from "@/lib/db";
+import { getStudentProfile } from "@/lib/demo/students";
 
 export default function StudentPage() {
   return (
@@ -24,6 +27,7 @@ async function StudentHome() {
         select: { name: true, city: true },
       })
     : null;
+  const profile = await getStudentProfile(getPrisma(), actor);
 
   return (
     <>
@@ -39,6 +43,21 @@ async function StudentHome() {
           </p>
         </section>
       )}
+      <Link
+        href="/student/drives"
+        className="self-start rounded bg-zinc-900 px-4 py-2 text-white hover:bg-zinc-700 dark:bg-zinc-100 dark:text-zinc-900"
+      >
+        Find drives
+      </Link>
+      <section aria-labelledby="profile-heading" className="flex flex-col gap-3">
+        <h2 id="profile-heading" className="text-lg font-semibold">
+          Your profile
+        </h2>
+        {!profile.detail && (
+          <p className="text-zinc-700 dark:text-zinc-300">Complete your profile to see the drives you can apply to.</p>
+        )}
+        <StudentProfileForm detail={profile.detail} locked={profile.locked} />
+      </section>
       <DisplayNameForm fullName={actor.fullName} />
     </>
   );
