@@ -1,6 +1,15 @@
-// Input rules for the officer's drive actions (PR 5.1): approve, reject, close and the drive date.
+// Input rules for the officer's drive actions (PR 5.1): approve, reject, close and the drive date,
+// and the filters of the college's applications table (PR 5.2).
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { ApproveDriveInput, CloseDriveInput, DriveDateInput, RejectDriveInput } from "@/lib/validation";
+import { APPLICATION_STATUS_LABEL } from "@/lib/format";
+import {
+  APPLICATION_STATUSES,
+  ApplicationFilters,
+  ApproveDriveInput,
+  CloseDriveInput,
+  DriveDateInput,
+  RejectDriveInput,
+} from "@/lib/validation";
 
 beforeEach(() => {
   vi.useFakeTimers();
@@ -62,5 +71,33 @@ describe("DriveDateInput", () => {
 
   it("refuses a drive id that is not a uuid", () => {
     expect(DriveDateInput.safeParse({ driveId: "1", driveDate: "" }).error?.issues[0]?.message).toBe("Unknown drive.");
+  });
+});
+
+describe("ApplicationFilters", () => {
+  it("offers every application status, no more and no fewer", () => {
+    expect([...APPLICATION_STATUSES].sort()).toEqual(Object.keys(APPLICATION_STATUS_LABEL).sort());
+  });
+
+  it("is empty when nothing is chosen, or every field is blank", () => {
+    expect(ApplicationFilters.parse({})).toEqual({});
+    expect(ApplicationFilters.parse({ status: "", company: " ", title: "", branch: "" })).toEqual({});
+  });
+
+  it("takes a status, a branch from the fixed list, and words of a company or job title", () => {
+    expect(
+      ApplicationFilters.parse({ status: "OFFERED", branch: "CSE", company: "Example Labs", title: "Engineer" }),
+    ).toEqual({ status: "OFFERED", branch: "CSE", company: "Example Labs", title: "Engineer" });
+  });
+
+  it("uses the first value when the address bar repeats a filter", () => {
+    expect(ApplicationFilters.parse({ status: ["APPLIED", "OFFERED"] })).toEqual({ status: "APPLIED" });
+  });
+
+  it("refuses an unknown status or branch, and text with symbols or over 60 characters", () => {
+    expect(ApplicationFilters.safeParse({ status: "HIRED" }).success).toBe(false);
+    expect(ApplicationFilters.safeParse({ branch: "LAW" }).success).toBe(false);
+    expect(ApplicationFilters.safeParse({ company: "<script>" }).success).toBe(false);
+    expect(ApplicationFilters.safeParse({ title: "a".repeat(61) }).success).toBe(false);
   });
 });
