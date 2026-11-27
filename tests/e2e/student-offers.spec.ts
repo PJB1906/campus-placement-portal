@@ -1,11 +1,10 @@
 // Accepting and declining an offer (PR 4.3, D18), against the local Supabase stack. The first test is
-// Phase 4's "done when": a student applies, is shortlisted, receives an offer and accepts it. Drive
-// approval is the officer's step (Phase 5), so a fixture approves the drive until then. All names are
-// synthetic.
+// Phase 4's "done when": a student applies, is shortlisted, receives an offer and accepts it. The
+// officer approves the drive through the real form (PR 5.1). All names are synthetic.
 import { expect, test, type Page } from "@playwright/test";
-import { approveDrive } from "./db-fixtures";
 import {
   applyTo,
+  approveAsOfficer,
   createOfficer,
   createRecruiter,
   createStudent,
@@ -31,7 +30,7 @@ test.beforeEach(async ({ page }) => {
   await expect(page).toHaveURL(/\/recruiter\/jobs\/[0-9a-f-]{36}$/);
   await requestDrive(page);
   jobId = page.url().split("/").pop()!;
-  await approveDrive(jobId);
+  await approveAsOfficer(page, "Graduate Engineer");
   await switchTo(page, "student");
   await fillProfile(page, "8");
 });

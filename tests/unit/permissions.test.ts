@@ -26,6 +26,7 @@ const EXPECTED: Record<ActionName, Role[]> = {
   "drive.approve": [O],
   "drive.reject": [O],
   "drive.setDate": [O],
+  "drive.close": [O],
   "report.export": [O],
 };
 

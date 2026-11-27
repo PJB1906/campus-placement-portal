@@ -1,10 +1,10 @@
-// Applicants, stage changes and offers (PR 3.2), against the local Supabase stack. The drive approval
-// is written by a fixture until Phase 5 adds its screen; the student applies through the real form
-// (PR 4.2). All names are synthetic.
+// Applicants, stage changes and offers (PR 3.2), against the local Supabase stack. The officer
+// approves the drive (PR 5.1) and the student applies (PR 4.2) through the real forms. All names are
+// synthetic.
 import { expect, test, type Page } from "@playwright/test";
-import { approveDrive } from "./db-fixtures";
 import {
   applyTo,
+  approveAsOfficer,
   createOfficer,
   createRecruiter,
   createStudent,
@@ -29,7 +29,7 @@ async function jobWithApplicant(page: Page) {
   await expect(drives.getByTestId("drive-list")).toHaveText("Sunrise College, Pune: Requested");
 
   const jobId = page.url().split("/").pop()!;
-  await approveDrive(jobId);
+  await approveAsOfficer(page, "Graduate Engineer");
   await switchTo(page, "student");
   await fillProfile(page);
   await applyTo(page, "Graduate Engineer");
