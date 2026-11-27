@@ -2,9 +2,10 @@
  * Applicants, stage changes and offers (PR 3.2). A recruiter sees and moves only applications to
  * drives of their own company's jobs in their own demo world (D16).
  *
- * Every status change, here and in the student flows (Phase 4), goes through
- * `transitionApplication`: the state machine decides, and the new status and its ApplicationEvent
- * are written in the caller's transaction. The update only applies if the status is still the one
+ * Applications are created only by `createApplication` (the row and its APPLIED event), and every
+ * status change, here and in the student flows (Phase 4), goes through `transitionApplication`: the
+ * state machine decides, and the new status and its ApplicationEvent are written in the caller's
+ * transaction. The update only applies if the status is still the one
  * that was read, so racing changes end in exactly one move.
  */
 import type { Prisma, PrismaClient } from "@/generated/prisma/client";
@@ -95,6 +96,21 @@ export async function transitionApplication(
   await tx.applicationEvent.create({
     data: { applicationId: move.applicationId, fromStatus: move.from, toStatus: move.to, actorId: move.actorId },
   });
+}
+
+/**
+ * The one way an application is created: the row, which starts as APPLIED, and its first event (no
+ * "from" status), in the caller's transaction. The caller has already checked eligibility (D18).
+ */
+export async function createApplication(tx: Tx, input: { driveId: string; studentId: string }): Promise<string> {
+  const app = await tx.application.create({
+    data: { driveId: input.driveId, studentId: input.studentId, status: "APPLIED" },
+    select: { id: true },
+  });
+  await tx.applicationEvent.create({
+    data: { applicationId: app.id, fromStatus: null, toStatus: "APPLIED", actorId: input.studentId },
+  });
+  return app.id;
 }
 
 async function loadOwnApplication(tx: Tx, actor: Actor, applicationId: string) {

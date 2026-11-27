@@ -229,6 +229,20 @@ export const DriveFilters = z.object({
   minPackage: z.preprocess(firstValue, PackageInput.optional()),
 });
 
+// Applying and withdrawing (PR 4.2).
+export const ApplyInput = z.object({ driveId: z.uuid("Unknown drive.") });
+
+/** Withdrawing can't be undone (the student can't apply to that drive again), so it must be confirmed. */
+export const WithdrawInput = z
+  .object({
+    applicationId: z.uuid("Unknown application."),
+    confirm: z.literal("on").optional(),
+  })
+  .refine((v) => v.confirm === "on", {
+    message: "Tick the box to confirm you want to withdraw.",
+    path: ["confirm"],
+  });
+
 export const DriveRequest = z.object({
   jobId: z.uuid("Unknown job."),
   collegeIds: z

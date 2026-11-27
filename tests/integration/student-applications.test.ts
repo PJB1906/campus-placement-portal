@@ -4,6 +4,7 @@
 // replaced (getActor, getPrisma, refresh). Each test makes its own visitors. All data is synthetic.
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import type { Prisma, PrismaClient } from "@/generated/prisma/client";
+import type { DriveStatus } from "@/generated/prisma/enums";
 import { DomainError } from "@/lib/auth/action-core";
 import { createPrismaClient } from "@/lib/db";
 import { gradYearRange, todayInIndia } from "@/lib/validation";
@@ -20,7 +21,7 @@ vi.mock("@/lib/db", async (importOriginal) => ({
 }));
 vi.mock("next/cache", () => ({ refresh: vi.fn() }));
 
-const { changeStage, makeOffer } = await import("@/lib/demo/applications");
+const { changeStage, makeOffer, transitionApplication } = await import("@/lib/demo/applications");
 const { listStudentDrives, lockOwnStudent, saveStudentDetail } = await import("@/lib/demo/students");
 const { applyToDrive, listStudentApplications, withdrawApplication } = await import("@/lib/demo/student-applications");
 const actions = await import("@/app/actions/students");
@@ -134,15 +135,28 @@ describe("applying", () => {
     expect(await runReconciliation(db.client)).toEqual([]);
   });
 
-  it.each([
-    ["the student has no profile yet", { profile: null }, {}, "APPROVED", /^Complete your profile before applying\.$/],
-    ["the CGPA is below the minimum", {}, { minCgpa: 8.01 }, "APPROVED", /^Your CGPA is below this job's minimum\.$/],
-    ["the branch isn't allowed", {}, { branches: ["MBA"] }, "APPROVED", /^This job is not open to your branch\.$/],
-    ["the drive is only requested", {}, {}, "REQUESTED", /^This drive is not open for applications\.$/],
-    ["the drive was turned down", {}, {}, "REJECTED", /^This drive is not open for applications\.$/],
-    ["the drive is closed", {}, {}, "CLOSED", /^This drive is not open for applications\.$/],
-  ] as const)("refuses when %s, and writes nothing", async (_label, who, job, status, message) => {
-    const v = "profile" in who ? await visitor() : await student();
+  const refusals: [string, { profile: boolean }, Partial<typeof JOB>, DriveStatus, RegExp][] = [
+    ["the student has no profile yet", { profile: false }, {}, "APPROVED", /^Complete your profile before applying\.$/],
+    [
+      "the CGPA is below the minimum",
+      { profile: true },
+      { minCgpa: 8.01 },
+      "APPROVED",
+      /^Your CGPA is below this job's minimum\.$/,
+    ],
+    [
+      "the branch isn't allowed",
+      { profile: true },
+      { branches: ["MBA"] },
+      "APPROVED",
+      /^This job is not open to your branch\.$/,
+    ],
+    ["the drive is only requested", { profile: true }, {}, "REQUESTED", /^This drive is not open for applications\.$/],
+    ["the drive was turned down", { profile: true }, {}, "REJECTED", /^This drive is not open for applications\.$/],
+    ["the drive is closed", { profile: true }, {}, "CLOSED", /^This drive is not open for applications\.$/],
+  ];
+  it.each(refusals)("refuses when %s, and writes nothing", async (_label, { profile }, job, status, message) => {
+    const v = profile ? await student() : await visitor();
     const driveId = await drive(v, job, status);
     await expectDomainError(applyToDrive(prisma, v.STUDENT, { driveId }), message);
     expect(await applicationsOf(v)).toEqual([]);
@@ -156,13 +170,15 @@ describe("applying", () => {
   it("refuses a student who has accepted an offer", async () => {
     const v = await student();
     const first = await applied(v, await drive(v, { title: "Accepted Role" }));
-    // The accepted offer as PR 4.3 will leave it (the events are written there; this only needs the offer).
-    await prisma.$transaction([
-      prisma.application.update({ where: { id: first }, data: { status: "ACCEPTED" } }),
-      prisma.offer.create({
-        data: { applicationId: first, package: 700000, joiningDate: new Date(JOINING), status: "ACCEPTED" },
-      }),
-    ]);
+    await changeStage(prisma, v.RECRUITER, { applicationId: first, to: "SHORTLISTED" });
+    await changeStage(prisma, v.RECRUITER, { applicationId: first, to: "INTERVIEWED" });
+    await makeOffer(prisma, v.RECRUITER, { applicationId: first, offerPackage: 700000, joiningDate: JOINING });
+    // Accepting, as PR 4.3 will: the move through the state machine and the offer, together.
+    await prisma.$transaction(async (tx) => {
+      const move = { applicationId: first, from: "OFFERED", to: "ACCEPTED", role: "STUDENT" } as const;
+      await transitionApplication(tx, { ...move, actorId: v.STUDENT.profileId });
+      await tx.offer.update({ where: { applicationId: first }, data: { status: "ACCEPTED" } });
+    });
     await expectDomainError(
       applyToDrive(prisma, v.STUDENT, { driveId: await drive(v, { title: "Another Role" }) }),
       /^You have accepted an offer, so you can't apply to more drives\.$/,

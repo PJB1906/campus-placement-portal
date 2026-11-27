@@ -4,21 +4,53 @@
  * valid), then the change, limited to the student's own profile in their own demo world.
  */
 import { refresh } from "next/cache";
+import { redirect } from "next/navigation";
 import { executeAction, type ActionState } from "@/lib/auth/action-core";
 import { getActor } from "@/lib/auth/actor";
 import { getPrisma } from "@/lib/db";
+import { applyToDrive, withdrawApplication } from "@/lib/demo/student-applications";
 import { saveStudentDetail } from "@/lib/demo/students";
 import { formToObject } from "@/lib/form-data";
-import { StudentDetailInput } from "@/lib/validation";
+import { ApplyInput, StudentDetailInput, WithdrawInput } from "@/lib/validation";
 
-export async function saveStudentDetailAction(_prev: ActionState, formData: FormData): Promise<ActionState> {
-  const state = await executeAction({
-    name: "studentDetail.update",
-    schema: StudentDetailInput,
-    raw: formToObject(formData),
-    actor: await getActor(),
-    handler: (actor, data) => saveStudentDetail(getPrisma(), actor, data),
-  });
+function refreshOnSuccess(state: ActionState): ActionState {
   if (state.status === "ok") refresh();
   return state;
+}
+
+export async function saveStudentDetailAction(_prev: ActionState, formData: FormData): Promise<ActionState> {
+  return refreshOnSuccess(
+    await executeAction({
+      name: "studentDetail.update",
+      schema: StudentDetailInput,
+      raw: formToObject(formData),
+      actor: await getActor(),
+      handler: (actor, data) => saveStudentDetail(getPrisma(), actor, data),
+    }),
+  );
+}
+
+/** On success the student lands on their applications, where the new one shows as "Applied". */
+export async function applyAction(_prev: ActionState, formData: FormData): Promise<ActionState> {
+  const state = await executeAction({
+    name: "application.apply",
+    schema: ApplyInput,
+    raw: formToObject(formData),
+    actor: await getActor(),
+    handler: (actor, data) => applyToDrive(getPrisma(), actor, data),
+  });
+  if (state.status !== "ok") return state;
+  redirect("/student/applications");
+}
+
+export async function withdrawAction(_prev: ActionState, formData: FormData): Promise<ActionState> {
+  return refreshOnSuccess(
+    await executeAction({
+      name: "application.withdraw",
+      schema: WithdrawInput,
+      raw: formToObject(formData),
+      actor: await getActor(),
+      handler: (actor, data) => withdrawApplication(getPrisma(), actor, { applicationId: data.applicationId }),
+    }),
+  );
 }

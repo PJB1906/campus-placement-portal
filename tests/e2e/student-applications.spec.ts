@@ -33,7 +33,11 @@ test.beforeEach(async ({ page }) => {
 
 test("a student applies, follows the recruiter's moves and then withdraws", async ({ page }) => {
   await applyTo(page, "Graduate Engineer");
-  const card = page.getByRole("region", { name: "Your applications" }).getByRole("listitem");
+  // Matched by title: each card holds its own history list, whose items are list items too.
+  const card = page
+    .getByRole("region", { name: "Your applications" })
+    .getByRole("listitem")
+    .filter({ hasText: "Graduate Engineer" });
   await expect(card).toHaveCount(1);
   await expect(card).toContainText("Example Labs");
 

@@ -1,7 +1,7 @@
 // Applicants, stage changes and offers (PR 3.2) against a database built from the real migrations.
-// Students can't apply until Phase 4, so applications are inserted here the way the apply flow will
-// write them (the row plus its APPLIED event). Drive approval is Phase 5, so drives are approved by
-// a direct update. The real exported actions are called as every role; only the request plumbing
+// These students have no profile, so applications are created with the same function the apply
+// flow uses (the row plus its APPLIED event), without the apply flow's eligibility check. Drive
+// approval is Phase 5, so drives are approved by a direct update. The real exported actions are called as every role; only the request plumbing
 // is replaced (getActor, getPrisma, refresh). All data is synthetic.
 import { randomUUID } from "node:crypto";
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
@@ -26,7 +26,7 @@ vi.mock("next/cache", () => ({ refresh: vi.fn() }));
 const { createOfficer, createRecruiter, createStudent, listWorldColleges, loadActor } =
   await import("@/lib/demo/world");
 const { createJob, requestDrives } = await import("@/lib/demo/jobs");
-const { changeStage, listJobApplicants, makeOffer } = await import("@/lib/demo/applications");
+const { changeStage, createApplication, listJobApplicants, makeOffer } = await import("@/lib/demo/applications");
 const actions = await import("@/app/actions/applications");
 
 let db: ThrowawayDatabase;
@@ -74,11 +74,7 @@ async function applicationFor(
     data: { status: "APPROVED" }, // the officer's step (Phase 5)
   });
   const studentId = actor[who].STUDENT.profileId;
-  const id = await prisma.$transaction(async (tx) => {
-    const app = await tx.application.create({ data: { driveId: drive.id, studentId }, select: { id: true } });
-    await tx.applicationEvent.create({ data: { applicationId: app.id, toStatus: "APPLIED", actorId: studentId } });
-    return app.id;
-  });
+  const id = await prisma.$transaction((tx) => createApplication(tx, { driveId: drive.id, studentId }));
   return { jobId, driveId: drive.id, id };
 }
 
