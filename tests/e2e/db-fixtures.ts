@@ -7,6 +7,18 @@
 import { Client } from "pg";
 import { localSupabaseEnv } from "./local-supabase";
 
+/** Approves the job's only drive (the officer's step, Phase 5). */
+export async function approveDrive(jobId: string): Promise<void> {
+  const client = new Client({ connectionString: localSupabaseEnv().databaseUrl }); // local only
+  await client.connect();
+  try {
+    const result = await client.query(`update drive set status = 'APPROVED' where job_id = $1`, [jobId]);
+    if (result.rowCount !== 1) throw new Error(`expected one drive for the job, found ${result.rowCount}`);
+  } finally {
+    await client.end();
+  }
+}
+
 /** Approves the job's only drive and has the student of the same demo world apply to it. */
 export async function approveDriveAndApply(jobId: string): Promise<void> {
   const client = new Client({ connectionString: localSupabaseEnv().databaseUrl }); // local only
