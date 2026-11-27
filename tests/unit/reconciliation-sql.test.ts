@@ -19,9 +19,9 @@ describe("RECONCILIATION_SQL", () => {
       "offer_on_withdrawn_or_rejected_application",
       "offered_application_without_offer",
       "status_differs_from_latest_event",
+      "placed_count_differs",
     ]) {
       expect(RECONCILIATION_SQL).toContain(`'${name}'`);
     }
-    expect(RECONCILIATION_SQL).not.toContain("placed_count_mismatch");
   });
 });
