@@ -11,9 +11,11 @@
  * - status_differs_from_latest_event: every application's status equals the to_status of its latest
  *   event (an application with no events fails too). "Latest" is the highest seq (insertion order).
  *
- * Not yet here: the plan's first check ("students counted as placed in the report = distinct
- * students with an accepted offer") needs the placement report query, which arrives with the reports
- * work; it will be added then.
+ * - placed_count_differs (PLAN section 4, check 1; PR 6.1): for each college, the students the
+ *   report counts as placed (student profiles at the college with an accepted offer, as
+ *   src/lib/reports.ts counts them) equal the distinct students with an accepted offer on a drive at
+ *   that college. The two are counted independently, so a profile moved to another college, or an
+ *   offer accepted at another college's drive, shows up here.
  *
  * The SQL lives in code (not a .sql file) so the app can bundle it later. A unit test checks that it
  * is one read-only statement, and it is sent in single-statement mode.
@@ -61,6 +63,25 @@ select 'status_differs_from_latest_event', a.id::text,
 from application a
 left join latest_event le on le.application_id = a.id
 where le.to_status is distinct from a.status
+
+union all
+select 'placed_count_differs', c.id::text,
+       format('the report counts %s placed %s but %s %s an accepted offer at this college''s drives',
+              r.n, case when r.n = 1 then 'student' else 'students' end,
+              d.n, case when d.n = 1 then 'student has' else 'students have' end)
+from college c
+cross join lateral (
+  select count(*)::int as n from profile p
+  where p.college_id = c.id and p.role = 'STUDENT'
+    and exists (select 1 from application a join offer o on o.application_id = a.id
+                where a.student_id = p.id and o.status = 'ACCEPTED')
+) r
+cross join lateral (
+  select count(distinct a.student_id)::int as n
+  from offer o join application a on a.id = o.application_id join drive dr on dr.id = a.drive_id
+  where o.status = 'ACCEPTED' and dr.college_id = c.id
+) d
+where r.n <> d.n
 
 order by 1, 2
 `;
