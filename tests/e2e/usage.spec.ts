@@ -6,7 +6,7 @@ import { createHash } from "node:crypto";
 import { expect, test } from "@playwright/test";
 import { Client } from "pg";
 import { localSupabaseEnv } from "./local-supabase";
-import { createOfficer, createRecruiter, postJob, startDemo } from "./demo-steps";
+import { createOfficer, createRecruiter, createStudent, postJob, startDemo } from "./demo-steps";
 
 async function rowsFor(hash: string): Promise<{ event_name: string; role: string | null; route: string }[]> {
   const client = new Client({ connectionString: localSupabaseEnv().databaseUrl });
@@ -70,6 +70,7 @@ test("a page-view report from another site, or without a usage cookie, is ignore
   const hash = createHash("sha256").update(cookie.value).digest("hex");
   await expect.poll(async () => (await rowsFor(hash)).length, { timeout: 15_000 }).toBe(1);
 
+  const origin = new URL(page.url()).origin;
   const report = { data: { path: "/student" } };
   const other = await page.request.post("/usage/page-view", {
     ...report,
@@ -77,7 +78,8 @@ test("a page-view report from another site, or without a usage cookie, is ignore
   });
   expect(other.status()).toBe(204);
   await context.clearCookies({ name: "cpp_usage" });
-  const noCookie = await page.request.post("/usage/page-view", report);
+  // Same site, so only the missing cookie can refuse it.
+  const noCookie = await page.request.post("/usage/page-view", { ...report, headers: { origin } });
   expect(noCookie.status()).toBe(204);
 
   // Give any write time to land, then check nothing was added.
@@ -87,4 +89,33 @@ test("a page-view report from another site, or without a usage cookie, is ignore
   const fresh = (await context.cookies()).find((c) => c.name === "cpp_usage")!;
   expect(fresh.value).not.toBe(cookie.value);
   expect(await rowsFor(createHash("sha256").update(fresh.value).digest("hex"))).toEqual([]);
+});
+
+test("a same-site report is recorded, with the role only if the visitor holds it", async ({ page, context }) => {
+  await startDemo(page);
+  await createStudent(page);
+  const cookie = (await context.cookies()).find((c) => c.name === "cpp_usage")!;
+  const hash = createHash("sha256").update(cookie.value).digest("hex");
+  const origin = new URL(page.url()).origin;
+  const send = () => page.request.post("/usage/page-view", { data: { path: "/benchmarks" }, headers: { origin } });
+
+  // This visitor holds no officer role, so a hand-set role cookie is not believed.
+  await context.addCookies([{ name: "demo_role", value: "OFFICER", url: origin }]);
+  expect((await send()).status()).toBe(204);
+  await context.addCookies([{ name: "demo_role", value: "STUDENT", url: origin }]);
+  expect((await send()).status()).toBe(204);
+
+  await expect
+    .poll(
+      async () =>
+        (await rowsFor(hash))
+          .filter((r) => r.route === "/benchmarks")
+          .map((r) => r.role ?? "none")
+          .sort(),
+      {
+        timeout: 15_000,
+      },
+    )
+    // The two writes may land in either order.
+    .toEqual(["STUDENT", "none"]);
 });

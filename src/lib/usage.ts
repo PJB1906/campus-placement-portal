@@ -45,7 +45,6 @@ const PAGES = [
 /** The page pattern for a path, or "other". */
 export function routePattern(pathname: string): string {
   const path = pathname.length > 1 ? pathname.replace(/\/$/, "") : pathname;
-  if (PAGES.includes(path) && !path.includes("[")) return path;
   const parts = path.split("/");
   for (const page of PAGES) {
     const want = page.split("/");

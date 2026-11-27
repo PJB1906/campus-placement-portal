@@ -74,6 +74,8 @@ describe("routePattern", () => {
       // A dynamic folder such as [id] stands for any value.
       const sample = route.replace(/\[[^\]]+\]/g, "8f3a2c1e-0000-4000-8000-000000000001");
       expect(routePattern(sample), route).toBe(route);
+      // 0006 refuses a route over 100 characters.
+      expect(route.length).toBeLessThanOrEqual(100);
     }
   });
 });

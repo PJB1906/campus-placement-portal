@@ -42,7 +42,7 @@ vi.mock("next/server", async (importOriginal) => ({
   },
 }));
 
-const { USAGE_COOKIE, hashSession, newSessionValue, recordUsage } = await import("@/lib/usage");
+const { hashSession, newSessionValue, recordUsage } = await import("@/lib/usage");
 const { changeStage, makeOffer } = await import("@/lib/demo/applications");
 const { saveStudentDetail } = await import("@/lib/demo/students");
 const studentActions = await import("@/app/actions/students");
@@ -292,14 +292,19 @@ describe("Phase 7 done when: the recorded flows leave no personal data in usage_
     expect(await prisma.drive.findUniqueOrThrow({ where: { id: driveId } })).toMatchObject({ status: "APPROVED" });
   });
 
-  it("still records, under a fresh random hash, when the visitor has no usage cookie", async () => {
+  it("uses a fresh random value when the usage cookie is missing or isn't one the proxy could set", async () => {
     const v = await visitor();
-    const driveId = await makeDrive(prisma, v, {}, "REQUESTED");
     current.actor = v.OFFICER;
-    await officerActions.approveDriveAction(IDLE, form({ driveId }));
-    await settle();
-    const [row] = await prisma.usageEvent.findMany();
-    expect(row?.sessionHash).toMatch(/^[0-9a-f]{64}$/);
-    expect(USAGE_COOKIE).toBe("cpp_usage");
+    const guessable = "test.student@example.test";
+    for (const cookie of [undefined, undefined, guessable]) {
+      current.cookie = cookie;
+      const driveId = await makeDrive(prisma, v, {}, "REQUESTED");
+      await officerActions.approveDriveAction(IDLE, form({ driveId }));
+      await settle();
+    }
+    const hashes = (await prisma.usageEvent.findMany()).map((r) => r.sessionHash);
+    expect(hashes).toHaveLength(3);
+    expect(new Set(hashes).size).toBe(3);
+    expect(hashes).not.toContain(hashSession(guessable));
   });
 });
