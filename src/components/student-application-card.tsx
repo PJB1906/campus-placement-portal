@@ -11,7 +11,7 @@ export function StudentApplicationCard({ application: a }: { application: Studen
   return (
     <li className="flex flex-col gap-3 rounded border border-zinc-300 p-3 dark:border-zinc-700">
       <div>
-        <p className="font-medium">{a.title}</p>
+        <h3 className="font-medium">{a.title}</h3>
         <p className="text-sm text-zinc-700 dark:text-zinc-300">
           {a.companyName} · {a.location} · Applied on {formatDate(a.appliedOn)}
         </p>
@@ -40,6 +40,8 @@ export function StudentApplicationCard({ application: a }: { application: Studen
           key={a.status}
           action={withdrawAction}
           submitLabel="Withdraw"
+          pendingLabel="Withdrawing…"
+          submitName={`Withdraw from ${a.title} at ${a.companyName}`}
           fieldLabels={{ applicationId: "Application", confirm: "Confirmation" }}
         >
           <input type="hidden" name="applicationId" value={a.id} />

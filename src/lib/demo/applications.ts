@@ -14,7 +14,7 @@ import { assertTransition, allowedNextStatuses, InvalidTransitionError } from "@
 import { DomainError, type ActionState, type Actor } from "@/lib/auth/action-core";
 import { APPLICATION_STATUS_LABEL, formatInr } from "@/lib/format";
 import { LOCKING_DRIVE, ownJobs } from "./jobs";
-import { audit } from "./world";
+import { audit, isUniqueViolation } from "./world";
 
 type Tx = Prisma.TransactionClient;
 
@@ -100,13 +100,20 @@ export async function transitionApplication(
 
 /**
  * The one way an application is created: the row, which starts as APPLIED, and its first event (no
- * "from" status), in the caller's transaction. The caller has already checked eligibility (D18).
+ * "from" status), in the caller's transaction. The caller has already checked eligibility under the
+ * student's profile lock (D18); the unique key on (drive, student) backs up its duplicate check.
  */
 export async function createApplication(tx: Tx, input: { driveId: string; studentId: string }): Promise<string> {
-  const app = await tx.application.create({
-    data: { driveId: input.driveId, studentId: input.studentId, status: "APPLIED" },
-    select: { id: true },
-  });
+  let app: { id: string };
+  try {
+    app = await tx.application.create({
+      data: { driveId: input.driveId, studentId: input.studentId, status: "APPLIED" },
+      select: { id: true },
+    });
+  } catch (err) {
+    if (isUniqueViolation(err)) throw new DomainError("You have already applied to this drive.");
+    throw err;
+  }
   await tx.applicationEvent.create({
     data: { applicationId: app.id, fromStatus: null, toStatus: "APPLIED", actorId: input.studentId },
   });

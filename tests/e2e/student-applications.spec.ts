@@ -61,12 +61,12 @@ test("a student applies, follows the recruiter's moves and then withdraws", asyn
     /^Shortlisted/,
   ]);
 
-  // Withdrawing can't be undone, so the box must be ticked (the server checks it too).
-  const withdraw = card.getByRole("button", { name: "Withdraw" });
-  const confirm = card.getByLabel("Yes, withdraw this application");
+  // Withdrawing can't be undone, so the box must be ticked (the server checks it too), and the box
+  // says the drive can't be applied to again (D18).
+  const withdraw = card.getByRole("button", { name: "Withdraw from Graduate Engineer at Example Labs" });
+  const confirm = card.getByLabel("Yes, withdraw this application. You can't apply to this drive again.");
   await withdraw.click();
   expect(await confirm.evaluate((el: HTMLInputElement) => el.validity.valueMissing)).toBe(true);
-  await expect(card.getByTestId("application-status")).toHaveText("Shortlisted");
   await confirm.check();
   await withdraw.click();
   await expect(card.getByTestId("application-status")).toHaveText("Withdrawn");

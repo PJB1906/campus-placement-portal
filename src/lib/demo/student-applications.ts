@@ -9,12 +9,11 @@
  * approved (D17). Share mode still lets many students apply to the same job at once.
  */
 import type { Prisma, PrismaClient } from "@/generated/prisma/client";
-import type { ApplicationStatus, OfferStatus } from "@/generated/prisma/enums";
-import { allowedNextStatuses } from "@/lib/application-state";
+import type { ApplicationStatus } from "@/generated/prisma/enums";
+import { canTransition } from "@/lib/application-state";
 import { DomainError, type ActionState, type Actor } from "@/lib/auth/action-core";
 import { eligibilityReasons, type EligibilityReason } from "@/lib/eligibility";
-import { APPLICATION_STATUS_LABEL } from "@/lib/format";
-import { todayInIndia } from "@/lib/validation";
+import { dateInIndia } from "@/lib/validation";
 import { createApplication, transitionApplication } from "./applications";
 import { isPlaced, lockOwnStudent } from "./students";
 import { audit } from "./world";
@@ -32,7 +31,8 @@ export type StudentApplicationView = {
   /** Every status the application has had, oldest first. */
   history: { status: ApplicationStatus; on: string }[];
   canWithdraw: boolean;
-  offer: { offerPackage: number; joiningDate: string; status: OfferStatus } | null;
+  /** Accepting or declining comes in PR 4.3, with the offer's status. */
+  offer: { offerPackage: number; joiningDate: string } | null;
 };
 
 /** What the student is told when the eligibility check refuses them; the first reason is shown. */
@@ -43,6 +43,15 @@ const REFUSAL: Record<EligibilityReason, string> = {
   CGPA_TOO_LOW: "Your CGPA is below this job's minimum.",
   BRANCH_NOT_ALLOWED: "This job is not open to your branch.",
   ALREADY_PLACED: "You have accepted an offer, so you can't apply to more drives.",
+};
+
+/** Why an application can't be withdrawn any more; the state machine allows it only before an offer. */
+const CANT_WITHDRAW: Partial<Record<ApplicationStatus, string>> = {
+  OFFERED: "You can't withdraw once you have an offer.",
+  ACCEPTED: "You can't withdraw once you have answered the offer.",
+  DECLINED: "You can't withdraw once you have answered the offer.",
+  REJECTED: "You can't withdraw: the recruiter has rejected this application.",
+  WITHDRAWN: "You have already withdrawn this application.",
 };
 
 /** The student's own applications in their own world. */
@@ -122,9 +131,9 @@ export async function withdrawApplication(
       select: { id: true, status: true },
     });
     if (!app) throw new DomainError("That application is not in your demo.");
-    if (!allowedNextStatuses(app.status, "STUDENT").includes("WITHDRAWN")) {
-      const status = APPLICATION_STATUS_LABEL[app.status].toLowerCase();
-      throw new DomainError(`You can't withdraw an application that is ${status}.`);
+    // Checked here too, for a plain message; transitionApplication checks it again.
+    if (!canTransition(app.status, "WITHDRAWN", "STUDENT")) {
+      throw new DomainError(CANT_WITHDRAW[app.status] ?? "You can't withdraw this application now.");
     }
     await transitionApplication(tx, {
       applicationId: app.id,
@@ -138,9 +147,6 @@ export async function withdrawApplication(
   return { status: "ok", message: "Application withdrawn." };
 }
 
-/** A timestamp's date in India's calendar, as YYYY-MM-DD. */
-const indiaDate = (at: Date) => todayInIndia(at);
-
 /** The student's own applications, newest first. */
 export async function listStudentApplications(db: PrismaClient, actor: Actor): Promise<StudentApplicationView[]> {
   const rows = await db.application.findMany({
@@ -151,7 +157,7 @@ export async function listStudentApplications(db: PrismaClient, actor: Actor): P
       appliedAt: true,
       drive: { select: { job: { select: { title: true, location: true, company: { select: { name: true } } } } } },
       events: { select: { toStatus: true, at: true }, orderBy: { seq: "asc" } },
-      offer: { select: { package: true, joiningDate: true, status: true } },
+      offer: { select: { package: true, joiningDate: true } },
     },
     orderBy: [{ appliedAt: "desc" }, { id: "asc" }],
   });
@@ -161,15 +167,11 @@ export async function listStudentApplications(db: PrismaClient, actor: Actor): P
     companyName: a.drive.job.company.name,
     location: a.drive.job.location,
     status: a.status,
-    appliedOn: indiaDate(a.appliedAt),
-    history: a.events.map((e) => ({ status: e.toStatus, on: indiaDate(e.at) })),
-    canWithdraw: allowedNextStatuses(a.status, "STUDENT").includes("WITHDRAWN"),
+    appliedOn: dateInIndia(a.appliedAt),
+    history: a.events.map((e) => ({ status: e.toStatus, on: dateInIndia(e.at) })),
+    canWithdraw: canTransition(a.status, "WITHDRAWN", "STUDENT"),
     offer: a.offer
-      ? {
-          offerPackage: a.offer.package.toNumber(),
-          joiningDate: a.offer.joiningDate.toISOString().slice(0, 10),
-          status: a.offer.status,
-        }
+      ? { offerPackage: a.offer.package.toNumber(), joiningDate: a.offer.joiningDate.toISOString().slice(0, 10) }
       : null,
   }));
 }

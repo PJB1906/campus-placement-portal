@@ -130,7 +130,7 @@ async function Drives({ searchParams }: { searchParams: PageProps<"/student/driv
                 key={d.driveId}
                 className="flex flex-col gap-2 rounded border border-zinc-300 p-3 dark:border-zinc-700"
               >
-                <p className="font-medium">{d.title}</p>
+                <h3 className="font-medium">{d.title}</h3>
                 <p className="text-sm text-zinc-700 dark:text-zinc-300">
                   {d.companyName} · {d.location} · {formatPackageRange(d.minPackage, d.maxPackage)}
                 </p>
@@ -139,7 +139,13 @@ async function Drives({ searchParams }: { searchParams: PageProps<"/student/driv
                   {d.driveDate && ` · Drive on ${formatDate(d.driveDate)}`}
                 </p>
                 {/* The server checks eligibility again; on success the student lands on their applications. */}
-                <ActionForm action={applyAction} submitLabel="Apply" fieldLabels={{ driveId: "Drive" }}>
+                <ActionForm
+                  action={applyAction}
+                  submitLabel="Apply"
+                  pendingLabel="Applying…"
+                  submitName={`Apply to ${d.title} at ${d.companyName}`}
+                  fieldLabels={{ driveId: "Drive" }}
+                >
                   <input type="hidden" name="driveId" value={d.driveId} />
                 </ActionForm>
               </li>

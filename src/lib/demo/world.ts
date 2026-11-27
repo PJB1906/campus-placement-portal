@@ -16,7 +16,7 @@ export const ROLE_ORDER: Role[] = ["OFFICER", "RECRUITER", "STUDENT"];
 
 export type Persona = { role: Role; fullName: string; collegeName: string | null; companyName: string | null };
 
-function isUniqueViolation(err: unknown): boolean {
+export function isUniqueViolation(err: unknown): boolean {
   return err instanceof Prisma.PrismaClientKnownRequestError && err.code === "P2002";
 }
 

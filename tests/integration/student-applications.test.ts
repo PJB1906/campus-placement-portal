@@ -21,8 +21,8 @@ vi.mock("@/lib/db", async (importOriginal) => ({
 }));
 vi.mock("next/cache", () => ({ refresh: vi.fn() }));
 
-const { changeStage, makeOffer, transitionApplication } = await import("@/lib/demo/applications");
-const { listStudentDrives, lockOwnStudent, saveStudentDetail } = await import("@/lib/demo/students");
+const { changeStage, createApplication, makeOffer, transitionApplication } = await import("@/lib/demo/applications");
+const { getStudentProfile, listStudentDrives, lockOwnStudent, saveStudentDetail } = await import("@/lib/demo/students");
 const { applyToDrive, listStudentApplications, withdrawApplication } = await import("@/lib/demo/student-applications");
 const actions = await import("@/app/actions/students");
 
@@ -103,6 +103,24 @@ const outcome = (promise: Promise<unknown>) =>
     () => "done",
     (err: unknown) => err,
   );
+
+/**
+ * Waits until `settles` has settled or a session of this test database is waiting for a lock, so a
+ * lock test doesn't rely on timing: it releases the held lock only once the apply is either stuck
+ * behind it or already done (which, on correct code, the test then catches).
+ */
+async function untilWaitingOrDone(settles: Promise<unknown>): Promise<void> {
+  let done = false;
+  void settles.then(() => (done = true));
+  for (let i = 0; i < 500 && !done; i++) {
+    const { rows } = await db.client.query<{ n: number }>(
+      `select count(*)::int as n from pg_stat_activity where datname = current_database() and wait_event_type = 'Lock'`,
+    );
+    if (rows[0]!.n > 0) return;
+    await pause(20);
+  }
+  if (!done) throw new Error("the apply neither finished nor waited for a lock within 10 seconds");
+}
 
 beforeAll(async () => {
   db = await migratedDatabase();
@@ -209,6 +227,18 @@ describe("applying", () => {
     expect(await applicationsOf(v)).toHaveLength(1);
   });
 
+  it("turns a duplicate that gets past the checks into the plain message (the unique key)", async () => {
+    const v = await student();
+    const driveId = await drive(v);
+    await applied(v, driveId);
+    const studentId = v.STUDENT.profileId;
+    // Straight to the shared create function, skipping applyToDrive's lock and duplicate check.
+    await expectDomainError(
+      prisma.$transaction((tx) => createApplication(tx, { driveId, studentId })),
+      /^You have already applied to this drive\.$/,
+    );
+  });
+
   it("ends two applications at once to the same drive in exactly one", async () => {
     const v = await student();
     const driveId = await drive(v);
@@ -233,7 +263,7 @@ describe("applying", () => {
     });
     await save.isHeld;
     const result = outcome(applyToDrive(prisma, v.STUDENT, { driveId }));
-    await pause(300);
+    await untilWaitingOrDone(result);
     save.release();
     await save.done;
     const err = await result;
@@ -253,13 +283,31 @@ describe("applying", () => {
     });
     await close.isHeld;
     const result = outcome(applyToDrive(prisma, v.STUDENT, { driveId }));
-    await pause(300);
+    await untilWaitingOrDone(result);
     close.release();
     await close.done;
     const err = await result;
     expect(err).toBeInstanceOf(DomainError);
     expect((err as Error).message).toBe("This drive is not open for applications.");
     expect(await applicationsOf(v)).toEqual([]);
+  });
+
+  it("takes the profile lock before the job lock (the one order, so locks can't deadlock)", async () => {
+    const v = await student();
+    const driveId = await drive(v);
+    const { jobId } = await prisma.drive.findUniqueOrThrow({ where: { id: driveId } });
+    const writer = holdOpen(async (tx) => {
+      await tx.$queryRaw`select id from job where id = ${jobId}::uuid for update`;
+    });
+    await writer.isHeld;
+    const result = outcome(applyToDrive(prisma, v.STUDENT, { driveId }));
+    await untilWaitingOrDone(result);
+    // While the apply waits for the job, it already holds the student's profile.
+    const profile = db.client.query(`select id from profile where id = $1 for update nowait`, [v.STUDENT.profileId]);
+    await expect(profile).rejects.toMatchObject({ code: "55P03" }); // lock_not_available
+    writer.release();
+    await writer.done;
+    expect(await result).toBe("done");
   });
 
   it("lets other students apply to the same job at the same time", async () => {
@@ -271,10 +319,12 @@ describe("applying", () => {
       await tx.$queryRaw`select id from job where id = ${jobId}::uuid for share`;
     });
     await other.isHeld;
-    const result = await Promise.race([applyToDrive(prisma, v.STUDENT, { driveId }), pause(5_000)]);
+    const applying = outcome(applyToDrive(prisma, v.STUDENT, { driveId }));
+    const first = await Promise.race([applying, pause(5_000).then(() => "still waiting")]);
     other.release();
     await other.done;
-    expect(result).toEqual(APPLIED);
+    await applying; // settles either way before the test ends
+    expect(first).toBe("done");
   });
 });
 
@@ -310,17 +360,24 @@ describe("withdrawing", () => {
     const withdrawn = await applied(v, await drive(v, { title: "Withdrawn Role" }));
     await withdrawApplication(prisma, v.STUDENT, { applicationId: withdrawn });
 
-    for (const [id, status] of [
-      [offered, "offered"],
-      [rejected, "rejected"],
-      [withdrawn, "withdrawn"],
+    for (const [id, message] of [
+      [offered, "You can't withdraw once you have an offer."],
+      [rejected, "You can't withdraw: the recruiter has rejected this application."],
+      [withdrawn, "You have already withdrawn this application."],
     ] as const) {
-      await expectDomainError(
-        withdrawApplication(prisma, v.STUDENT, { applicationId: id }),
-        new RegExp(`^You can't withdraw an application that is ${status}\\.$`),
-      );
+      const attempt = withdrawApplication(prisma, v.STUDENT, { applicationId: id });
+      await expect(attempt).rejects.toBeInstanceOf(DomainError);
+      await expect(attempt).rejects.toThrow(message);
     }
     expect((await prisma.application.findUniqueOrThrow({ where: { id: offered } })).status).toBe("OFFERED");
+  });
+
+  it("keeps branch and CGPA locked: recruiters have seen them", async () => {
+    const v = await student();
+    const id = await applied(v, await drive(v));
+    await withdrawApplication(prisma, v.STUDENT, { applicationId: id });
+    expect((await getStudentProfile(prisma, v.STUDENT)).locked).toBe(true);
+    await expectDomainError(saveStudentDetail(prisma, v.STUDENT, { ...PROFILE, cgpa: 9 }), /locked/);
   });
 
   it("refuses another visitor's application, and another role's view of the same world", async () => {
@@ -341,6 +398,7 @@ describe("withdrawing", () => {
 
 describe("the student's applications", () => {
   it("lists the student's own applications, newest first, with their history and any offer", async () => {
+    const started = todayInIndia();
     const v = await student();
     const first = await applied(v, await drive(v, { title: "First Role", location: "Chennai" }));
     await changeStage(prisma, v.RECRUITER, { applicationId: first, to: "SHORTLISTED" });
@@ -350,8 +408,9 @@ describe("the student's applications", () => {
     const other = await student();
     await applied(other, await drive(other, { title: "Someone Else's Role" }));
 
-    const today = todayInIndia();
     const list = await listStudentApplications(prisma, v.STUDENT);
+    // The day in India: the day the test started, or the next one if it ran across midnight.
+    const today = expect.toBeOneOf([started, todayInIndia()]);
     expect(list.map((a) => a.title)).toEqual(["Second Role", "First Role"]);
     expect(list[0]).toEqual({
       id: second,
@@ -370,7 +429,7 @@ describe("the student's applications", () => {
       status: "OFFERED",
       history: ["APPLIED", "SHORTLISTED", "INTERVIEWED", "OFFERED"].map((status) => ({ status, on: today })),
       canWithdraw: false,
-      offer: { offerPackage: 750000, joiningDate: JOINING, status: "OPEN" },
+      offer: { offerPackage: 750000, joiningDate: JOINING },
     });
   });
 

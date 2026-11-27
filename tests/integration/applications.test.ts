@@ -1,8 +1,9 @@
 // Applicants, stage changes and offers (PR 3.2) against a database built from the real migrations.
 // These students have no profile, so applications are created with the same function the apply
 // flow uses (the row plus its APPLIED event), without the apply flow's eligibility check. Drive
-// approval is Phase 5, so drives are approved by a direct update. The real exported actions are called as every role; only the request plumbing
-// is replaced (getActor, getPrisma, refresh). All data is synthetic.
+// approval is Phase 5, so drives are approved by a direct update. The real exported actions are
+// called as every role; only the request plumbing is replaced (getActor, getPrisma, refresh). All
+// data is synthetic.
 import { randomUUID } from "node:crypto";
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import type { PrismaClient } from "@/generated/prisma/client";
@@ -27,6 +28,7 @@ const { createOfficer, createRecruiter, createStudent, listWorldColleges, loadAc
   await import("@/lib/demo/world");
 const { createJob, requestDrives } = await import("@/lib/demo/jobs");
 const { changeStage, createApplication, listJobApplicants, makeOffer } = await import("@/lib/demo/applications");
+const { withdrawApplication } = await import("@/lib/demo/student-applications");
 const actions = await import("@/app/actions/applications");
 
 let db: ThrowawayDatabase;
@@ -197,18 +199,7 @@ describe("stage changes", () => {
 
   it("refuses a withdrawn application", async () => {
     const { id } = await applicationFor("asha");
-    // The student's step (Phase 4), written the way it will be: status and event together.
-    await prisma.$transaction([
-      prisma.application.update({ where: { id }, data: { status: "WITHDRAWN" } }),
-      prisma.applicationEvent.create({
-        data: {
-          applicationId: id,
-          fromStatus: "APPLIED",
-          toStatus: "WITHDRAWN",
-          actorId: actor.asha.STUDENT.profileId,
-        },
-      }),
-    ]);
+    await withdrawApplication(prisma, actor.asha.STUDENT, { applicationId: id }); // the student's step (PR 4.2)
     await expectDomainError(
       changeStage(prisma, actor.asha.RECRUITER, { applicationId: id, to: "SHORTLISTED" }),
       /can't move/,
