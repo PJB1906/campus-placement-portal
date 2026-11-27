@@ -47,7 +47,7 @@ test("an officer sees the college's applications and filters them by status", as
   await expect(list).toContainText("2 applications");
   const analyst = rows.filter({ hasText: "Data Analyst" });
   await expect(analyst).toContainText("Test Student");
-  await expect(analyst).toContainText("CSE");
+  await expect(analyst).toContainText("Computer Science");
   await expect(analyst.getByTestId("application-status")).toHaveText("Shortlisted");
 
   // Filtering goes through the address bar, so the view can be shared or reloaded.
@@ -64,6 +64,11 @@ test("an officer sees the college's applications and filters them by status", as
   await expect(list).toContainText("No applications match your filters.");
 
   await page.getByRole("link", { name: "Clear filters" }).click();
+  await expect(rows).toHaveCount(2);
+
+  // A filter that fails the rules (typed into the address bar) is explained, and all are shown.
+  await page.goto("/officer/applications?status=HIRED");
+  await expect(filters.getByRole("alert")).toContainText("Those filters can't be used, so all applications are shown.");
   await expect(rows).toHaveCount(2);
 });
 

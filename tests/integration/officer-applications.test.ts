@@ -145,7 +145,7 @@ describe("the filters", () => {
 });
 
 describe("the row limit", () => {
-  it(`shows at most ${APPLICATIONS_SHOWN} rows by default, and counts them all`, async () => {
+  it("has a page limit of 200 rows (the limit itself is tested with a smaller one below)", () => {
     expect(APPLICATIONS_SHOWN).toBe(200);
   });
 

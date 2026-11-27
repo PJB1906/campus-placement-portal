@@ -2,7 +2,7 @@ import Link from "next/link";
 import { Suspense } from "react";
 import { AreaHeader } from "@/components/area-header";
 import { requireActor } from "@/lib/auth/actor";
-import { BRANCHES, BRANCH_LABEL } from "@/lib/branches";
+import { BRANCHES, BRANCH_LABEL, type Branch } from "@/lib/branches";
 import { getPrisma } from "@/lib/db";
 import { listCollegeApplications } from "@/lib/demo/officer-applications";
 import { APPLICATION_STATUS_LABEL, formatDate, formatInr, OFFER_STATUS_LABEL } from "@/lib/format";
@@ -74,7 +74,7 @@ async function Applications({ searchParams }: { searchParams: PageProps<"/office
         </div>
         {!parsed.success && (
           <p role="alert" className="text-sm text-red-700 dark:text-red-400">
-            Those filters can&apos;t be used, so all applications are shown. Use letters and numbers.
+            Those filters can&apos;t be used, so all applications are shown. Choose them again from the form.
           </p>
         )}
         <div className="flex gap-3">
@@ -111,8 +111,8 @@ async function Applications({ searchParams }: { searchParams: PageProps<"/office
                     {a.studentName} · {a.title}
                   </h3>
                   <p className="text-sm text-zinc-700 dark:text-zinc-300">
-                    {a.companyName} · {a.branch ?? "No branch"} · CGPA {a.cgpa ?? "not given"} · Applied on{" "}
-                    {formatDate(a.appliedOn)}
+                    {a.companyName} · {a.branch ? BRANCH_LABEL[a.branch as Branch] : "No branch"} · CGPA{" "}
+                    {a.cgpa ?? "not given"} · Applied on {formatDate(a.appliedOn)}
                   </p>
                   <p>
                     Status: <strong data-testid="application-status">{APPLICATION_STATUS_LABEL[a.status]}</strong>
