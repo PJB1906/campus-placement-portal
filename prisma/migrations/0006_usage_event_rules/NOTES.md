@@ -39,4 +39,15 @@ it only on a throwaway database, or on Supabase with explicit owner approval.
 -- verify: select count(*) = 3 from pg_constraint where conrelid = 'public.usage_event'::regclass and contype = 'c' and conname in ('usage_event_event_name_check', 'usage_event_session_hash_check', 'usage_event_route_check')
 ```
 
-Results: to be filled in.
+Results (2026-11-28, local Docker Postgres 17):
+
+- `npm run migrate:safe -- 0006_usage_event_rules`: replayed 0001-0005, applied, rolled back,
+  schema restored, re-applied. **Rollback tested: passed.**
+- `tests/integration/usage.test.ts`: a wrong event name, a raw cookie value or an upper-case hash in
+  `session_hash`, and a route over 100 characters are each refused (`23514`); the four names are
+  accepted.
+- With the event-name or the hash check removed on purpose, those tests fail.
+- `tests/integration/schema-drift.test.ts`: no difference from `schema.prisma`.
+- Also applied by `scripts/e2e-db.ts` to the local Supabase stack's database for the e2e tests.
+- Not yet applied to Supabase dev: after merge, with the owner's approval. Check first that
+  `select count(*) from usage_event;` returns 0.
