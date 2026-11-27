@@ -11,11 +11,13 @@
  * - status_differs_from_latest_event: every application's status equals the to_status of its latest
  *   event (an application with no events fails too). "Latest" is the highest seq (insertion order).
  *
- * - placed_count_differs (PLAN section 4, check 1; PR 6.1): for each college, the students the
- *   report counts as placed (student profiles at the college with an accepted offer, as
- *   src/lib/reports.ts counts them) equal the distinct students with an accepted offer on a drive at
- *   that college. The two are counted independently, so a profile moved to another college, or an
- *   offer accepted at another college's drive, shows up here.
+ * - placed_count_differs (PLAN section 4, check 1; PR 6.1): for each college, the student-side
+ *   count (student profiles at the college with an accepted offer, the way src/lib/reports.ts counts
+ *   placed students) equals the drive-side count (distinct students with an accepted offer on a drive
+ *   at that college). It catches a student whose offer was accepted at another college's drive, a
+ *   placed student whose profile has moved college or lost it, and the like. It does not run the
+ *   report's code: tests/integration/reports.test.ts checks the report's placed count against the
+ *   drive-side count.
  *
  * The SQL lives in code (not a .sql file) so the app can bundle it later. A unit test checks that it
  * is one read-only statement, and it is sent in single-statement mode.

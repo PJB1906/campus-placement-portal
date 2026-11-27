@@ -2,6 +2,7 @@
 import { describe, expect, it } from "vitest";
 import { toCsv } from "@/lib/csv-out";
 import { packageStats, placementRate } from "@/lib/report-math";
+import { groupStats } from "@/lib/reports";
 
 describe("packageStats", () => {
   it("gives count, lowest, median, average and highest, in whole rupees", () => {
@@ -45,6 +46,23 @@ describe("placementRate", () => {
   });
 });
 
+describe("groupStats", () => {
+  it("keeps two groups with the same label apart (two drives with one job title), sorted by label", () => {
+    expect(
+      groupStats([
+        { key: "drive-b", label: "Engineer at Example Labs", amount: 700000 },
+        { key: "drive-a", label: "Engineer at Example Labs", amount: 600000 },
+        { key: "drive-a", label: "Engineer at Example Labs", amount: 800000 },
+        { key: "drive-c", label: "Analyst at Example Labs", amount: 500000 },
+      ]).map((r) => [r.key, r.group, r.offers, r.median]),
+    ).toEqual([
+      ["drive-c", "Analyst at Example Labs", 1, 500000],
+      ["drive-a", "Engineer at Example Labs", 2, 700000],
+      ["drive-b", "Engineer at Example Labs", 1, 700000],
+    ]);
+  });
+});
+
 describe("toCsv", () => {
   it("writes a header and rows, with CRLF line ends", () => {
     expect(
@@ -75,6 +93,7 @@ describe("toCsv", () => {
     expect(cell("\tx")).toBe("'\tx");
     // A carriage return also needs quotes.
     expect(cell("\rx")).toBe('"\'\rx"');
+    expect(cell(" =SUM(A1)")).toBe("' =SUM(A1)");
     expect(cell("Data Analyst")).toBe("Data Analyst");
   });
 

@@ -9,20 +9,25 @@
  * - Package statistics come from accepted offers on drives at the college, by the student's branch,
  *   by company and by drive.
  *
- * Reconciliation check `placed_count_differs` (scripts/lib/reconcile.ts) counts placed students a
- * second, independent way (from the accepted offers' drives) and flags any college where they differ.
+ * The placed count is student-side (students registered here with an accepted offer); the package
+ * statistics are drive-side (accepted offers on drives here). They agree because a student can only
+ * apply to drives at their own college (eligibility, D18). Reconciliation check
+ * `placed_count_differs` (scripts/lib/reconcile.ts) compares the two sides for every college, and an
+ * integration test checks this function's placed count against the drive side.
  */
 import type { PrismaClient } from "@/generated/prisma/client";
 import type { Actor } from "@/lib/auth/action-core";
 import { toCsv } from "@/lib/csv-out";
 import { packageStats, placementRate, type PackageStats } from "@/lib/report-math";
 
-export type YearRow = { gradYear: number | null; registered: number; placed: number; rate: number | null };
-export type PackageRow = { group: string } & PackageStats;
+/** Every year row has at least one student, so its rate is always a number. */
+export type YearRow = { gradYear: number | null; registered: number; placed: number; rate: number };
+export type PackageRow = { key: string; group: string } & PackageStats;
 
 export type CollegeReport = {
   students: number;
   placed: number;
+  /** Null only when no students are registered. */
   rate: number | null;
   /** By graduation year, oldest first; students with no profile details last ("year not given"). */
   byYear: YearRow[];
@@ -32,12 +37,20 @@ export type CollegeReport = {
   byDrive: PackageRow[];
 };
 
-function groupStats(entries: { group: string; amount: number }[]): PackageRow[] {
-  const groups = new Map<string, number[]>();
-  for (const e of entries) groups.set(e.group, [...(groups.get(e.group) ?? []), e.amount]);
+/**
+ * Groups by `key` (an id where there is one, so two drives with the same job title stay apart) and
+ * labels each group with `label`; sorted by label.
+ */
+export function groupStats(entries: { key: string; label: string; amount: number }[]): PackageRow[] {
+  const groups = new Map<string, { label: string; amounts: number[] }>();
+  for (const e of entries) {
+    const group = groups.get(e.key) ?? { label: e.label, amounts: [] };
+    group.amounts.push(e.amount);
+    groups.set(e.key, group);
+  }
   return [...groups.entries()]
-    .sort(([a], [b]) => a.localeCompare(b))
-    .map(([group, amounts]) => ({ group, ...packageStats(amounts)! }));
+    .sort(([ka, a], [kb, b]) => a.label.localeCompare(b.label) || ka.localeCompare(kb))
+    .map(([key, g]) => ({ key, group: g.label, ...packageStats(g.amounts)! }));
 }
 
 /** The report for the officer's college; null for any other role. */
@@ -65,7 +78,9 @@ export async function collegeReport(db: PrismaClient, actor: Actor): Promise<Col
         application: {
           select: {
             student: { select: { studentDetail: { select: { branch: true } } } },
-            drive: { select: { job: { select: { title: true, company: { select: { name: true } } } } } },
+            drive: {
+              select: { id: true, job: { select: { title: true, company: { select: { id: true, name: true } } } } },
+            },
           },
         },
       },
@@ -82,23 +97,26 @@ export async function collegeReport(db: PrismaClient, actor: Actor): Promise<Col
   }
   const byYear = [...years.entries()]
     .sort(([a], [b]) => (a ?? Infinity) - (b ?? Infinity))
-    .map(([gradYear, r]) => ({ gradYear, ...r, rate: placementRate(r.placed, r.registered) }));
+    .map(([gradYear, r]) => ({ gradYear, ...r, rate: placementRate(r.placed, r.registered)! }));
   const placed = byYear.reduce((sum, r) => sum + r.placed, 0);
 
-  const entries = offers.map((o) => ({
-    amount: o.package.toNumber(),
-    branch: o.application.student.studentDetail?.branch ?? "Not given",
-    company: o.application.drive.job.company.name,
-    drive: `${o.application.drive.job.title} at ${o.application.drive.job.company.name}`,
-  }));
+  const entries = offers.map((o) => {
+    const { drive } = o.application;
+    return {
+      amount: o.package.toNumber(),
+      branch: o.application.student.studentDetail?.branch ?? "Not given",
+      company: drive.job.company,
+      drive: { id: drive.id, label: `${drive.job.title} at ${drive.job.company.name}` },
+    };
+  });
   return {
     students: students.length,
     placed,
     rate: placementRate(placed, students.length),
     byYear,
-    byBranch: groupStats(entries.map((e) => ({ group: e.branch, amount: e.amount }))),
-    byCompany: groupStats(entries.map((e) => ({ group: e.company, amount: e.amount }))),
-    byDrive: groupStats(entries.map((e) => ({ group: e.drive, amount: e.amount }))),
+    byBranch: groupStats(entries.map((e) => ({ key: e.branch, label: e.branch, amount: e.amount }))),
+    byCompany: groupStats(entries.map((e) => ({ key: e.company.id, label: e.company.name, amount: e.amount }))),
+    byDrive: groupStats(entries.map((e) => ({ key: e.drive.id, label: e.drive.label, amount: e.amount }))),
   };
 }
 

@@ -1,12 +1,13 @@
 /**
  * Writes CSV for downloads (RFC 4180, CRLF line ends). Text that a spreadsheet would run as a
- * formula (starting with =, +, -, @, a tab or a carriage return) gets a ' in front, so opening the
+ * formula (starting with =, +, - or @, after any spaces, or with a tab or a carriage return) gets a ' in front, so opening the
  * file can't run anything. Numbers are written as they are.
  */
 
 export type CsvCell = string | number | null;
 
-const FORMULA_START = /^[=+\-@\t\r]/;
+/** Leading spaces are skipped too: some spreadsheets trim them before reading the cell. */
+const FORMULA_START = /^(\s*[=+\-@]|[\t\r])/;
 
 function cell(value: CsvCell): string {
   if (value === null) return "";

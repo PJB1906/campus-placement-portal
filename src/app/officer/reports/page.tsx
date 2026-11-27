@@ -18,7 +18,6 @@ export default function OfficerReportsPage() {
 }
 
 const students = (n: number) => (n === 1 ? "1 student" : `${n} students`);
-const percent = (rate: number | null) => (rate === null ? "no students" : `${rate}%`);
 
 /** A plain bar: the number is always written beside it, so the bar only helps the eye. */
 function Bar({ share }: { share: number }) {
@@ -60,16 +59,16 @@ async function Reports() {
         ) : (
           <>
             <p>
-              {report.placed} of {students(report.students)} placed ({percent(report.rate)})
+              {report.placed} of {students(report.students)} placed ({report.rate}%)
             </p>
             <ul className="flex flex-col gap-2">
               {report.byYear.map((r) => (
                 <li key={r.gradYear ?? "none"} className="flex flex-col gap-1">
                   <span>
                     {r.gradYear === null ? "Graduation year not given" : `Graduating ${r.gradYear}`}: {r.placed} of{" "}
-                    {students(r.registered)} placed ({percent(r.rate)})
+                    {students(r.registered)} placed ({r.rate}%)
                   </span>
-                  <Bar share={(r.rate ?? 0) / 100} />
+                  <Bar share={r.rate / 100} />
                 </li>
               ))}
             </ul>
@@ -97,7 +96,7 @@ function PackageSection({ heading, rows }: { heading: string; rows: PackageRow[]
       ) : (
         <ul className="flex flex-col gap-3">
           {rows.map((r) => (
-            <li key={r.group} className="flex flex-col gap-1">
+            <li key={r.key} className="flex flex-col gap-1">
               <span className="font-medium">{r.group}</span>
               <span className="text-sm text-zinc-700 dark:text-zinc-300">
                 {r.offers === 1 ? "1 accepted offer" : `${r.offers} accepted offers`} · Lowest {formatInr(r.min)} ·

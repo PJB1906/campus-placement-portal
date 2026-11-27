@@ -87,15 +87,16 @@ describe("the college report", () => {
     expect([before?.placed, before?.byBranch]).toEqual([0, []]);
 
     await acceptOffer(prisma, v.STUDENT, { applicationId: id });
+    const { driveId } = await prisma.application.findUniqueOrThrow({ where: { id } });
     const stats = { offers: 1, min: 800000, median: 800000, mean: 800000, max: 800000 };
     expect(await collegeReport(prisma, v.OFFICER)).toEqual({
       students: 1,
       placed: 1,
       rate: 100,
       byYear: [{ gradYear: YEAR, registered: 1, placed: 1, rate: 100 }],
-      byBranch: [{ group: "CSE", ...stats }],
-      byCompany: [{ group: "Example Labs", ...stats }],
-      byDrive: [{ group: "Backend Engineer at Example Labs", ...stats }],
+      byBranch: [{ key: "CSE", group: "CSE", ...stats }],
+      byCompany: [{ key: v.RECRUITER.companyId!, group: "Example Labs", ...stats }],
+      byDrive: [{ key: driveId, group: "Backend Engineer at Example Labs", ...stats }],
     });
   });
 
@@ -163,6 +164,21 @@ describe("the CSV", () => {
 });
 
 describe("reconciliation check 1: placed in the report = students with an accepted offer", () => {
+  it("the report's placed count equals the drive-side count the check compares it with", async () => {
+    const v = await student();
+    await offered(v, "Open Role", 700000);
+    expect((await collegeReport(prisma, v.OFFICER))?.placed).toBe(0);
+    await acceptOffer(prisma, v.STUDENT, { applicationId: await offered(v, "Backend Engineer", 800000) });
+    const { rows } = await db.client.query<{ n: number }>(
+      `select count(distinct a.student_id)::int as n
+       from offer o join application a on a.id = o.application_id join drive d on d.id = a.drive_id
+       where o.status = 'ACCEPTED' and d.college_id = $1`,
+      [v.collegeId],
+    );
+    expect((await collegeReport(prisma, v.OFFICER))?.placed).toBe(rows[0]!.n);
+    expect(rows[0]!.n).toBe(1);
+  });
+
   it("passes on records made through the app", async () => {
     const v = await student();
     await acceptOffer(prisma, v.STUDENT, { applicationId: await offered(v, "Backend Engineer", 800000) });
