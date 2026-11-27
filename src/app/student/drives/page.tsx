@@ -28,13 +28,15 @@ const NEED: Partial<Record<EligibilityReason, string>> = {
   BRANCH_NOT_ALLOWED: "another branch",
 };
 
-function ineligibleLine({ count, reasons }: StudentDrives["ineligible"]): string | null {
+/** Only CGPA and branch can show up here: the list holds approved drives at the student's own college. */
+function ineligibleLine({ count, reasons }: StudentDrives["ineligible"], filtering: boolean): string | null {
   if (count === 0) return null;
-  const needs = reasons.map((r) => NEED[r]).filter(Boolean);
-  const what = needs.length > 0 ? needs.join(" or ") : "something your profile doesn't have";
-  return count === 1
-    ? `1 more drive at your college needs ${what}.`
-    : `${count} more drives at your college need ${what}.`;
+  const what = reasons
+    .map((r) => NEED[r])
+    .filter(Boolean)
+    .join(" or ");
+  const where = filtering ? "matching your filters" : "at your college";
+  return count === 1 ? `1 more drive ${where} needs ${what}.` : `${count} more drives ${where} need ${what}.`;
 }
 
 async function Drives({ searchParams }: { searchParams: PageProps<"/student/drives">["searchParams"] }) {
@@ -44,7 +46,7 @@ async function Drives({ searchParams }: { searchParams: PageProps<"/student/driv
   const filters: DriveFilterValues = parsed.success ? parsed.data : {};
   const filtering = Object.values(filters).some((v) => v !== undefined);
   const drives = await listStudentDrives(getPrisma(), actor, filters);
-  const extra = ineligibleLine(drives.ineligible);
+  const extra = ineligibleLine(drives.ineligible, filtering);
 
   return (
     <>
@@ -88,7 +90,7 @@ async function Drives({ searchParams }: { searchParams: PageProps<"/student/driv
           >
             Filter
           </button>
-          {filtering && (
+          {(filtering || !parsed.success) && (
             <Link href="/student/drives" className="self-center underline">
               Clear filters
             </Link>

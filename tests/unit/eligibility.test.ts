@@ -30,10 +30,10 @@ describe("eligibilityReasons", () => {
 
   it("accepts a CGPA exactly at the minimum, also for values floating point can't hold exactly", () => {
     expect(eligibilityReasons(withChange({ student: { detail: { branch: "CSE", cgpa: 7 } } }))).toEqual([]);
-    // 0.1 + 0.2 is 0.30000000000000004 in floating point; CGPAs are compared in hundredths.
+    // 0.7 + 0.1 is 0.7999999999999999 in floating point, just below 0.8; CGPAs are compared in hundredths.
     expect(
       eligibilityReasons(
-        withChange({ job: { minCgpa: 0.3 }, student: { detail: { branch: "CSE", cgpa: 0.1 + 0.2 } } }),
+        withChange({ job: { minCgpa: 0.8 }, student: { detail: { branch: "CSE", cgpa: 0.7 + 0.1 } } }),
       ),
     ).toEqual([]);
   });

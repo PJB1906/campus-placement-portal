@@ -15,6 +15,8 @@ const LABELS = { branch: "Branch", gradYear: "Graduation year", cgpa: "CGPA", sk
 export function StudentProfileForm({ detail, locked }: { detail: StudentDetailValues | null; locked: boolean }) {
   const { from, to } = gradYearRange();
   const years = Array.from({ length: to - from + 1 }, (_, i) => String(from + i));
+  // A saved year that has since left the range stays selectable, so saving keeps it (D18).
+  if (detail && !years.includes(String(detail.gradYear))) years.unshift(String(detail.gradYear));
   const fixed = locked && detail;
 
   return (

@@ -30,6 +30,15 @@ describe("StudentDetailInput", () => {
     });
   });
 
+  it("leaves the year's range to the server, which keeps an unchanged saved year (D18)", () => {
+    expect(StudentDetailInput.parse({ ...GOOD, gradYear: "2019" }).gradYear).toBe(2019);
+  });
+
+  it("counts skills after dropping repeats", () => {
+    const eleven = "Go, go, a1, b2, c3, d4, e5, f6, g7, h8, i9";
+    expect(StudentDetailInput.parse({ ...GOOD, skills: eleven }).skills).toHaveLength(10);
+  });
+
   it("allows no skills, and drops empty and repeated ones (ignoring case)", () => {
     expect(StudentDetailInput.parse({ ...GOOD, skills: "" }).skills).toEqual([]);
     expect(StudentDetailInput.parse({ ...GOOD, skills: "C++, , c++, C#, .NET" }).skills).toEqual(["C++", "C#", ".NET"]);
@@ -38,13 +47,14 @@ describe("StudentDetailInput", () => {
   it.each([
     ["an unknown branch", { branch: "ASTROLOGY" }, "branch", "Choose your branch."],
     ["no branch", { branch: "" }, "branch", "Choose your branch."],
-    ["a year before last year", { gradYear: "2024" }, "gradYear", "Choose a year from 2025 to 2030."],
-    ["a year too far ahead", { gradYear: "2031" }, "gradYear", "Choose a year from 2025 to 2030."],
-    ["a year that is not a number", { gradYear: "next" }, "gradYear", "Choose a year from 2025 to 2030."],
+    ["a year that is not a number", { gradYear: "next" }, "gradYear", "Choose a graduation year."],
+    ["no year", { gradYear: "" }, "gradYear", "Choose a graduation year."],
+    ["a year that isn't four digits", { gradYear: "27" }, "gradYear", "Choose a graduation year."],
     ["an empty CGPA", { cgpa: "" }, "cgpa", "Enter your CGPA."],
     ["a CGPA above 10", { cgpa: "10.01" }, "cgpa", "Use 0 to 10."],
     ["a CGPA with three decimals", { cgpa: "8.255" }, "cgpa", "Use at most two decimals."],
     ["more than 10 skills", { skills: "a1,b2,c3,d4,e5,f6,g7,h8,i9,j10,k11" }, "skills", "List at most 10 skills."],
+    ["no skills field at all", { skills: undefined }, "skills", "List your skills, or leave the box empty."],
     ["a one-letter skill", { skills: "R" }, "skills", "Use at least 2 characters."],
     ["a skill with markup", { skills: "<b>SQL</b>" }, "skills", undefined],
   ])("refuses %s", (_label, change, field, message) => {

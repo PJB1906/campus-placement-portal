@@ -1,13 +1,15 @@
 // Student profile and the eligible-drives list (PR 4.1, D18) against a database built from the real
 // migrations. Drive approval is Phase 5 and applying is PR 4.2, so both are written directly here
 // (an application with its APPLIED event, as the apply flow will write it). The real exported action
-// is called as every role; only the request plumbing is replaced. All data is synthetic.
+// is called as every role; only the request plumbing is replaced. Each test makes its own visitors,
+// so tests don't depend on each other. All data is synthetic.
 import { randomUUID } from "node:crypto";
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import type { PrismaClient } from "@/generated/prisma/client";
 import type { Actor } from "@/lib/auth/action-core";
 import { DomainError } from "@/lib/auth/action-core";
 import { createPrismaClient } from "@/lib/db";
+import { gradYearRange } from "@/lib/validation";
 import type { ThrowawayDatabase } from "../../scripts/lib/throwaway-db";
 import { migratedDatabase } from "./helpers/db";
 
@@ -28,12 +30,9 @@ const actions = await import("@/app/actions/students");
 let db: ThrowawayDatabase;
 let prisma: PrismaClient;
 
-type Who = "asha" | "bala" | "chitra";
-const ids: Record<Who, string> = { asha: randomUUID(), bala: randomUUID(), chitra: randomUUID() };
-const actor = {} as Record<Who, Record<"STUDENT" | "RECRUITER" | "OFFICER", Actor>>;
-const collegeOf = {} as Record<Who, string>;
-
-const PROFILE = { branch: "CSE", gradYear: 2027, cgpa: 8, skills: ["Python", "SQL"] };
+/** A graduation year always inside today's range, so the tests don't expire. */
+const YEAR = gradYearRange().from + 1;
+const PROFILE = { branch: "CSE", gradYear: YEAR, cgpa: 8, skills: ["Python", "SQL"] };
 const JOB = {
   title: "Graduate Engineer",
   description: "Build and test backend services.",
@@ -44,6 +43,23 @@ const JOB = {
   branches: ["CSE", "IT"],
 };
 
+type Visitor = { STUDENT: Actor; RECRUITER: Actor; OFFICER: Actor; collegeId: string };
+
+/** A new visitor with all three roles in their own demo world. */
+async function visitor(): Promise<Visitor> {
+  const authUserId = randomUUID();
+  await createOfficer(prisma, authUserId, { fullName: "Test Officer", collegeName: "Sunrise College", city: "Pune" });
+  await createRecruiter(prisma, authUserId, { fullName: "Test Recruiter", companyName: "Example Labs" });
+  const [college] = await listWorldColleges(prisma, authUserId);
+  await createStudent(prisma, authUserId, { fullName: "Test Student", collegeId: college!.id });
+  return {
+    STUDENT: (await loadActor(prisma, authUserId, "STUDENT"))!,
+    RECRUITER: (await loadActor(prisma, authUserId, "RECRUITER"))!,
+    OFFICER: (await loadActor(prisma, authUserId, "OFFICER"))!,
+    collegeId: college!.id,
+  };
+}
+
 function form(fields: Record<string, string>): FormData {
   const data = new FormData();
   for (const [k, v] of Object.entries(fields)) data.append(k, v);
@@ -51,28 +67,29 @@ function form(fields: Record<string, string>): FormData {
 }
 const IDLE = { status: "idle" } as const;
 const REFUSED = { status: "error", message: "Your current role can't do that." };
+const NOTHING = { count: 0, reasons: [] };
 
 async function expectDomainError(promise: Promise<unknown>, message: RegExp) {
   await expect(promise).rejects.toBeInstanceOf(DomainError);
   await expect(promise).rejects.toThrow(message);
 }
 
-/** A job of `who`'s company with one drive at their college, in the given state. */
+/** A job of the visitor's company with one drive at their college, in the given state. */
 async function drive(
-  who: Who,
+  v: Visitor,
   job: Partial<typeof JOB> = {},
   status: "REQUESTED" | "APPROVED" | "REJECTED" | "CLOSED" = "APPROVED",
-): Promise<{ jobId: string; driveId: string }> {
-  const jobId = await createJob(prisma, actor[who].RECRUITER, { ...JOB, ...job });
-  await requestDrives(prisma, actor[who].RECRUITER, { jobId, collegeIds: [collegeOf[who]] });
-  const { id: driveId } = await prisma.drive.findFirstOrThrow({ where: { jobId } });
-  if (status !== "REQUESTED") await prisma.drive.update({ where: { id: driveId }, data: { status } }); // Phase 5's step
-  return { jobId, driveId };
+): Promise<string> {
+  const jobId = await createJob(prisma, v.RECRUITER, { ...JOB, ...job });
+  await requestDrives(prisma, v.RECRUITER, { jobId, collegeIds: [v.collegeId] });
+  const { id } = await prisma.drive.findFirstOrThrow({ where: { jobId } });
+  if (status !== "REQUESTED") await prisma.drive.update({ where: { id }, data: { status } }); // Phase 5's step
+  return id;
 }
 
 /** The application the apply flow (PR 4.2) will write: the row and its APPLIED event. */
-async function apply(who: Who, driveId: string): Promise<string> {
-  const studentId = actor[who].STUDENT.profileId;
+async function apply(v: Visitor, driveId: string): Promise<string> {
+  const studentId = v.STUDENT.profileId;
   return prisma.$transaction(async (tx) => {
     const app = await tx.application.create({ data: { driveId, studentId }, select: { id: true } });
     await tx.applicationEvent.create({ data: { applicationId: app.id, toStatus: "APPLIED", actorId: studentId } });
@@ -80,25 +97,13 @@ async function apply(who: Who, driveId: string): Promise<string> {
   });
 }
 
-const titles = async (who: Who, filters = {}) =>
-  (await listStudentDrives(prisma, actor[who].STUDENT, filters)).eligible.map((d) => d.title).sort();
+const titles = async (v: Visitor, filters = {}) =>
+  (await listStudentDrives(prisma, v.STUDENT, filters)).eligible.map((d) => d.title).sort();
 
 beforeAll(async () => {
   db = await migratedDatabase();
   prisma = createPrismaClient(db.url);
   current.prisma = prisma;
-  for (const who of Object.keys(ids) as Who[]) {
-    await createOfficer(prisma, ids[who], { fullName: "Test Officer", collegeName: "Sunrise College", city: "Pune" });
-    await createRecruiter(prisma, ids[who], { fullName: "Test Recruiter", companyName: "Example Labs" });
-    const [college] = await listWorldColleges(prisma, ids[who]);
-    collegeOf[who] = college!.id;
-    await createStudent(prisma, ids[who], { fullName: "Test Student", collegeId: college!.id });
-    actor[who] = {
-      STUDENT: (await loadActor(prisma, ids[who], "STUDENT"))!,
-      RECRUITER: (await loadActor(prisma, ids[who], "RECRUITER"))!,
-      OFFICER: (await loadActor(prisma, ids[who], "OFFICER"))!,
-    };
-  }
 });
 
 afterAll(async () => {
@@ -112,59 +117,91 @@ beforeEach(() => {
 
 describe("the student profile", () => {
   it("starts empty, and is saved for the student's own profile only", async () => {
-    expect(await getStudentProfile(prisma, actor.asha.STUDENT)).toEqual({ detail: null, locked: false });
-    const result = await saveStudentDetail(prisma, actor.asha.STUDENT, PROFILE);
-    expect(result).toEqual({ status: "ok", message: "Profile saved." });
-    expect(await getStudentProfile(prisma, actor.asha.STUDENT)).toEqual({ detail: PROFILE, locked: false });
-    expect(await prisma.studentDetail.count({ where: { profileId: actor.bala.STUDENT.profileId } })).toBe(0);
+    const [one, two] = [await visitor(), await visitor()];
+    expect(await getStudentProfile(prisma, one.STUDENT)).toEqual({ detail: null, locked: false });
+    expect(await saveStudentDetail(prisma, one.STUDENT, PROFILE)).toEqual({ status: "ok", message: "Profile saved." });
+    expect(await getStudentProfile(prisma, one.STUDENT)).toEqual({ detail: PROFILE, locked: false });
+    expect(await prisma.studentDetail.count({ where: { profileId: two.STUDENT.profileId } })).toBe(0);
   });
 
-  it("audits which fields changed, never their values", async () => {
-    await saveStudentDetail(prisma, actor.asha.STUDENT, { ...PROFILE, cgpa: 8.4, skills: ["Rust"] });
-    const audit = await prisma.auditLog.findFirstOrThrow({
-      where: { entity: "student_detail", entityId: actor.asha.STUDENT.profileId },
-      orderBy: { at: "desc" },
+  it("audits which fields changed, never their values, and skips saves that change nothing", async () => {
+    const v = await visitor();
+    await saveStudentDetail(prisma, v.STUDENT, PROFILE);
+    await saveStudentDetail(prisma, v.STUDENT, { ...PROFILE, cgpa: 8.4, skills: ["Rust"] });
+    await saveStudentDetail(prisma, v.STUDENT, { ...PROFILE, cgpa: 8.4, skills: ["Rust"] });
+    const audits = await prisma.auditLog.findMany({
+      where: { entity: "student_detail", entityId: v.STUDENT.profileId },
     });
-    expect(audit.details).toEqual({ fields: ["cgpa", "skills"] });
-    expect(JSON.stringify(audit.details)).not.toMatch(/8\.4|Rust/);
-    await saveStudentDetail(prisma, actor.asha.STUDENT, PROFILE);
+    // Two rows, not three; compared without order, as two saves can share a timestamp.
+    expect(audits).toHaveLength(2);
+    expect(audits.map((a) => a.details)).toEqual(
+      expect.arrayContaining([{ fields: ["branch", "gradYear", "cgpa", "skills"] }, { fields: ["cgpa", "skills"] }]),
+    );
+    expect(JSON.stringify(audits.map((a) => a.details))).not.toMatch(/8\.4|Rust|CSE/);
   });
 
   it("locks branch and CGPA once the student has applied, but not the year or skills", async () => {
-    await saveStudentDetail(prisma, actor.chitra.STUDENT, PROFILE);
-    const { driveId } = await drive("chitra");
-    await apply("chitra", driveId);
-    expect((await getStudentProfile(prisma, actor.chitra.STUDENT)).locked).toBe(true);
+    const v = await visitor();
+    await saveStudentDetail(prisma, v.STUDENT, PROFILE);
+    await apply(v, await drive(v));
+    expect((await getStudentProfile(prisma, v.STUDENT)).locked).toBe(true);
 
     for (const change of [{ branch: "IT" }, { cgpa: 9.5 }]) {
-      await expectDomainError(saveStudentDetail(prisma, actor.chitra.STUDENT, { ...PROFILE, ...change }), /locked/);
+      await expectDomainError(saveStudentDetail(prisma, v.STUDENT, { ...PROFILE, ...change }), /locked/);
     }
-    await saveStudentDetail(prisma, actor.chitra.STUDENT, { ...PROFILE, gradYear: 2028, skills: ["Go"] });
-    expect((await getStudentProfile(prisma, actor.chitra.STUDENT)).detail).toEqual({
+    await saveStudentDetail(prisma, v.STUDENT, { ...PROFILE, gradYear: YEAR + 1, skills: ["Go"] });
+    expect((await getStudentProfile(prisma, v.STUDENT)).detail).toEqual({
       ...PROFILE,
-      gradYear: 2028,
+      gradYear: YEAR + 1,
       skills: ["Go"],
     });
+  });
+
+  it("keeps a saved graduation year that has since left the range, but refuses a new one outside it", async () => {
+    const v = await visitor();
+    const { from, to } = gradYearRange();
+    await saveStudentDetail(prisma, v.STUDENT, PROFILE);
+    // As if the profile was saved years ago, when this year was still in range.
+    await prisma.studentDetail.update({ where: { profileId: v.STUDENT.profileId }, data: { gradYear: from - 3 } });
+    await saveStudentDetail(prisma, v.STUDENT, { ...PROFILE, gradYear: from - 3, skills: ["Go"] });
+    expect((await getStudentProfile(prisma, v.STUDENT)).detail?.gradYear).toBe(from - 3);
+
+    for (const year of [from - 2, to + 1]) {
+      await expectDomainError(
+        saveStudentDetail(prisma, v.STUDENT, { ...PROFILE, gradYear: year }),
+        new RegExp(`from ${from} to ${to}`),
+      );
+    }
+    const fresh = await visitor();
+    // A first save is a new year too.
+    await expectDomainError(saveStudentDetail(prisma, fresh.STUDENT, { ...PROFILE, gradYear: from - 2 }), /from/);
   });
 });
 
 describe("the drives list", () => {
-  it("asks for a complete profile first", async () => {
-    await drive("bala");
-    const list = await listStudentDrives(prisma, actor.bala.STUDENT, {});
-    expect(list).toMatchObject({ profileComplete: false, placed: false, eligible: [] });
+  it("asks for a complete profile first, without counting drives", async () => {
+    const v = await visitor();
+    await drive(v);
+    expect(await listStudentDrives(prisma, v.STUDENT, {})).toEqual({
+      profileComplete: false,
+      placed: false,
+      eligible: [],
+      ineligible: NOTHING,
+    });
   });
 
   it("shows approved drives the student is eligible for, and counts the others with what they need", async () => {
-    await saveStudentDetail(prisma, actor.bala.STUDENT, PROFILE);
-    await drive("bala", { title: "Open To All", branches: [] });
-    await drive("bala", { title: "High Bar", minCgpa: 9 });
-    await drive("bala", { title: "Managers Only", branches: ["MBA"] });
-    await drive("bala", { title: "Not Approved Yet" }, "REQUESTED");
-    await drive("bala", { title: "Turned Down" }, "REJECTED");
-    await drive("bala", { title: "Already Closed" }, "CLOSED");
+    const v = await visitor();
+    await saveStudentDetail(prisma, v.STUDENT, PROFILE);
+    await drive(v);
+    await drive(v, { title: "Open To All", branches: [] });
+    await drive(v, { title: "High Bar", minCgpa: 9 });
+    await drive(v, { title: "Managers Only", branches: ["MBA"] });
+    await drive(v, { title: "Not Approved Yet" }, "REQUESTED");
+    await drive(v, { title: "Turned Down" }, "REJECTED");
+    await drive(v, { title: "Already Closed" }, "CLOSED");
 
-    const list = await listStudentDrives(prisma, actor.bala.STUDENT, {});
+    const list = await listStudentDrives(prisma, v.STUDENT, {});
     expect(list.eligible.map((d) => d.title).sort()).toEqual(["Graduate Engineer", "Open To All"]);
     expect(list.ineligible).toEqual({ count: 2, reasons: ["CGPA_TOO_LOW", "BRANCH_NOT_ALLOWED"] });
     expect(list.eligible.find((d) => d.title === "Open To All")).toMatchObject({
@@ -177,68 +214,77 @@ describe("the drives list", () => {
   });
 
   it("never shows another visitor's drives", async () => {
-    await drive("bala", { title: "Bala Only Role", branches: [] });
-    expect(await titles("asha")).not.toContain("Bala Only Role");
-    expect(await titles("bala")).toContain("Bala Only Role");
+    const [one, two] = [await visitor(), await visitor()];
+    await saveStudentDetail(prisma, one.STUDENT, PROFILE);
+    await saveStudentDetail(prisma, two.STUDENT, PROFILE);
+    await drive(one, { title: "First Visitor Role" });
+    await drive(two, { title: "Second Visitor Role" });
+    expect(await titles(one)).toEqual(["First Visitor Role"]);
+    expect(await titles(two)).toEqual(["Second Visitor Role"]);
   });
 
   it("filters by title, location and minimum package", async () => {
-    await saveStudentDetail(prisma, actor.asha.STUDENT, PROFILE);
-    await drive("asha", {
-      title: "Data Analyst",
-      location: "Bengaluru (hybrid)",
-      minPackage: 400000,
-      maxPackage: 500000,
-    });
-    await drive("asha", { title: "Backend Engineer", location: "Pune", minPackage: 800000, maxPackage: 1200000 });
-    expect(await titles("asha", { title: "engineer" })).toEqual(["Backend Engineer"]);
-    expect(await titles("asha", { location: "bengaluru" })).toEqual(["Data Analyst"]);
+    const v = await visitor();
+    await saveStudentDetail(prisma, v.STUDENT, PROFILE);
+    await drive(v, { title: "Data Analyst", location: "Bengaluru (hybrid)", minPackage: 400000, maxPackage: 500000 });
+    await drive(v, { title: "Backend Engineer", location: "Pune", minPackage: 800000, maxPackage: 1200000 });
+    expect(await titles(v, { title: "engineer" })).toEqual(["Backend Engineer"]);
+    expect(await titles(v, { location: "bengaluru" })).toEqual(["Data Analyst"]);
     // A job qualifies when it can pay at least the amount: its maximum reaches it.
-    expect(await titles("asha", { minPackage: 1000000 })).toEqual(["Backend Engineer"]);
-    expect(await titles("asha", { title: "analyst", location: "pune" })).toEqual([]);
+    expect(await titles(v, { minPackage: 1000000 })).toEqual(["Backend Engineer"]);
+    expect(await titles(v, { minPackage: 500000 })).toEqual(["Backend Engineer", "Data Analyst"]);
+    expect(await titles(v, { minPackage: 500001 })).toEqual(["Backend Engineer"]);
+    expect(await titles(v, { title: "analyst", location: "pune" })).toEqual([]);
   });
 
-  it("shows nothing to apply to once the student has accepted an offer", async () => {
-    const { driveId } = await drive("chitra", { title: "Accepted Role" });
-    await drive("chitra", { title: "Another Role" });
-    const applicationId = await apply("chitra", driveId);
-    // The accepted offer as PR 4.3 will write it (status, events and offer agree).
+  it("shows nothing to apply to once the student has accepted an offer, without counting drives", async () => {
+    const v = await visitor();
+    await saveStudentDetail(prisma, v.STUDENT, PROFILE);
+    const applicationId = await apply(v, await drive(v, { title: "Accepted Role" }));
+    await drive(v, { title: "Another Role" });
+    // An accepted offer (PR 4.3 writes the events too; the list only looks at the offer).
     await prisma.$transaction([
       prisma.application.update({ where: { id: applicationId }, data: { status: "ACCEPTED" } }),
       prisma.offer.create({
         data: { applicationId, package: 700000, joiningDate: new Date("2027-07-01"), status: "ACCEPTED" },
       }),
     ]);
-    const list = await listStudentDrives(prisma, actor.chitra.STUDENT, {});
-    expect(list.placed).toBe(true);
-    expect(list.eligible).toEqual([]);
+    const list = await listStudentDrives(prisma, v.STUDENT, {});
+    expect(list).toEqual({ profileComplete: true, placed: true, eligible: [], ineligible: NOTHING });
   });
 });
 
 describe("the real profile action", () => {
-  const fields = { branch: "IT", gradYear: "2027", cgpa: "7.5", skills: "Java, Spring" };
+  const fields = { branch: "IT", gradYear: String(YEAR), cgpa: "7.5", skills: "Java, Spring" };
 
   it.each(["RECRUITER", "OFFICER"] as const)("refuses a %s and writes nothing", async (role) => {
-    current.actor = actor.bala[role];
+    const v = await visitor();
+    current.actor = v[role];
     const before = await prisma.studentDetail.count();
     expect(await actions.saveStudentDetailAction(IDLE, form(fields))).toEqual(REFUSED);
     expect(await prisma.studentDetail.count()).toBe(before);
   });
 
   it("saves the student's profile, and explains bad input without writing", async () => {
-    current.actor = actor.bala.STUDENT;
+    const v = await visitor();
+    current.actor = v.STUDENT;
     expect(await actions.saveStudentDetailAction(IDLE, form(fields))).toEqual({
       status: "ok",
       message: "Profile saved.",
     });
-    expect((await getStudentProfile(prisma, actor.bala.STUDENT)).detail).toEqual({
+    expect((await getStudentProfile(prisma, v.STUDENT)).detail).toEqual({
       branch: "IT",
-      gradYear: 2027,
+      gradYear: YEAR,
       cgpa: 7.5,
       skills: ["Java", "Spring"],
     });
     const bad = await actions.saveStudentDetailAction(IDLE, form({ ...fields, cgpa: "11", branch: "" }));
     expect(bad.status === "error" && Object.keys(bad.fieldErrors ?? {}).sort()).toEqual(["branch", "cgpa"]);
-    expect((await getStudentProfile(prisma, actor.bala.STUDENT)).detail?.cgpa).toBe(7.5);
+    const outOfRange = await actions.saveStudentDetailAction(IDLE, form({ ...fields, gradYear: String(YEAR + 10) }));
+    expect(outOfRange).toMatchObject({
+      status: "error",
+      message: expect.stringMatching(/^Choose a graduation year from/),
+    });
+    expect((await getStudentProfile(prisma, v.STUDENT)).detail).toMatchObject({ cgpa: 7.5, gradYear: YEAR });
   });
 });

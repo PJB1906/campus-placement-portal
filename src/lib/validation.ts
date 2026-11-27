@@ -172,12 +172,14 @@ export function gradYearRange(now = new Date()): { from: number; to: number } {
   return { from: year - 1, to: year + 4 };
 }
 
-/** A four-digit year in the range; anything else gets the same plain message. */
+/**
+ * A four-digit year. Whether it is in today's range is checked by the server code, which keeps a
+ * saved year that has since left the range when the student doesn't change it (D18).
+ */
 const GradYearInput = z.unknown().transform((v, ctx) => {
   const year = typeof v === "string" && /^\d{4}$/.test(v.trim()) ? Number(v) : typeof v === "number" ? v : NaN;
-  const { from, to } = gradYearRange();
-  if (!Number.isInteger(year) || year < from || year > to) {
-    ctx.addIssue({ code: "custom", message: `Choose a year from ${from} to ${to}.` });
+  if (!Number.isInteger(year) || year < 2000 || year > 2100) {
+    ctx.addIssue({ code: "custom", message: "Choose a graduation year." });
     return z.NEVER;
   }
   return year;
@@ -194,19 +196,18 @@ const CgpaInput = z.preprocess(
 
 const SkillInput = text(2, 30, `${LETTERS_DIGITS} +#./\\-`, "A skill");
 
-/** Entered comma-separated; empty entries and repeats (ignoring case) are dropped. */
-const SkillsInput = z
-  .preprocess(
-    (v) =>
-      typeof v === "string"
-        ? v
-            .split(",")
-            .map((s) => s.trim())
-            .filter(Boolean)
-        : v,
-    z.array(SkillInput).max(10, "List at most 10 skills."),
-  )
-  .transform((skills) => skills.filter((s, i) => skills.findIndex((t) => t.toLowerCase() === s.toLowerCase()) === i));
+/** Entered comma-separated; empty entries and repeats (ignoring case) are dropped before counting. */
+const SkillsInput = z.preprocess(
+  (v) => {
+    if (typeof v !== "string") return v;
+    const skills = v
+      .split(",")
+      .map((s) => s.trim().replace(/ {2,}/g, " "))
+      .filter(Boolean);
+    return skills.filter((s, i) => skills.findIndex((t) => t.toLowerCase() === s.toLowerCase()) === i);
+  },
+  z.array(SkillInput, "List your skills, or leave the box empty.").max(10, "List at most 10 skills."),
+);
 
 export const StudentDetailInput = z.object({
   branch: z.enum(BRANCHES, "Choose your branch."),

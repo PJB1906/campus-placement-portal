@@ -4,8 +4,17 @@
  */
 import type { DriveStatus } from "@/generated/prisma/enums";
 
-export type EligibilityReason =
-  "DRIVE_NOT_APPROVED" | "OTHER_COLLEGE" | "NO_PROFILE" | "CGPA_TOO_LOW" | "BRANCH_NOT_ALLOWED" | "ALREADY_PLACED";
+/** Every reason, in the order they are reported. */
+export const ELIGIBILITY_REASONS = [
+  "DRIVE_NOT_APPROVED",
+  "OTHER_COLLEGE",
+  "NO_PROFILE",
+  "CGPA_TOO_LOW",
+  "BRANCH_NOT_ALLOWED",
+  "ALREADY_PLACED",
+] as const;
+
+export type EligibilityReason = (typeof ELIGIBILITY_REASONS)[number];
 
 export type EligibilityInput = {
   drive: { status: DriveStatus; collegeId: string };

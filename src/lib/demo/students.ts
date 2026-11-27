@@ -5,7 +5,8 @@
  */
 import type { Prisma, PrismaClient } from "@/generated/prisma/client";
 import { DomainError, type ActionState, type Actor } from "@/lib/auth/action-core";
-import { eligibilityReasons, type EligibilityReason } from "@/lib/eligibility";
+import { ELIGIBILITY_REASONS, eligibilityReasons, type EligibilityReason } from "@/lib/eligibility";
+import { gradYearRange } from "@/lib/validation";
 import { audit } from "./world";
 
 type Tx = Prisma.TransactionClient;
@@ -98,6 +99,11 @@ export async function saveStudentDetail(
       cgpa: before?.cgpa !== input.cgpa,
       skills: before?.skills.join("\n") !== input.skills.join("\n"),
     };
+    // A new or changed year must be in today's range; an unchanged saved one is kept (D18).
+    const { from, to } = gradYearRange();
+    if (changed.gradYear && (input.gradYear < from || input.gradYear > to)) {
+      throw new DomainError(`Choose a graduation year from ${from} to ${to}.`);
+    }
     // Once the student has applied, recruiters have seen these values (D18).
     const applied = (await tx.application.count({ where: { studentId: actor.profileId } })) > 0;
     if (applied && before && (changed.branch || changed.cgpa)) {
@@ -112,20 +118,13 @@ export async function saveStudentDetail(
     const fields = Object.entries(changed)
       .filter(([, yes]) => yes)
       .map(([field]) => field);
-    // Field names only: the values are personal.
-    await audit(tx, actor.profileId, "studentDetail.update", "student_detail", actor.profileId, { fields });
+    // Field names only: the values are personal. A save that changes nothing isn't audited.
+    if (fields.length > 0) {
+      await audit(tx, actor.profileId, "studentDetail.update", "student_detail", actor.profileId, { fields });
+    }
   });
   return { status: "ok", message: "Profile saved." };
 }
-
-const REASON_ORDER: EligibilityReason[] = [
-  "DRIVE_NOT_APPROVED",
-  "OTHER_COLLEGE",
-  "NO_PROFILE",
-  "CGPA_TOO_LOW",
-  "BRANCH_NOT_ALLOWED",
-  "ALREADY_PLACED",
-];
 
 const insensitive = (value: string | undefined) =>
   value ? { contains: value, mode: "insensitive" as const } : undefined;
@@ -215,7 +214,7 @@ export async function listStudentDrives(
     placed,
     eligible,
     ineligible: counted
-      ? { count: ineligibleCount, reasons: REASON_ORDER.filter((r) => reasons.has(r)) }
+      ? { count: ineligibleCount, reasons: ELIGIBILITY_REASONS.filter((r) => reasons.has(r)) }
       : { count: 0, reasons: [] },
   };
 }
