@@ -35,7 +35,11 @@ body {
   outline-offset: 2px;
 }
 
-/* Tap targets are at least 44px tall on a phone or any touch screen. Utilities can still override these. */
+/*
+ * Tap targets are at least 44px tall on a phone or any touch screen. These sit in the components layer, so a
+ * Tailwind utility on one element can override them. A link set in a line of text gets the `inline` class
+ * (WCAG 2.2 exempts it); a link on its own line keeps the full height.
+ */
 @layer components {
   @media (pointer: coarse), (max-width: 40rem) {
     button,
@@ -49,7 +53,6 @@ body {
       align-items: center;
       min-height: 2.75rem;
     }
-    /* A link set in a line of text keeps its place there: give it the `inline` class (WCAG 2.2 allows that). */
     label:has(> input[type="checkbox"]) {
       min-height: 2.75rem;
     }

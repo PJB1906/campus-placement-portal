@@ -4,11 +4,7 @@ import Link from "next/link";
 
 export default function ErrorPage({ reset }: { error: Error & { digest?: string }; reset: () => void }) {
   return (
-    <main
-      id="main"
-      tabIndex={-1}
-      className="mx-auto flex w-full max-w-3xl flex-1 flex-col gap-4 px-4 py-8 focus:outline-none sm:px-8 sm:py-12"
-    >
+    <main className="mx-auto flex w-full max-w-3xl flex-1 flex-col gap-4 px-4 py-8 sm:px-8 sm:py-12">
       <h1 className="text-2xl font-semibold sm:text-3xl">Something went wrong</h1>
       <p>The page couldn&apos;t be shown. Try again, or go back to the home page.</p>
       <div className="flex flex-wrap items-center gap-4">

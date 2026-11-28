@@ -20,11 +20,7 @@ export const metadata: Metadata = { title: "Your roles" };
 
 export default function OnboardingPage() {
   return (
-    <main
-      id="main"
-      tabIndex={-1}
-      className="focus:outline-none mx-auto flex w-full max-w-3xl flex-1 flex-col gap-6 px-4 py-8 sm:px-8 sm:py-12"
-    >
+    <main className="mx-auto flex w-full max-w-3xl flex-1 flex-col gap-6 px-4 py-8 sm:px-8 sm:py-12">
       <div className="flex flex-col gap-2">
         <h1 className="text-2xl font-semibold sm:text-3xl">Your demo roles</h1>
         <p className="text-zinc-700 dark:text-zinc-300">

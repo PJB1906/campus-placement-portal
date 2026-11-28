@@ -8,19 +8,19 @@ export async function startDemo(page: Page) {
   await expect(page).toHaveURL(/\/onboarding$/);
 }
 
-export async function createOfficer(page: Page, college = "Sunrise College") {
+export async function createOfficer(page: Page, college = "Sunrise College", fullName = "Test Officer") {
   const section = page.getByRole("region", { name: "Placement officer" });
-  await section.getByLabel("Your display name").fill("Test Officer");
+  await section.getByLabel("Your display name").fill(fullName);
   await section.getByLabel("College name").fill(college);
   await section.getByLabel("City").fill("Pune");
   await section.getByRole("button", { name: "Create officer role" }).click();
   await expect(page).toHaveURL(/\/officer$/);
 }
 
-export async function createStudent(page: Page) {
+export async function createStudent(page: Page, fullName = "Test Student") {
   await page.goto("/onboarding");
   const section = page.getByRole("region", { name: "Student" });
-  await section.getByLabel("Your display name").fill("Test Student");
+  await section.getByLabel("Your display name").fill(fullName);
   await section.getByRole("button", { name: "Create student role" }).click();
   await expect(page).toHaveURL(/\/student$/);
 }
@@ -64,11 +64,11 @@ export async function requestDrive(page: Page, college = "Sunrise College, Pune"
   await expect(drives.getByTestId("drive-list")).toContainText(`${college}: Requested`);
 }
 
-export async function createRecruiter(page: Page) {
+export async function createRecruiter(page: Page, fullName = "Test Recruiter", company = "Example Labs") {
   await page.goto("/onboarding");
   const section = page.getByRole("region", { name: "Recruiter" });
-  await section.getByLabel("Your display name").fill("Test Recruiter");
-  await section.getByLabel("Company name").fill("Example Labs");
+  await section.getByLabel("Your display name").fill(fullName);
+  await section.getByLabel("Company name").fill(company);
   await section.getByRole("button", { name: "Create recruiter role" }).click();
   await expect(page).toHaveURL(/\/recruiter$/);
 }

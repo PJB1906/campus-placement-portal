@@ -16,11 +16,7 @@ export const metadata: Metadata = { title: "Find drives" };
 
 export default function StudentDrivesPage({ searchParams }: PageProps<"/student/drives">) {
   return (
-    <main
-      id="main"
-      tabIndex={-1}
-      className="focus:outline-none mx-auto flex w-full max-w-3xl flex-1 flex-col gap-6 px-4 py-8 sm:px-8 sm:py-12"
-    >
+    <main className="mx-auto flex w-full max-w-3xl flex-1 flex-col gap-6 px-4 py-8 sm:px-8 sm:py-12">
       <h1 className="text-2xl font-semibold sm:text-3xl">Drives</h1>
       <Suspense fallback={<p className="text-zinc-600 dark:text-zinc-400">Loading…</p>}>
         <Drives searchParams={searchParams} />
@@ -120,7 +116,7 @@ async function Drives({ searchParams }: { searchParams: PageProps<"/student/driv
         {!drives.profileComplete ? (
           <p>
             Complete your profile to see the drives you can apply to.{" "}
-            <Link href="/student" className="underline">
+            <Link href="/student" className="inline underline">
               Go to your profile
             </Link>
           </p>

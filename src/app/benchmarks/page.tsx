@@ -5,16 +5,12 @@ import { cohortSummary, listBenchmarks, safeLink, type BenchmarkYear } from "@/l
 import { getPrisma } from "@/lib/db";
 import { formatInr } from "@/lib/format";
 
-/** Public and read only: real, sourced figures (D9, D14). Nothing here is simulated. */
 export const metadata: Metadata = { title: "Benchmarks" };
 
+/** Public and read only: real, sourced figures (D9, D14). Nothing here is simulated. */
 export default function BenchmarksPage() {
   return (
-    <main
-      id="main"
-      tabIndex={-1}
-      className="focus:outline-none mx-auto flex w-full max-w-3xl flex-1 flex-col gap-6 px-4 py-8 sm:px-8 sm:py-12"
-    >
+    <main className="mx-auto flex w-full max-w-3xl flex-1 flex-col gap-6 px-4 py-8 sm:px-8 sm:py-12">
       <h1 className="text-2xl font-semibold sm:text-3xl">Benchmarks</h1>
       <Link href="/" className="self-start underline">
         Back to the home page
@@ -58,7 +54,7 @@ function YearRow({ row }: { row: BenchmarkYear }) {
         <span key={`${s.url}-${s.page}-${s.tableRef}`} className="text-sm text-zinc-700 dark:text-zinc-300">
           Source:{" "}
           {safeLink(s.url) ? (
-            <a href={safeLink(s.url)!} className="underline" rel="noopener noreferrer" target="_blank">
+            <a href={safeLink(s.url)!} className="inline underline" rel="noopener noreferrer" target="_blank">
               NIRF {s.nirfYear} submission (opens in a new tab)
             </a>
           ) : (

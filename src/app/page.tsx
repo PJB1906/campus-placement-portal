@@ -6,11 +6,7 @@ import { getViewer } from "@/lib/auth/viewer";
 // The heading is static; the sign-in part reads the session cookie, so it streams in (Cache Components).
 export default function Home({ searchParams }: PageProps<"/">) {
   return (
-    <main
-      id="main"
-      tabIndex={-1}
-      className="focus:outline-none mx-auto flex w-full max-w-3xl flex-1 flex-col gap-4 px-4 py-8 sm:px-8 sm:py-12"
-    >
+    <main className="mx-auto flex w-full max-w-3xl flex-1 flex-col gap-4 px-4 py-8 sm:px-8 sm:py-12">
       <h1 className="text-2xl font-semibold sm:text-3xl">Campus Placement Portal</h1>
       <p className="text-zinc-600 dark:text-zinc-400">Portfolio demo. No real users.</p>
       <Link href="/benchmarks" className="self-start underline">

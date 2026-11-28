@@ -7,16 +7,12 @@ import { getViewer } from "@/lib/auth/viewer";
 import { getPrisma } from "@/lib/db";
 import { listPersonas, ROLE_LABEL } from "@/lib/demo/world";
 
-// The heading is static; everything about the account reads the session, so it streams in.
 export const metadata: Metadata = { title: "Account" };
 
+// The heading is static; everything about the account reads the session, so it streams in.
 export default function AccountPage() {
   return (
-    <main
-      id="main"
-      tabIndex={-1}
-      className="focus:outline-none mx-auto flex w-full max-w-3xl flex-1 flex-col gap-4 px-4 py-8 sm:px-8 sm:py-12"
-    >
+    <main className="mx-auto flex w-full max-w-3xl flex-1 flex-col gap-4 px-4 py-8 sm:px-8 sm:py-12">
       <h1 className="text-2xl font-semibold sm:text-3xl">Your demo account</h1>
       <Suspense fallback={<p className="text-zinc-600 dark:text-zinc-400">Loading…</p>}>
         <AccountDetails />
