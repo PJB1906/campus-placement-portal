@@ -11,6 +11,7 @@ import { getPrisma } from "@/lib/db";
 import { acceptOffer, applyToDrive, declineOffer, withdrawApplication } from "@/lib/demo/student-applications";
 import { saveStudentDetail } from "@/lib/demo/students";
 import { formToObject } from "@/lib/form-data";
+import { recordActionEvent } from "@/lib/usage-next";
 import { AcceptOfferInput, ApplyInput, DeclineOfferInput, StudentDetailInput, WithdrawInput } from "@/lib/validation";
 
 function refreshOnSuccess(state: ActionState): ActionState {
@@ -37,7 +38,11 @@ export async function applyAction(_prev: ActionState, formData: FormData): Promi
     schema: ApplyInput,
     raw: formToObject(formData),
     actor: await getActor(),
-    handler: (actor, data) => applyToDrive(getPrisma(), actor, data),
+    handler: async (actor, data) => {
+      const state = await applyToDrive(getPrisma(), actor, data);
+      if (state.status === "ok") await recordActionEvent("apply", actor.role, "/student/drives");
+      return state;
+    },
   });
   if (state.status !== "ok") return state;
   redirect("/student/applications");
@@ -62,7 +67,11 @@ export async function acceptOfferAction(_prev: ActionState, formData: FormData):
       schema: AcceptOfferInput,
       raw: formToObject(formData),
       actor: await getActor(),
-      handler: (actor, data) => acceptOffer(getPrisma(), actor, { applicationId: data.applicationId }),
+      handler: async (actor, data) => {
+        const state = await acceptOffer(getPrisma(), actor, { applicationId: data.applicationId });
+        if (state.status === "ok") await recordActionEvent("offer_accepted", actor.role, "/student/applications");
+        return state;
+      },
     }),
   );
 }
