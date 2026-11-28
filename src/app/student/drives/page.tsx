@@ -1,8 +1,10 @@
+import type { Metadata } from "next";
 import Link from "next/link";
 import { Suspense } from "react";
 import { applyAction } from "@/app/actions/students";
 import { ActionForm } from "@/components/action-form";
 import { AreaHeader } from "@/components/area-header";
+import { INPUT } from "@/components/fields";
 import { requireActor } from "@/lib/auth/actor";
 import { getPrisma } from "@/lib/db";
 import { listStudentDrives, type DriveFilterValues, type StudentDrives } from "@/lib/demo/students";
@@ -10,14 +12,17 @@ import type { EligibilityReason } from "@/lib/eligibility";
 import { formatBranches, formatDate, formatPackageRange } from "@/lib/format";
 import { DriveFilters } from "@/lib/validation";
 
-const INPUT =
-  "w-full rounded border border-zinc-400 bg-white px-3 py-2 text-base dark:border-zinc-600 dark:bg-zinc-900";
+export const metadata: Metadata = { title: "Find drives" };
 
 export default function StudentDrivesPage({ searchParams }: PageProps<"/student/drives">) {
   return (
-    <main className="mx-auto flex w-full max-w-3xl flex-1 flex-col gap-6 px-4 py-12 sm:px-8">
+    <main
+      id="main"
+      tabIndex={-1}
+      className="focus:outline-none mx-auto flex w-full max-w-3xl flex-1 flex-col gap-6 px-4 py-8 sm:px-8 sm:py-12"
+    >
       <h1 className="text-2xl font-semibold sm:text-3xl">Drives</h1>
-      <Suspense fallback={<p className="text-zinc-500">Loading…</p>}>
+      <Suspense fallback={<p className="text-zinc-600 dark:text-zinc-400">Loading…</p>}>
         <Drives searchParams={searchParams} />
       </Suspense>
     </main>
@@ -96,7 +101,7 @@ async function Drives({ searchParams }: { searchParams: PageProps<"/student/driv
         <div className="flex gap-3">
           <button
             type="submit"
-            className="rounded bg-zinc-900 px-4 py-2 text-white hover:bg-zinc-700 dark:bg-zinc-100 dark:text-zinc-900"
+            className="rounded bg-zinc-900 px-4 py-2 text-white hover:bg-zinc-700 dark:hover:bg-zinc-300 dark:bg-zinc-100 dark:text-zinc-900"
           >
             Filter
           </button>

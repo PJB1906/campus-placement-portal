@@ -1,3 +1,4 @@
+import type { Metadata } from "next";
 import Link from "next/link";
 import { redirect } from "next/navigation";
 import { Suspense } from "react";
@@ -7,11 +8,17 @@ import { getPrisma } from "@/lib/db";
 import { listPersonas, ROLE_LABEL } from "@/lib/demo/world";
 
 // The heading is static; everything about the account reads the session, so it streams in.
+export const metadata: Metadata = { title: "Account" };
+
 export default function AccountPage() {
   return (
-    <main className="mx-auto flex w-full max-w-3xl flex-1 flex-col gap-4 px-4 py-12 sm:px-8">
+    <main
+      id="main"
+      tabIndex={-1}
+      className="focus:outline-none mx-auto flex w-full max-w-3xl flex-1 flex-col gap-4 px-4 py-8 sm:px-8 sm:py-12"
+    >
       <h1 className="text-2xl font-semibold sm:text-3xl">Your demo account</h1>
-      <Suspense fallback={<p className="text-zinc-500">Loading…</p>}>
+      <Suspense fallback={<p className="text-zinc-600 dark:text-zinc-400">Loading…</p>}>
         <AccountDetails />
       </Suspense>
     </main>
@@ -60,7 +67,7 @@ async function AccountDetails() {
         )}
         <button
           type="submit"
-          className="self-start rounded border border-zinc-400 px-4 py-2 hover:bg-zinc-100 dark:hover:bg-zinc-800"
+          className="self-start rounded border border-zinc-500 px-4 py-2 dark:border-zinc-400 hover:bg-zinc-100 dark:hover:bg-zinc-800"
         >
           Sign out
         </button>

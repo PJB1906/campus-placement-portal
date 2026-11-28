@@ -1,3 +1,4 @@
+import type { Metadata } from "next";
 import Link from "next/link";
 import { Suspense } from "react";
 import { DisplayNameForm } from "@/components/display-name-form";
@@ -7,11 +8,17 @@ import { requireActor } from "@/lib/auth/actor";
 import { getPrisma } from "@/lib/db";
 import { getStudentProfile } from "@/lib/demo/students";
 
+export const metadata: Metadata = { title: "Student profile" };
+
 export default function StudentPage() {
   return (
-    <main className="mx-auto flex w-full max-w-3xl flex-1 flex-col gap-6 px-4 py-12 sm:px-8">
+    <main
+      id="main"
+      tabIndex={-1}
+      className="focus:outline-none mx-auto flex w-full max-w-3xl flex-1 flex-col gap-6 px-4 py-8 sm:px-8 sm:py-12"
+    >
       <h1 className="text-2xl font-semibold sm:text-3xl">Student</h1>
-      <Suspense fallback={<p className="text-zinc-500">Loading…</p>}>
+      <Suspense fallback={<p className="text-zinc-600 dark:text-zinc-400">Loading…</p>}>
         <StudentHome />
       </Suspense>
     </main>
@@ -46,7 +53,7 @@ async function StudentHome() {
       <div className="flex flex-wrap items-center gap-4">
         <Link
           href="/student/drives"
-          className="rounded bg-zinc-900 px-4 py-2 text-white hover:bg-zinc-700 dark:bg-zinc-100 dark:text-zinc-900"
+          className="rounded bg-zinc-900 px-4 py-2 text-white hover:bg-zinc-700 dark:hover:bg-zinc-300 dark:bg-zinc-100 dark:text-zinc-900"
         >
           Find drives
         </Link>

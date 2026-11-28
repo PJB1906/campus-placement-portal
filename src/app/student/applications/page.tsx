@@ -1,3 +1,4 @@
+import type { Metadata } from "next";
 import Link from "next/link";
 import { Suspense } from "react";
 import { AreaHeader } from "@/components/area-header";
@@ -6,11 +7,17 @@ import { requireActor } from "@/lib/auth/actor";
 import { getPrisma } from "@/lib/db";
 import { listStudentApplications } from "@/lib/demo/student-applications";
 
+export const metadata: Metadata = { title: "Your applications" };
+
 export default function StudentApplicationsPage() {
   return (
-    <main className="mx-auto flex w-full max-w-3xl flex-1 flex-col gap-6 px-4 py-12 sm:px-8">
+    <main
+      id="main"
+      tabIndex={-1}
+      className="focus:outline-none mx-auto flex w-full max-w-3xl flex-1 flex-col gap-6 px-4 py-8 sm:px-8 sm:py-12"
+    >
       <h1 className="text-2xl font-semibold sm:text-3xl">Applications</h1>
-      <Suspense fallback={<p className="text-zinc-500">Loading…</p>}>
+      <Suspense fallback={<p className="text-zinc-600 dark:text-zinc-400">Loading…</p>}>
         <Applications />
       </Suspense>
     </main>
