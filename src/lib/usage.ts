@@ -34,6 +34,7 @@ const PAGES = [
   "/officer/drives",
   "/officer/reconciliation",
   "/officer/reports",
+  "/officer/usage",
   "/recruiter",
   "/recruiter/jobs/new",
   "/recruiter/jobs/[id]",
