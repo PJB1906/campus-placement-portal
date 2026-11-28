@@ -7,13 +7,14 @@ import { createOfficer, createRecruiter, createStudent, startDemo } from "./demo
 test("an officer sees the last 30 days of site usage, and what the counts do and don't cover", async ({ page }) => {
   await startDemo(page);
   await createOfficer(page);
-  await page.getByRole("link", { name: "Usage" }).click();
+  await page.getByRole("link", { name: "Usage", exact: true }).click();
   await expect(page).toHaveURL(/\/officer\/usage$/);
   await expect(page.getByRole("heading", { name: "Usage", level: 1 })).toBeVisible();
 
   const about = page.getByRole("region", { name: "About these counts" });
   await expect(about).toContainText("whole site");
   await expect(about).toContainText("not just your demo world");
+  await expect(about).toContainText("one-way hash of a random visit cookie");
   await expect(about).toContainText("Anyone can send page views");
   await expect(about).toContainText("India");
 

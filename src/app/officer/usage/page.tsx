@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { Suspense } from "react";
 import { AreaHeader } from "@/components/area-header";
+import { Bar } from "@/components/bar";
 import { requireActor } from "@/lib/auth/actor";
 import { getPrisma } from "@/lib/db";
 import { formatDate } from "@/lib/format";
@@ -20,15 +21,6 @@ export default function OfficerUsagePage() {
 const ROLE_LABEL = { STUDENT: "Students", RECRUITER: "Recruiters", OFFICER: "Placement officers" } as const;
 
 const events = (n: number) => (n === 1 ? "1 event" : `${n} events`);
-
-/** A plain bar: the number is always written beside it, so the bar only helps the eye. */
-function Bar({ share }: { share: number }) {
-  return (
-    <div aria-hidden="true" className="h-2 w-full rounded bg-zinc-200 dark:bg-zinc-800">
-      <div className="h-2 rounded bg-zinc-700 dark:bg-zinc-300" style={{ width: `${Math.round(share * 100)}%` }} />
-    </div>
-  );
-}
 
 async function Usage() {
   const actor = await requireActor("OFFICER");
@@ -52,7 +44,8 @@ async function Usage() {
         </h2>
         <p>
           These counts cover the whole site, every visitor&apos;s demo world together, not just your demo world. An
-          event holds only its name, the role in use, the page and the time. It never holds a name, an email or an id.
+          event holds only its name, the role in use, the page, the time and a one-way hash of a random visit cookie. It
+          never holds a name, an email or an id, and this page never shows the hash.
         </p>
         <p>
           Anyone can send page views, so treat the numbers as a demo, not as audited figures. Days are India&apos;s

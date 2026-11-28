@@ -3,8 +3,9 @@
  * rows on each visit. Nothing is stored.
  *
  * Events belong to no demo world, so every number counts the whole site (the one exception to D16).
- * That is safe because a row holds only an event name, a role, a route pattern and a time. The query
- * reads the usage table alone and never joins it to any other table.
+ * That is safe because a row holds only an event name, a role, a route pattern, a time and a one-way
+ * hash of a random visit cookie, and this query never selects the hash. It reads the usage table alone
+ * and never joins it to any other table.
  *
  * - Days are India's calendar days, as in the reports. India has no daylight saving, so a day always
  *   starts at the same fixed offset.
@@ -36,10 +37,10 @@ export type UsageReport = {
 };
 
 /** The window's India dates (YYYY-MM-DD), oldest first, ending today in India. */
-export function lastDays(now: Date, count = USAGE_WINDOW_DAYS): string[] {
+export function lastDays(now: Date): string[] {
   const [y, m, d] = dateInIndia(now).split("-").map(Number) as [number, number, number];
-  return Array.from({ length: count }, (_, i) =>
-    new Date(Date.UTC(y, m - 1, d - (count - 1 - i))).toISOString().slice(0, 10),
+  return Array.from({ length: USAGE_WINDOW_DAYS }, (_, i) =>
+    new Date(Date.UTC(y, m - 1, d - (USAGE_WINDOW_DAYS - 1 - i))).toISOString().slice(0, 10),
   );
 }
 
@@ -79,8 +80,10 @@ export async function usageReport(db: PrismaClient, actor: Actor, now = new Date
   if (!can(actor.role, "usage.view")) return null;
   const days = lastDays(now);
   const from = dayStart(days[0]!);
-  const [y, m, d] = days[days.length - 1]!.split("-").map(Number) as [number, number, number];
-  const until = dayStart(new Date(Date.UTC(y, m - 1, d + 1)).toISOString().slice(0, 10));
+  // 30 whole days after the first midnight; India has no daylight saving, so a day is always 24 hours.
+  const until = new Date(from.getTime() + USAGE_WINDOW_DAYS * 86_400_000);
+  // The bounds keep the query small. The day list is a second guard: rows for any other day are
+  // dropped when the rows are added up, so either one alone gives the same page.
   const rows = await db.$queryRaw<DbRow[]>`
     SELECT to_char("at" AT TIME ZONE 'Asia/Kolkata', 'YYYY-MM-DD') AS day,
            "role"::text AS role,

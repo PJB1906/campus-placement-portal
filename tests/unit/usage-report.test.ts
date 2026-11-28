@@ -130,21 +130,27 @@ describe("buildUsageReport", () => {
     expect(report.topRoutes).toEqual([]);
     expect(report.byDay.every((d) => d.events === 0)).toBe(true);
   });
-
-  it("returns only totals: no session hash and no id", () => {
-    const report = buildUsageReport([row("2026-11-28", "STUDENT", "/student", 1)], days);
-    expect(JSON.stringify(report)).not.toMatch(/hash|session|id"/i);
-  });
 });
 
-describe("usage dashboard source", () => {
-  const source = readFileSync("src/lib/usage-report.ts", "utf8");
+describe("usage dashboard query", () => {
+  // The code without its comments, so the words in a comment can't fail or pass these checks.
+  const code = readFileSync("src/lib/usage-report.ts", "utf8")
+    .replace(/\/\*[\s\S]*?\*\//g, "")
+    .replace(/^\s*\/\/.*$/gm, "");
+  const sql = /\$queryRaw<[^>]*>`([\s\S]*?)`/.exec(code)?.[1] ?? "";
 
-  it("never touches profiles, students or anyone's records (D22: events belong to no world)", () => {
-    expect(source).not.toMatch(/profile|student_detail|auth_user|session_hash|sessionHash/i);
+  it("is one tagged query on the usage table alone, with no join and no other table", () => {
+    expect(sql).not.toBe("");
+    expect(sql).not.toMatch(/\bjoin\b|\bunion\b|\bwith\b|\(\s*select\b/i);
+    expect([...sql.matchAll(/\bfrom\s+("?\w+"?)/gi)].map((m) => m[1])).toEqual(['"usage_event"']);
   });
 
-  it("sends the window as bound values, never inside the SQL text", () => {
-    expect(source).not.toMatch(/\$queryRawUnsafe|\$executeRawUnsafe/);
+  it("never selects the session hash, so it can't reach the page", () => {
+    expect(code).not.toMatch(/session_hash|sessionHash/i);
+  });
+
+  it("sends the window as two bound values, never inside the SQL text, and uses no unsafe query", () => {
+    expect(sql).toMatch(/"at" >= \$\{from\} AND "at" < \$\{until\}/);
+    expect(code).not.toMatch(/\$queryRawUnsafe|\$executeRawUnsafe|\$executeRaw\b/);
   });
 });
