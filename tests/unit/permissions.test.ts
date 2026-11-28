@@ -28,6 +28,7 @@ const EXPECTED: Record<ActionName, Role[]> = {
   "drive.setDate": [O],
   "drive.close": [O],
   "report.export": [O],
+  "usage.view": [O],
 };
 
 describe("permission matrix", () => {

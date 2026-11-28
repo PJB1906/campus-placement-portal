@@ -29,6 +29,8 @@ const PERMISSIONS = {
   "drive.close": ["OFFICER"],
   // Phase 6: reports
   "report.export": ["OFFICER"],
+  // Phase 7: usage dashboard
+  "usage.view": ["OFFICER"],
 } as const satisfies Record<string, readonly Role[]>;
 
 export type ActionName = keyof typeof PERMISSIONS;

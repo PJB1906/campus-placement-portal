@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { Suspense } from "react";
 import { AreaHeader } from "@/components/area-header";
+import { Bar } from "@/components/bar";
 import { requireActor } from "@/lib/auth/actor";
 import { getPrisma } from "@/lib/db";
 import { formatInr } from "@/lib/format";
@@ -18,15 +19,6 @@ export default function OfficerReportsPage() {
 }
 
 const students = (n: number) => (n === 1 ? "1 student" : `${n} students`);
-
-/** A plain bar: the number is always written beside it, so the bar only helps the eye. */
-function Bar({ share }: { share: number }) {
-  return (
-    <div aria-hidden="true" className="h-2 w-full rounded bg-zinc-200 dark:bg-zinc-800">
-      <div className="h-2 rounded bg-zinc-700 dark:bg-zinc-300" style={{ width: `${Math.round(share * 100)}%` }} />
-    </div>
-  );
-}
 
 async function Reports() {
   const actor = await requireActor("OFFICER");
