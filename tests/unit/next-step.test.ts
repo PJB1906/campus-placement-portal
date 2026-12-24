@@ -76,8 +76,13 @@ describe("the recruiter's next step", () => {
   });
 
   it("is the student's while an offer waits, and the officer's report once one is accepted", () => {
-    expect(step({ drives: ["APPROVED"], applications: { OFFERED: 1 } }).link?.href).toBe("/login/student");
-    expect(step({ drives: ["CLOSED"], applications: { ACCEPTED: 1 } }).link?.href).toBe("/login/officer");
+    // The titles count here: an open drive leads to the same login as a waiting offer.
+    const waiting = step({ drives: ["APPROVED"], applications: { OFFERED: 1 } });
+    expect(waiting.title).toBe("Your offer is waiting for the student's answer.");
+    expect(waiting.link?.href).toBe("/login/student");
+    const accepted = step({ drives: ["CLOSED"], applications: { ACCEPTED: 1 } });
+    expect(accepted.title).toBe("A student has accepted your offer.");
+    expect(accepted.link?.href).toBe("/login/officer");
   });
 });
 
