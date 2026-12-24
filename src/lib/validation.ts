@@ -54,7 +54,8 @@ export const EndDemoInput = z.object({
 });
 
 // Settings.
-export const DisplayNameUpdate = z.object({ fullName: DisplayNameInput });
+/** Every role has a name of its own, so the form says which role it is for. */
+export const DisplayNameUpdate = z.object({ role: RoleInput, fullName: DisplayNameInput });
 export const CollegeUpdate = z.object({ name: CollegeNameInput, city: CityInput });
 export const CompanyUpdate = z.object({ name: CompanyNameInput, industry: IndustryInput });
 

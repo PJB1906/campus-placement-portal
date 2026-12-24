@@ -170,8 +170,11 @@ export async function createStudent(
 export async function updateDisplayName(
   db: PrismaClient,
   actor: Actor,
-  input: { fullName: string },
+  input: { role: Role; fullName: string },
 ): Promise<ActionState> {
+  if (input.role !== actor.role) {
+    throw new DomainError("You have switched to another role since you opened this page. Reload it and try again.");
+  }
   await db.$transaction(async (tx) => {
     const { count } = await tx.profile.updateMany({
       where: { id: actor.profileId, authUserId: actor.authUserId },

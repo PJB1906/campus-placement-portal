@@ -28,7 +28,7 @@ async function StudentSettings() {
       <Panel title="Your profile" icon="cap" intro="Your branch and CGPA decide which drives you can apply to.">
         <StudentProfileForm detail={detail} locked={locked} />
       </Panel>
-      <DisplayNameForm fullName={actor.fullName} />
+      <DisplayNameForm role={actor.role} fullName={actor.fullName} />
     </Columns>
   );
 }

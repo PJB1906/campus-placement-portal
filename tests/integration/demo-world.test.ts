@@ -235,7 +235,7 @@ describe("actors and role-gated actions", () => {
       const result = await executeAction({
         name: "profile.updateName",
         schema: DisplayNameUpdate,
-        raw: { fullName: `Renamed ${role.toLowerCase()}` },
+        raw: { role, fullName: `Renamed ${role.toLowerCase()}` },
         actor,
         handler: (a, data) => updateDisplayName(prisma, a, data),
       });
@@ -243,6 +243,19 @@ describe("actors and role-gated actions", () => {
     }
     expect((await loadActor(prisma, alice, "STUDENT"))?.fullName).toBe("Renamed student");
     expect((await loadActor(prisma, bala, "OFFICER"))?.fullName).toBe("Other Officer");
+  });
+
+  it("refuses a name that was typed for another role than the one the visitor acts in now", async () => {
+    const officer = await loadActor(prisma, alice, "OFFICER");
+    const result = await executeAction({
+      name: "profile.updateName",
+      schema: DisplayNameUpdate,
+      raw: { role: "RECRUITER", fullName: "Another Recruiter" },
+      actor: officer,
+      handler: (a, data) => updateDisplayName(prisma, a, data),
+    });
+    expect(result).toEqual({ status: "error", message: expect.stringContaining("switched to another role") });
+    expect((await loadActor(prisma, alice, "OFFICER"))?.fullName).toBe(officer?.fullName);
   });
 });
 

@@ -51,7 +51,7 @@ async function RecruiterSettings() {
           </ActionForm>
         </Panel>
       )}
-      <DisplayNameForm fullName={actor.fullName} />
+      <DisplayNameForm role={actor.role} fullName={actor.fullName} />
     </Columns>
   );
 }

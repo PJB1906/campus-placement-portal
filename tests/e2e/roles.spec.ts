@@ -165,6 +165,22 @@ test("the officer can rename their college, and bad input is explained", async (
   );
 });
 
+test("a name saved from an old tab never lands on another role", async ({ page, context }) => {
+  await createOfficer(page);
+  await createRecruiter(page);
+  await page.goto("/recruiter/settings");
+  const form = page.getByRole("region", { name: "Your display name" });
+  await form.getByLabel("Display name").fill("Another Recruiter");
+  // In a second tab the visitor goes on as the officer.
+  const other = await context.newPage();
+  await switchTo(other, "officer");
+  const answer = page.waitForResponse((r) => r.request().method() === "POST" && r.status() === 200);
+  await form.getByRole("button", { name: "Save name" }).click();
+  await answer;
+  await other.reload();
+  await expect(other.getByTestId("logged-in-as")).toContainText("Test Officer");
+});
+
 test("a new display name shows at the top of the page at once", async ({ page }) => {
   await createOfficer(page);
   const who = page.getByTestId("logged-in-as").filter({ visible: true });

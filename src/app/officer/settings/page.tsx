@@ -45,7 +45,7 @@ async function OfficerSettings() {
           </ActionForm>
         </Panel>
       )}
-      <DisplayNameForm fullName={actor.fullName} />
+      <DisplayNameForm role={actor.role} fullName={actor.fullName} />
     </Columns>
   );
 }
