@@ -58,7 +58,8 @@ function Identity({ role, name }: { role: Role; name: string | null }) {
     <>
       <p
         data-testid={name === null ? undefined : "logged-in-as"}
-        className={`min-w-0 flex-1 text-sm lg:rounded-lg lg:bg-subtle lg:px-3 lg:py-2 ${place}`}
+        // At least 10rem beside the logo; where that doesn't fit, the links move to a line of their own.
+        className={`min-w-0 grow basis-40 text-sm lg:flex-none lg:rounded-lg lg:bg-subtle lg:px-3 lg:py-2 ${place}`}
       >
         <span className="text-muted">
           Logged in as {ROLE_LABEL[role]}

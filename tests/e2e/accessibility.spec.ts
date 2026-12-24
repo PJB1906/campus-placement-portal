@@ -4,6 +4,7 @@
 //  - axe rules (WCAG 2.0 to 2.2 A and AA, includes contrast, names, landmarks, heading order), in light and dark;
 //  - a title of its own;
 //  - no sideways scrolling at this project's width.
+// One test looks at every page in windows from 320px to 1400px wide, since a layout can break between two usual widths.
 // Phone-only tests check the 360px width, also with the text size doubled, and that tap targets are at least 44px tall.
 // Problems are collected and reported together, so one run shows everything that is wrong.
 // All names are synthetic.
@@ -107,6 +108,27 @@ async function overflowProblems(page: Page): Promise<string[]> {
   return o.scroll > o.client ? [`scrolls sideways: content ${o.scroll}px wide in a ${o.client}px window`] : [];
 }
 
+/** Words drawn on more than one line, because what holds them has become too narrow. A very long one may break. */
+async function brokenWordProblems(page: Page): Promise<string[]> {
+  return page.evaluate(() => {
+    const found = new Set<string>();
+    const texts = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT);
+    while (texts.nextNode()) {
+      const text = texts.currentNode as Text;
+      if (!text.parentElement!.checkVisibility({ visibilityProperty: true })) continue;
+      for (const { 0: word, index } of text.data.matchAll(/[\p{L}\p{N}]+/gu)) {
+        if (word.length > 20) continue;
+        const range = document.createRange();
+        range.setStart(text, index);
+        range.setEnd(text, index + word.length);
+        const lines = new Set([...range.getClientRects()].map((r) => r.top));
+        if (lines.size > 1) found.add(`"${word}" is broken in the middle`);
+      }
+    }
+    return [...found];
+  });
+}
+
 /**
  * WCAG 1.4.11: the edge of a text box, list or outlined button must stand out from what is behind it (the page, or
  * the card it sits on) by at least 3:1. Axe doesn't measure this. Colours are read through a canvas so any CSS colour
@@ -207,6 +229,25 @@ test("every page passes the accessibility rules in light and dark, has its own t
   expect(problems).toEqual([]);
 });
 
+test("no page scrolls sideways or breaks a word in the middle, however wide the window is", async ({ page }, info) => {
+  test.skip(info.project.name !== "laptop", "laptop only: the test sets every width itself");
+  test.setTimeout(180_000);
+  const targets = await buildWorld(page);
+  const usual = page.viewportSize()!;
+  const problems = await visitAll(page, targets, async () => {
+    const widths = new Map<string, number[]>();
+    for (let width = 320; width <= 1400; width += 40) {
+      await page.setViewportSize({ width, height: usual.height });
+      for (const problem of [...(await overflowProblems(page)), ...(await brokenWordProblems(page))]) {
+        widths.set(problem, [...(widths.get(problem) ?? []), width]);
+      }
+    }
+    await page.setViewportSize(usual);
+    return [...widths].map(([problem, at]) => `${problem} at ${at.join(", ")}px`);
+  });
+  expect(problems).toEqual([]);
+});
+
 test("an unknown job shows a friendly 404 page, not Next's default", async ({ page }) => {
   await createOfficer(page);
   await createRecruiter(page);
@@ -215,18 +256,21 @@ test("an unknown job shows a friendly 404 page, not Next's default", async ({ pa
   await page.goto("/recruiter/jobs/00000000-0000-4000-8000-000000000000");
   await expect(page.getByRole("heading", { level: 1, name: "Page not found" })).toBeVisible();
   await expect(page.getByRole("link", { name: "Go to the home page" })).toBeVisible();
+  // For the same reason the title is the job page's own (D23).
+  await expect(page).toHaveTitle("Job | Campus Placement Portal");
 });
 
 test("a keyboard user sees where focus is", async ({ page }) => {
   await page.goto("/");
+  // The first stop is the skip link, the second is one of the page's own.
   await page.keyboard.press("Tab");
-  // The first stop is one of the page's own controls, and its focus ring is drawn.
-  const ring = await page.evaluate(() => {
-    const el = document.activeElement as HTMLElement;
+  await page.keyboard.press("Tab");
+  const home = page.getByRole("banner").getByRole("link", { name: "Campus Placement Portal" });
+  await expect(home).toBeFocused();
+  const ring = await home.evaluate((el) => {
     const s = getComputedStyle(el);
-    return { tag: el.tagName, style: s.outlineStyle, width: Number.parseFloat(s.outlineWidth) };
+    return { style: s.outlineStyle, width: Number.parseFloat(s.outlineWidth) };
   });
-  expect(["A", "BUTTON"]).toContain(ring.tag);
   expect(ring.style).not.toBe("none");
   expect(ring.width).toBeGreaterThanOrEqual(2);
 });

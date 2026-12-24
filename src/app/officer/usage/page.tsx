@@ -1,5 +1,5 @@
 import type { Metadata } from "next";
-import { Suspense } from "react";
+import { Fragment, Suspense } from "react";
 import { DayChart } from "@/components/day-chart";
 import { Disclosure, Disclosures } from "@/components/disclosure";
 import { BarList, HeroFigure } from "@/components/figures";
@@ -98,7 +98,7 @@ async function Usage() {
               full={report.total}
               rows={report.topRoutes.map((r) => ({
                 key: r.route,
-                label: <code>{r.route}</code>,
+                label: <Route path={r.route} />,
                 amount: r.events,
                 value: events(r.events),
               }))}
@@ -121,5 +121,19 @@ async function Usage() {
         </div>
       </Section>
     </>
+  );
+}
+
+/** A page's address. Where it doesn't fit on one line, it goes on after a slash and not in the middle of a word. */
+function Route({ path }: { path: string }) {
+  return (
+    <code>
+      {path.split(/(?<=\/)/).map((part, i) => (
+        <Fragment key={i}>
+          {part}
+          <wbr />
+        </Fragment>
+      ))}
+    </code>
   );
 }
