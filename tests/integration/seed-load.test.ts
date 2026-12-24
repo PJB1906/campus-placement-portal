@@ -41,7 +41,7 @@ function figure(o: Partial<BenchmarkFigure>): BenchmarkFigure {
     sha256_of_source: SHA_A,
     page: 1,
     table_ref: "UG table",
-    verified_by: "agent",
+    verified_by: "extraction",
     flags: [],
     ...o,
   };
@@ -104,7 +104,7 @@ describe("loadRealData", () => {
       metric: "MEDIAN_SALARY_INR",
       value: 1_500_000,
       source_sha256: SHA_A,
-      verified_by: "agent",
+      verified_by: "extraction",
     });
   });
 

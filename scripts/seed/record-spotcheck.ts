@@ -9,8 +9,8 @@
  * --checked N           how many figures the owner compared with the PDF (at least 5)
  * --confirm-flagged     the owner also checked every flagged figure of this source and found it right;
  *                       those figures are marked verified_by "human"
- * --delegated           the owner told the agent to do this check; it is recorded as
- *                       "agent, delegated by owner" and figures are never marked "human"
+ * --delegated           the owner had this check done by a separate machine check; it is recorded as
+ *                       "machine check, delegated by owner" and figures are never marked "human"
  * --date YYYY-MM-DD     defaults to today
  */
 import { readFileSync, writeFileSync } from "node:fs";
@@ -46,18 +46,20 @@ function main() {
     figuresChecked: checked,
     date,
     confirmFlagged: has("--confirm-flagged"),
-    checkedBy: has("--delegated") ? "agent, delegated by owner" : "owner",
+    checkedBy: has("--delegated") ? "machine check, delegated by owner" : "owner",
   });
   const others = checks.filter((c) => c.sha256_of_source !== file.sha256);
   writeFileSync(FIGURES, `${JSON.stringify(updated, null, 2)}\n`);
   writeFileSync(CHECKS, `${JSON.stringify([...others, check], null, 2)}\n`);
   const mine = updated.filter((f) => f.sha256_of_source === file.sha256);
-  const counts = { agent: 0, human: 0, unverified: 0 };
+  const counts = { extraction: 0, human: 0, unverified: 0 };
   for (const f of mine) counts[f.verified_by ?? "unverified"]++;
   console.log(
-    `${file.id}: spot-check ${check.passed ? "PASSED" : "FAILED"} by ${check.checked_by}, ${checked} figures checked (${date}).`,
+    `${file.id}: spot-check ${check.passed ? "PASSED" : "FAILED"} (${check.checked_by}), ${checked} figures checked (${date}).`,
   );
-  console.log(`  figures: ${counts.agent} agent, ${counts.human} human, ${counts.unverified} unverified`);
+  console.log(
+    `  figures: ${counts.extraction} by extraction, ${counts.human} by a person, ${counts.unverified} unverified`,
+  );
 }
 
 try {

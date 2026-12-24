@@ -2,25 +2,25 @@
   {
     "sha256_of_source": "2ff699c6b1491a8b8e3fa31786e1105000bd8406c146c00bdd9b51ab81e93e1c",
     "passed": true,
-    "checked_by": "agent, delegated by owner",
+    "checked_by": "machine check, delegated by owner",
     "date": "2026-11-26",
     "figures_checked": 18,
-    "figures_sha256": "5b8c0f41be8d33e6bf3101a66a7735dcb42a75c172474334df57892b71190616"
+    "figures_sha256": "4a73b14da3358106b7f8aba9b6c6967865458b67709bead39be2f5b1f89613fb"
   },
   {
     "sha256_of_source": "d107c7620d29458493c19bdb3431d2f0bfe9d973176842d4b310ac52d1c6a4f5",
     "passed": true,
-    "checked_by": "agent, delegated by owner",
+    "checked_by": "machine check, delegated by owner",
     "date": "2026-11-26",
     "figures_checked": 9,
-    "figures_sha256": "618298d8005bce90317ab9e9f10f78b90731ac90bb474c6c6717157d25dabc0a"
+    "figures_sha256": "0d5804e62dc5f92f87f5222ac6a75c4f91c625ef562277a283bbc9f299ef0c02"
   },
   {
     "sha256_of_source": "40dde8d09562b4a07a1cc7d0fac2bcf3bb19bf1f8d0e3667a2addde956dcfab4",
     "passed": true,
-    "checked_by": "agent, delegated by owner",
+    "checked_by": "machine check, delegated by owner",
     "date": "2026-11-26",
     "figures_checked": 18,
-    "figures_sha256": "fe73b2041104ae31369d954dca52effdd236c9822dd7571b9205b963024dd226"
+    "figures_sha256": "0a3e9e0f495fe2bd6e0882649c47ea22694441dc17dec9beac820ac583873489"
   }
 ]

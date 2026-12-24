@@ -8,8 +8,8 @@ test("home page loads and says it is a demo with no real users", async ({ page }
 });
 
 test("the check of the live site finds nothing wrong with this build", async ({ baseURL }) => {
-  // The e2e database holds one made-up institute with three figures (scripts/e2e-db.ts).
-  const results = await checkLive(liveAddress(baseURL!), 3);
+  // The e2e database holds two made-up institutes with four figures between them (scripts/e2e-db.ts).
+  const results = await checkLive(liveAddress(baseURL!), 4);
   expect(results.filter((r) => r.problem !== null)).toEqual([]);
 });
 

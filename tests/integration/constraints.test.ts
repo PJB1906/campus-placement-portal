@@ -317,7 +317,7 @@ describe("0002_benchmark_figure constraints", () => {
     "a".repeat(64),
     1,
     "UG table",
-    "agent",
+    "extraction",
   ];
   let benchmarkCollege = "";
 

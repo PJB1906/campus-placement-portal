@@ -308,7 +308,7 @@ model BenchmarkFigure {
   sourceSha256 String          @map("source_sha256")
   page         Int
   tableRef     String          @map("table_ref")
-  // "agent" or "human" (see data/benchmarks.spotcheck.json for how each source was checked).
+  // "extraction" or "human" (see data/benchmarks.spotcheck.json for how each source was checked).
   verifiedBy   String          @map("verified_by")
   loadedAt     DateTime        @default(now()) @map("loaded_at") @db.Timestamptz(3)
 

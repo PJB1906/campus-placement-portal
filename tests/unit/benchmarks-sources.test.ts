@@ -1,7 +1,7 @@
 // The committed benchmark figures must point at the pinned NIRF files, and pass validation.
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
-import { validateBenchmarks, validateSpotChecks } from "../../scripts/seed/lib/benchmarks";
+import { loadableFigures, validateBenchmarks, validateSpotChecks } from "../../scripts/seed/lib/benchmarks";
 import { NIRF_FILES, nirfHost } from "../../scripts/seed/lib/sources";
 
 const figures = validateBenchmarks(JSON.parse(readFileSync("data/benchmarks.json", "utf8")));
@@ -63,5 +63,15 @@ describe("data/benchmarks.json", () => {
         NIRF_FILES.map((f) => f.sha256),
       ),
     ).not.toThrow();
+  });
+
+  it("passes the loading gate as committed, so every figure is still the one that was spot-checked", () => {
+    const checks = validateSpotChecks(
+      JSON.parse(readFileSync("data/benchmarks.spotcheck.json", "utf8")),
+      NIRF_FILES.map((f) => f.sha256),
+    );
+    const { load, blocked } = loadableFigures(figures, checks);
+    expect(blocked).toEqual([]);
+    expect(load).toHaveLength(45);
   });
 });

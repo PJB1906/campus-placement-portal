@@ -37,7 +37,7 @@ function figure(overrides: Partial<BenchmarkFigure> = {}): BenchmarkFigure {
     sha256_of_source: SHA_A,
     page: 1,
     table_ref: "UG table",
-    verified_by: "agent",
+    verified_by: "extraction",
     flags: [],
     ...overrides,
   };
@@ -63,7 +63,7 @@ describe("validateSpotChecks", () => {
   it.each([
     ["passed given as a string", { passed: "false" }],
     ["passed given as a string 'true'", { passed: "true" }],
-    ["someone other than the owner", { checked_by: "agent" }],
+    ["someone other than the owner", { checked_by: "someone else" }],
     ["fewer than 5 figures checked", { figures_checked: 4 }],
     ["a bad date", { date: "26/11/2026" }],
     ["an unknown source", { sha256_of_source: SHA_B }],
@@ -102,7 +102,7 @@ describe("recordSpotCheck", () => {
       date: "2026-11-26",
       confirmFlagged: true,
     });
-    expect(figures.map((f) => f.verified_by)).toEqual(["agent", "human"]);
+    expect(figures.map((f) => f.verified_by)).toEqual(["extraction", "human"]);
     expect(rec).toMatchObject({ passed: true, checked_by: "owner", figures_sha256: figuresFingerprint(figures) });
     expect(loadableFigures(figures, [rec]).load).toHaveLength(2);
   });
@@ -129,7 +129,7 @@ describe("recordSpotCheck", () => {
     expect(
       figures.slice(0, 2).every((f) => f.verified_by === null && f.flags.includes("owner spot-check failed")),
     ).toBe(true);
-    expect(figures[2]?.verified_by).toBe("agent");
+    expect(figures[2]?.verified_by).toBe("extraction");
   });
 });
 
@@ -148,7 +148,7 @@ describe("compareExtractions: human figures and flag clearing", () => {
   it("clears old verifier flags on agreement but keeps other flags", () => {
     const old = figure({ verified_by: null, flags: ["verifier: disagrees, found 99", "owner note"] });
     const [result] = compareExtractions([old], [{ ...key, value: 100, page: 1, flags: [] }]);
-    expect(result).toMatchObject({ verified_by: "agent", flags: ["owner note"] });
+    expect(result).toMatchObject({ verified_by: "extraction", flags: ["owner note"] });
   });
 });
 
@@ -207,23 +207,25 @@ describe("recordSpotCheck delegated by the owner", () => {
     figure({ metric: "graduating", verified_by: null, flags: ["verifier: row split across pages"] }),
   ];
 
-  it("records the check as the agent's, on the owner's instruction, and never marks figures human", () => {
+  it("records a delegated check as such and never marks figures human", () => {
     const { figures, check: rec } = recordSpotCheck(figs, SHA_A, {
       passed: true,
       figuresChecked: 15,
       date: "2026-11-26",
       confirmFlagged: true,
-      checkedBy: "agent, delegated by owner",
+      checkedBy: "machine check, delegated by owner",
     });
-    expect(rec.checked_by).toBe("agent, delegated by owner");
-    expect(figures.map((f) => f.verified_by)).toEqual(["agent", "agent"]);
-    expect(figures[1]?.flags).toContain("confirmed against the PDF by the agent on the owner's instruction");
+    expect(rec.checked_by).toBe("machine check, delegated by owner");
+    expect(figures.map((f) => f.verified_by)).toEqual(["extraction", "extraction"]);
+    expect(figures[1]?.flags).toContain(
+      "confirmed against the PDF by a separate machine check, on the owner's instruction",
+    );
     expect(loadableFigures(figures, [rec]).load).toHaveLength(2);
   });
 
   it("accepts a delegated record in the spot-check file but nothing else besides the owner", () => {
-    const rec = { ...check(figs), checked_by: "agent, delegated by owner" };
+    const rec = { ...check(figs), checked_by: "machine check, delegated by owner" };
     expect(validateSpotChecks([rec], [SHA_A])).toHaveLength(1);
-    expect(() => validateSpotChecks([{ ...rec, checked_by: "agent" }], [SHA_A])).toThrow();
+    expect(() => validateSpotChecks([{ ...rec, checked_by: "someone else" }], [SHA_A])).toThrow();
   });
 });

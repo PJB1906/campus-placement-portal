@@ -1,8 +1,8 @@
 /**
  * Compares data/benchmarks.json (first extraction) with data/benchmarks.verify.json (an independent
- * second extraction made from the PDFs without seeing the first). Figures that agree become verified_by "agent"; the rest stay unverified
- * and are flagged. Then prints the owner's spot-check list: every flagged figure plus a random sample
- * of at least 5 agreed figures per source, with page references.
+ * second extraction made from the PDFs without seeing the first). Figures that agree become verified_by
+ * "extraction"; the rest stay unverified and are flagged. Then prints the owner's spot-check list: every
+ * flagged figure plus a random sample of at least 5 agreed figures per source, with page references.
  *
  *   npm run benchmarks:compare
  */
