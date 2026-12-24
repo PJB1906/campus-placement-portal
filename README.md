@@ -18,10 +18,10 @@ Campus placements can end up in spreadsheets and email. That makes three things 
 
 ## Try it
 
-Choose **Log in to the demo** on the live site, then a role. Each role has its own login, and none asks for an email address or a password. Your first login starts a private demo that is empty at first, and you play all three roles in it yourself. **Switch role** at the top of each page takes you to another role, and **Log out** leaves the one you are in. Please use made-up names. The demo is deleted 30 days after you start it. On the **Account** page you can end it before that: nobody can get back into it then, but what you typed stays stored until the 30 days are over. Cloudflare's check on the login that starts a demo sees your network address; the app doesn't store it.
+Choose **Log in to the demo** on the live site, then a role. Each role has its own login, and none asks for an email address or a password. Your first login starts a private demo that is empty at first, and you play all three roles in it yourself. **Switch role**, next to your name, takes you to another role, and **Log out** leaves the one you are in. Each role's overview says what to do next, so you can follow that or the list below. Please use made-up names. The demo is deleted 30 days after you start it. On the **Account** page you can end it before that: nobody can get back into it then, but what you typed stays stored until the 30 days are over. Cloudflare's check on the login that starts a demo sees your network address; the app doesn't store it.
 
 1. **Placement officer:** log in, with a made-up college.
-2. **Recruiter:** log in, with a made-up company. Post a job, open it and request a drive at your college.
+2. **Recruiter:** log in, with a made-up company. Post a job and, on its page, request a drive at your college.
 3. **Placement officer:** open **Drive requests** and approve the drive. Students can't see it before that.
 4. **Student:** log in, fill in the profile, open **Find drives** and apply.
 5. **Recruiter:** open the job, shortlist the applicant, mark them as interviewed and make an offer.
