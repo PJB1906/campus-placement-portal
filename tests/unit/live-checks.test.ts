@@ -98,10 +98,16 @@ describe("checkLive", () => {
     expect(await failures({ ...healthySite(), [`${SITE}${path}`]: answer })).toEqual([check]);
   });
 
-  it("finds that plain http isn't sent on to https", async () => {
-    expect(await failures({ ...healthySite(), "http://demo.example.test/": { status: 200, body: "x" } })).toEqual([
-      "plain http",
-    ]);
+  it.each([
+    ["shows a page", { status: 200, body: "x" }],
+    ["moves visitors to another site", { status: 308, headers: { location: "https://elsewhere.example.test/" } }],
+  ])("finds that plain http %s", async (_fault, answer) => {
+    expect(await failures({ ...healthySite(), "http://demo.example.test/": answer })).toEqual(["plain http"]);
+  });
+
+  it("finds a closed page that sends visitors to another site", async () => {
+    const away = { status: 307, headers: { location: "http://localhost:3000/" } };
+    expect(await failures({ ...healthySite(), [`${SITE}/officer`]: away })).toEqual(["/officer is closed"]);
   });
 
   it.each(Object.keys(SECURITY_HEADERS))("finds a wrong %s header", async (header) => {
@@ -109,6 +115,15 @@ describe("checkLive", () => {
     site[`${SITE}/`] = { ...site[`${SITE}/`]!, headers: { [header]: "wrong" } };
     expect(await failures(site)).toEqual(["security headers"]);
   });
+
+  it.each(Object.keys(healthySite()).filter((url) => url.startsWith("https:")))(
+    "finds a security header missing on %s",
+    async (url) => {
+      const site = healthySite();
+      site[url] = { ...site[url]!, headers: { ...site[url]!.headers, "x-frame-options": "" } };
+      expect(await failures(site)).toEqual(["security headers"]);
+    },
+  );
 
   it("reports a page that doesn't answer, instead of stopping", async () => {
     const site = healthySite();

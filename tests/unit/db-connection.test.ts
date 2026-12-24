@@ -1,6 +1,7 @@
 import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+import { inspect } from "node:util";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { describeError, isLocalUrl, sslFor } from "../../scripts/lib/db-connection";
 import { parseVerifyQueries } from "../../scripts/lib/migrations";
@@ -100,9 +101,44 @@ describe("parseVerifyQueries safety", () => {
   });
 });
 
+// A certificate made for this test and used nowhere. Its key was thrown away when it was made.
+const CERT = `-----BEGIN CERTIFICATE-----
+MIIBnjCCAUOgAwIBAgIUKN7OOm0sHkH56MXsuSs944UB1scwCgYIKoZIzj0EAwIw
+IzEhMB8GA1UEAwwYTWFkZS11cCB0ZXN0IGNlcnRpZmljYXRlMCAXDTI2MTIyNDA3
+NTAxOVoYDzIxMjYxMTMwMDc1MDE5WjAjMSEwHwYDVQQDDBhNYWRlLXVwIHRlc3Qg
+Y2VydGlmaWNhdGUwWTATBgcqhkjOPQIBBggqhkjOPQMBBwNCAAT6jVifmE9PZAG2
+DhexVW9pgNJpahMbQeK2TrIbvQucV66LakaB32aIo93kuHYfLd0Jxo31tUBel1K3
+nU+B9//do1MwUTAdBgNVHQ4EFgQU7iZIMNnJRn2ZTlktWRNtiNzAQqkwHwYDVR0j
+BBgwFoAU7iZIMNnJRn2ZTlktWRNtiNzAQqkwDwYDVR0TAQH/BAUwAwEB/zAKBggq
+hkjOPQQDAgNJADBGAiEA32wu5oPK8M8E9qbkqQYyc65q/1F/rPxc3eukHSa3l8cC
+IQDvCQWDNV75B5t/pA4/4RpkVO+F0ZWqyn0XzLTd9yjfQw==
+-----END CERTIFICATE-----
+`;
+
+describe("a database URL that can't be read", () => {
+  // The standard error repeats the whole value, and a host writes errors to its log.
+  it.each([
+    ["in quotes", '"postgresql://user:made-up-password@db.remote.example.test:5432/db"'],
+    ["with # in the password", "postgresql://user:made-up#password@db.remote.example.test:5432/db"],
+    ["with / in the password", "postgresql://user:made-up/password@db.remote.example.test:5432/db"],
+    ["that is no URL at all", "made-up-password"],
+  ])("is refused without repeating any of it: one %s", (_what, url) => {
+    for (const read of [isLocalUrl, sslFor]) {
+      let error: unknown;
+      try {
+        read(url);
+      } catch (err) {
+        error = err;
+      }
+      expect(inspect(error)).toMatch(/database URL can't be read/);
+      // Everything the log would show: the message, the stack and any extra properties.
+      expect(inspect(error, { showHidden: true, depth: 5 })).not.toMatch(/made-up|remote\.example/);
+    }
+  });
+});
+
 describe("sslFor", () => {
   const REMOTE = "postgresql://u@db.remote.example.test:5432/db";
-  const CERT = "-----BEGIN CERTIFICATE-----\nbWFkZSB1cA==\n-----END CERTIFICATE-----\n";
 
   // Whatever this computer has set must not reach these tests.
   beforeEach(() => {
@@ -134,10 +170,21 @@ describe("sslFor", () => {
     expect(() => sslFor(REMOTE)).toThrow(/not both/);
   });
 
-  it("refuses text that is not a certificate, without repeating it", () => {
-    vi.stubEnv("DB_CA_CERT", "certs/pasted-by-mistake.crt");
-    expect(() => sslFor(REMOTE)).toThrow(/DB_CA_CERT is not a certificate/);
-    expect(() => sslFor(REMOTE)).not.toThrow(/pasted-by-mistake/);
+  it.each([
+    ["a file name", "certs/pasted-by-mistake.crt"],
+    ["a certificate without its line breaks", CERT.replaceAll("\n", " ")],
+    ["a certificate with its line breaks written out", CERT.replaceAll("\n", "\\n")],
+    ["a certificate in quotes", `"${CERT}"`],
+    ["a certificate that is cut off", CERT.slice(0, 200)],
+  ])("refuses %s as the certificate's text, without repeating it", (_what, text) => {
+    vi.stubEnv("DB_CA_CERT", text);
+    expect(() => sslFor(REMOTE)).toThrow(/^DB_CA_CERT is not a certificate/);
+    expect(() => sslFor(REMOTE)).not.toThrow(/pasted-by-mistake|BEGIN|MII/);
+  });
+
+  it("refuses a file that is not a certificate, and says it is the file", () => {
+    vi.stubEnv("DB_CA_CERT_PATH", "package.json");
+    expect(() => sslFor(REMOTE)).toThrow(/^The file in DB_CA_CERT_PATH is not a certificate/);
   });
 
   it("still checks certificates when none is given", () => {
