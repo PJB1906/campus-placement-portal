@@ -1,33 +1,30 @@
 import type { Metadata } from "next";
-import Link from "next/link";
 import { Suspense } from "react";
 import { createJobAction } from "@/app/actions/jobs";
-import { AreaHeader } from "@/components/area-header";
 import { JobForm } from "@/components/job-form";
+import { CARD, Loading, PageHeader } from "@/components/page-parts";
 import { requireActor } from "@/lib/auth/actor";
 
 export const metadata: Metadata = { title: "Post a job" };
 
 export default function NewJobPage() {
   return (
-    <main className="mx-auto flex w-full max-w-3xl flex-1 flex-col gap-6 px-4 py-8 sm:px-8 sm:py-12">
-      <h1 className="text-2xl font-semibold sm:text-3xl">Post a job</h1>
-      <Suspense fallback={<p className="text-zinc-600 dark:text-zinc-400">Loading…</p>}>
+    <>
+      <PageHeader title="Post a job">
+        Next, you can request a drive for it at a college. Its students can apply once the college approves.
+      </PageHeader>
+      <Suspense fallback={<Loading />}>
         <NewJob />
       </Suspense>
-    </main>
+    </>
   );
 }
 
 async function NewJob() {
-  const actor = await requireActor("RECRUITER");
+  await requireActor("RECRUITER");
   return (
-    <>
-      <AreaHeader actor={actor} />
-      <Link href="/recruiter" className="self-start underline">
-        Back to your jobs
-      </Link>
+    <div className={`${CARD} p-4 sm:p-6`}>
       <JobForm action={createJobAction} submitLabel="Post job" />
-    </>
+    </div>
   );
 }

@@ -6,101 +6,104 @@
  */
 import { approveDriveAction, closeDriveAction, rejectDriveAction, setDriveDateAction } from "@/app/actions/officer";
 import { ActionForm } from "@/components/action-form";
-import { DateField } from "@/components/fields";
+import { Disclosure, Disclosures } from "@/components/disclosure";
+import { Confirm, DateField } from "@/components/fields";
+import { JobDescription, JobFacts } from "@/components/job-facts";
+import { CARD, CardTop, type Fact } from "@/components/page-parts";
+import { DriveBadge } from "@/components/status-badge";
 import type { CollegeDriveView } from "@/lib/demo/officer-drives";
-import { DRIVE_STATUS_LABEL, formatBranches, formatDate, formatPackageRange } from "@/lib/format";
+import { formatDate } from "@/lib/format";
 import { addYear, todayInIndia } from "@/lib/validation";
 
 export function OfficerDriveCard({ drive: d }: { drive: CollegeDriveView }) {
   const name = `${d.title} at ${d.companyName}`;
   const today = todayInIndia();
-  const datable = d.status === "REQUESTED" || d.status === "APPROVED";
+  const requested = d.status === "REQUESTED";
+  const approved = d.status === "APPROVED";
+  const more: Fact[] = [
+    { icon: "inbox", name: "Requested on", value: `Requested on ${formatDate(d.requestedOn)}` },
+    { icon: "user", name: "Applicants", value: d.applicants === 1 ? "1 applicant" : `${d.applicants} applicants` },
+  ];
+  if (d.driveDate) more.push({ icon: "calendar", name: "Drive date", value: `Drive on ${formatDate(d.driveDate)}` });
 
   return (
-    <li className="flex flex-col gap-3 rounded border border-zinc-300 p-3 dark:border-zinc-700">
-      <div>
-        <h4 className="font-medium">{d.title}</h4>
-        <p className="text-sm text-zinc-700 dark:text-zinc-300">
-          {d.companyName} · {d.location} · {formatPackageRange(d.minPackage, d.maxPackage)}
-        </p>
-        <p className="text-sm text-zinc-700 dark:text-zinc-300">
-          Minimum CGPA {d.minCgpa > 0 ? d.minCgpa : "none"} · {formatBranches(d.branches)}
-        </p>
-        <p className="text-sm text-zinc-700 dark:text-zinc-300">
-          Requested on {formatDate(d.requestedOn)} · {d.applicants === 1 ? "1 applicant" : `${d.applicants} applicants`}
-          {d.driveDate && ` · Drive on ${formatDate(d.driveDate)}`}
-        </p>
-        {/* Announced when it changes: after a move the form that made it is gone or replaced. */}
-        <p aria-live="polite">
-          Status: <strong data-testid="drive-status">{DRIVE_STATUS_LABEL[d.status]}</strong>
-        </p>
-      </div>
+    <li className={`${CARD} flex flex-col gap-4 p-4 sm:p-5`}>
+      <CardTop title={d.title} status={<DriveBadge status={d.status} />}>
+        <JobFacts job={d} company={d.companyName} more={more} />
+      </CardTop>
 
-      {d.status === "REQUESTED" && (
-        <>
-          <ActionForm
-            action={approveDriveAction}
-            submitLabel="Approve"
-            pendingLabel="Approving…"
-            submitName={`Approve ${name}`}
-            fieldLabels={{ driveId: "Drive" }}
-          >
-            <input type="hidden" name="driveId" value={d.id} />
-            <p className="text-sm">Approving fixes this job&apos;s package range, minimum CGPA and branches.</p>
-          </ActionForm>
-          <ActionForm
-            action={rejectDriveAction}
-            submitLabel="Reject"
-            pendingLabel="Rejecting…"
-            submitName={`Reject ${name}`}
-            fieldLabels={{ driveId: "Drive", confirm: "Confirmation" }}
-          >
-            <input type="hidden" name="driveId" value={d.id} />
-            <label className="flex items-center gap-2 text-sm">
-              <input type="checkbox" name="confirm" required className="size-5" />
-              <span>Yes, reject this drive request. The recruiter can request it again.</span>
-            </label>
-          </ActionForm>
-        </>
-      )}
-
-      {datable && (
-        // Keyed by status only, so the form starts fresh after a move but keeps its "saved" message.
+      {requested && (
         <ActionForm
-          key={d.status}
-          action={setDriveDateAction}
-          submitLabel="Save date"
-          submitName={`Save date for ${name}`}
-          fieldLabels={{ driveId: "Drive", driveDate: "Drive date" }}
+          action={approveDriveAction}
+          submitLabel="Approve"
+          pendingLabel="Approving…"
+          submitName={`Approve ${name}`}
+          fieldLabels={{ driveId: "Drive" }}
         >
           <input type="hidden" name="driveId" value={d.id} />
-          <DateField
-            name="driveDate"
-            label="Drive date"
-            min={today}
-            max={addYear(today)}
-            defaultValue={d.driveDate ?? ""}
-            required={false}
-            hint="Within the next 12 months. Leave it empty to clear the date."
-          />
+          <p>Approving fixes this job&apos;s package range, minimum CGPA and branches.</p>
         </ActionForm>
       )}
 
-      {d.status === "APPROVED" && (
-        <ActionForm
-          action={closeDriveAction}
-          submitLabel="Close"
-          pendingLabel="Closing…"
-          submitName={`Close ${name}`}
-          fieldLabels={{ driveId: "Drive", confirm: "Confirmation" }}
-        >
-          <input type="hidden" name="driveId" value={d.id} />
-          <label className="flex items-center gap-2 text-sm">
-            <input type="checkbox" name="confirm" required className="size-5" />
-            <span>Yes, close this drive. Students can&apos;t apply any more; its applicants carry on.</span>
-          </label>
-        </ActionForm>
-      )}
+      <Disclosures>
+        <JobDescription about={name}>{d.description}</JobDescription>
+
+        {(requested || approved) && (
+          // Keyed by status only, so the form starts fresh after a move but keeps its "saved" message.
+          <Disclosure key={d.status} label={d.driveDate ? "Change the drive date" : "Set a drive date"} about={name}>
+            <ActionForm
+              action={setDriveDateAction}
+              submitLabel="Save date"
+              submitName={`Save date for ${name}`}
+              tone="secondary"
+              fieldLabels={{ driveId: "Drive", driveDate: "Drive date" }}
+            >
+              <input type="hidden" name="driveId" value={d.id} />
+              <DateField
+                name="driveDate"
+                label="Drive date"
+                min={today}
+                max={addYear(today)}
+                defaultValue={d.driveDate ?? ""}
+                required={false}
+                hint="Within the next 12 months. Leave it empty to clear the date."
+              />
+            </ActionForm>
+          </Disclosure>
+        )}
+
+        {requested && (
+          <Disclosure label="Reject" about={name}>
+            <ActionForm
+              action={rejectDriveAction}
+              submitLabel="Reject"
+              pendingLabel="Rejecting…"
+              submitName={`Reject ${name}`}
+              tone="danger"
+              fieldLabels={{ driveId: "Drive", confirm: "Confirmation" }}
+            >
+              <input type="hidden" name="driveId" value={d.id} />
+              <Confirm>Yes, reject this drive request. The recruiter can request it again.</Confirm>
+            </ActionForm>
+          </Disclosure>
+        )}
+
+        {approved && (
+          <Disclosure label="Close" about={name}>
+            <ActionForm
+              action={closeDriveAction}
+              submitLabel="Close"
+              pendingLabel="Closing…"
+              submitName={`Close ${name}`}
+              tone="danger"
+              fieldLabels={{ driveId: "Drive", confirm: "Confirmation" }}
+            >
+              <input type="hidden" name="driveId" value={d.id} />
+              <Confirm>Yes, close this drive. Students can&apos;t apply any more; its applicants carry on.</Confirm>
+            </ActionForm>
+          </Disclosure>
+        )}
+      </Disclosures>
     </li>
   );
 }

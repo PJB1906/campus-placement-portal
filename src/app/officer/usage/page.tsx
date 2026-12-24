@@ -1,121 +1,123 @@
 import type { Metadata } from "next";
-import Link from "next/link";
 import { Suspense } from "react";
-import { AreaHeader } from "@/components/area-header";
-import { Bar } from "@/components/bar";
+import { DayChart } from "@/components/day-chart";
+import { Disclosure, Disclosures } from "@/components/disclosure";
+import { BarList, HeroFigure } from "@/components/figures";
+import { CARD, Empty, Loading, PageHeader, Section } from "@/components/page-parts";
 import { requireActor } from "@/lib/auth/actor";
 import { getPrisma } from "@/lib/db";
-import { formatDate } from "@/lib/format";
+import { formatCount, formatDate } from "@/lib/format";
 import { TOP_ROUTES, USAGE_WINDOW_DAYS, usageReport } from "@/lib/usage-report";
 
 export const metadata: Metadata = { title: "Usage" };
 
 export default function OfficerUsagePage() {
   return (
-    <main className="mx-auto flex w-full max-w-3xl flex-1 flex-col gap-6 px-4 py-8 sm:px-8 sm:py-12">
-      <h1 className="text-2xl font-semibold sm:text-3xl">Usage</h1>
-      <Suspense fallback={<p className="text-zinc-600 dark:text-zinc-400">Loading…</p>}>
+    <>
+      <PageHeader title="Usage">How the whole site is used, every visitor&apos;s demo together.</PageHeader>
+      <Suspense fallback={<Loading />}>
         <Usage />
       </Suspense>
-    </main>
+    </>
   );
 }
 
 const ROLE_LABEL = { STUDENT: "Students", RECRUITER: "Recruiters", OFFICER: "Placement officers" } as const;
 
-const events = (n: number) => (n === 1 ? "1 event" : `${n} events`);
+const events = (n: number) => (n === 1 ? "1 event" : `${formatCount(n)} events`);
 
 async function Usage() {
   const actor = await requireActor("OFFICER");
   const report = await usageReport(getPrisma(), actor);
   if (!report) return null;
 
-  const busiestDay = Math.max(...report.byDay.map((d) => d.events), 1);
-  const busiestRole = Math.max(...report.byRole.map((r) => r.events), 1);
-  const busiestRoute = Math.max(...report.topRoutes.map((r) => r.events), 1);
-
   return (
     <>
-      <AreaHeader actor={actor} />
-      <Link href="/officer" className="self-start underline">
-        Back to your college
-      </Link>
+      <HeroFigure value={formatCount(report.total)} testId="usage-total">
+        {report.total === 1 ? "event" : "events"} in the last {USAGE_WINDOW_DAYS} days
+      </HeroFigure>
 
-      <section aria-labelledby="about-heading" className="flex flex-col gap-2 text-sm">
-        <h2 id="about-heading" className="text-lg font-semibold">
-          About these counts
-        </h2>
-        <p>
-          These counts cover the whole site, every visitor&apos;s demo world together, not just your demo world. An
-          event holds only its name, the role in use, the page, the time and a one-way hash of a random visit cookie. It
-          never holds a name, an email or an id, and this page never shows the hash.
-        </p>
-        <p>
-          Anyone can send page views, so treat the numbers as a demo, not as audited figures. Days are India&apos;s
-          calendar days. Worked out from the stored events each time you open this page.
-        </p>
-      </section>
+      <Section title="Events per day">
+        <div className={`${CARD} flex flex-col gap-6 p-4 sm:p-6`}>
+          <DayChart days={report.byDay.map((d) => ({ day: d.day, count: d.events })).reverse()} label={events} />
+          <Disclosures>
+            <Disclosure label="Show the days as a table">
+              <table className="w-full max-w-sm">
+                <thead className="text-left text-sm text-muted">
+                  <tr className="border-b border-border">
+                    <th scope="col" className="py-2 pr-4 font-medium">
+                      Day
+                    </th>
+                    <th scope="col" className="py-2 text-right font-medium">
+                      Events
+                    </th>
+                  </tr>
+                </thead>
+                <tbody className="tabular-nums">
+                  {report.byDay.map((d) => (
+                    <tr key={d.day} className="border-b border-border last:border-0">
+                      <td className="py-2 pr-4">{formatDate(d.day)}</td>
+                      <td className="py-2 text-right">{formatCount(d.events)}</td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </Disclosure>
+          </Disclosures>
+        </div>
+      </Section>
 
-      <p data-testid="usage-total" className="text-lg">
-        {events(report.total)} in the last {USAGE_WINDOW_DAYS} days
-      </p>
+      <Section title="Events per role">
+        <div className={`${CARD} p-4 sm:p-6`}>
+          <BarList
+            rows={report.byRole.map((r) => ({
+              key: r.role ?? "none",
+              label: r.role ? ROLE_LABEL[r.role] : "Not logged in",
+              amount: r.events,
+              value: events(r.events),
+            }))}
+          />
+        </div>
+      </Section>
 
-      <section aria-labelledby="per-day-heading" className="flex flex-col gap-3">
-        <h2 id="per-day-heading" className="text-lg font-semibold">
-          Events per day
-        </h2>
-        <ul className="flex flex-col gap-2">
-          {report.byDay.map((d) => (
-            <li key={d.day} className="flex flex-col gap-1">
-              <span>
-                {formatDate(d.day)}: {events(d.events)}
-              </span>
-              <Bar share={d.events / busiestDay} />
-            </li>
-          ))}
-        </ul>
-      </section>
-
-      <section aria-labelledby="per-role-heading" className="flex flex-col gap-3">
-        <h2 id="per-role-heading" className="text-lg font-semibold">
-          Events per role
-        </h2>
-        <ul className="flex flex-col gap-2">
-          {report.byRole.map((r) => (
-            <li key={r.role ?? "none"} className="flex flex-col gap-1">
-              <span>
-                {r.role ? ROLE_LABEL[r.role] : "No role chosen yet"}: {events(r.events)}
-              </span>
-              <Bar share={r.events / busiestRole} />
-            </li>
-          ))}
-        </ul>
-      </section>
-
-      <section aria-labelledby="routes-heading" className="flex flex-col gap-3">
-        <h2 id="routes-heading" className="text-lg font-semibold">
-          Top routes
-        </h2>
-        <p className="text-sm text-zinc-700 dark:text-zinc-300">
-          The {TOP_ROUTES} most visited pages. A page with an id in its address is shown as its pattern, for example{" "}
-          <span className="font-mono">/recruiter/jobs/[id]</span>; <span className="font-mono">other</span> is any page
-          not on the list.
-        </p>
+      <Section
+        title="Top routes"
+        intro={
+          <>
+            The {TOP_ROUTES} most visited pages. A page with an id in its address is shown as its pattern, for example{" "}
+            <code>/recruiter/jobs/[id]</code>; <code>other</code> is any page not on the list.
+          </>
+        }
+      >
         {report.topRoutes.length === 0 ? (
-          <p>No events recorded in the last {USAGE_WINDOW_DAYS} days.</p>
+          <Empty icon="pulse">No events recorded in the last {USAGE_WINDOW_DAYS} days.</Empty>
         ) : (
-          <ul className="flex flex-col gap-2">
-            {report.topRoutes.map((r) => (
-              <li key={r.route} className="flex flex-col gap-1">
-                <span>
-                  <span className="font-mono">{r.route}</span>: {events(r.events)}
-                </span>
-                <Bar share={r.events / busiestRoute} />
-              </li>
-            ))}
-          </ul>
+          <div className={`${CARD} p-4 sm:p-6`}>
+            <BarList
+              rows={report.topRoutes.map((r) => ({
+                key: r.route,
+                label: <code>{r.route}</code>,
+                amount: r.events,
+                value: events(r.events),
+              }))}
+            />
+          </div>
         )}
-      </section>
+      </Section>
+
+      <Section title="About these counts">
+        <div className="flex max-w-prose flex-col gap-3 text-muted">
+          <p>
+            These counts cover the whole site, every visitor&apos;s demo together, not just yours. An event holds only
+            its name, the role in use, the page, the time and a one-way hash of a random visit cookie. It never holds a
+            name, an email or an id, and this page never shows the hash.
+          </p>
+          <p>
+            Anyone can send page views, so treat the numbers as a demo, not as audited figures. Days are India&apos;s
+            calendar days. Worked out from the stored events each time you open this page.
+          </p>
+        </div>
+      </Section>
     </>
   );
 }

@@ -6,26 +6,30 @@ import { z } from "zod";
 import { deleteJobAction, requestDriveAction, updateJobAction } from "@/app/actions/jobs";
 import { ActionForm } from "@/components/action-form";
 import { ApplicantCard } from "@/components/applicant-card";
-import { AreaHeader } from "@/components/area-header";
-import { CheckboxGroup } from "@/components/fields";
+import { TEXT_LINK } from "@/components/button-style";
+import { Disclosure, Disclosures } from "@/components/disclosure";
+import { CheckboxGroup, Confirm } from "@/components/fields";
+import { Icon } from "@/components/icons";
+import { JobFacts } from "@/components/job-facts";
 import { JobForm } from "@/components/job-form";
+import { CARD, Empty, Loading, Notice, PageHeader, Section } from "@/components/page-parts";
+import { DriveBadge } from "@/components/status-badge";
 import { requireActor } from "@/lib/auth/actor";
+import { ROLE_LOGIN } from "@/lib/auth/routes";
 import { getPrisma } from "@/lib/db";
 import { listJobApplicants } from "@/lib/demo/applications";
 import { getCompanyJob } from "@/lib/demo/jobs";
 import { listWorldColleges } from "@/lib/demo/world";
-import { DRIVE_STATUS_LABEL, formatBranches, formatPackageRange } from "@/lib/format";
+import { formatDate } from "@/lib/format";
 import { addYear, todayInIndia } from "@/lib/validation";
 
 export const metadata: Metadata = { title: "Job" };
 
 export default function JobPage({ params }: PageProps<"/recruiter/jobs/[id]">) {
   return (
-    <main className="mx-auto flex w-full max-w-3xl flex-1 flex-col gap-6 px-4 py-8 sm:px-8 sm:py-12">
-      <Suspense fallback={<p className="text-zinc-600 dark:text-zinc-400">Loading…</p>}>
-        <Job params={params} />
-      </Suspense>
-    </main>
+    <Suspense fallback={<Loading />}>
+      <Job params={params} />
+    </Suspense>
   );
 }
 
@@ -37,8 +41,10 @@ async function Job({ params }: { params: PageProps<"/recruiter/jobs/[id]">["para
   // Only the recruiter's own job: another visitor's job id shows "not found".
   const job = await getCompanyJob(db, actor, id);
   if (!job) notFound();
-  const colleges = await listWorldColleges(db, actor.authUserId);
-  const applicants = (await listJobApplicants(db, actor, job.id)) ?? [];
+  const [colleges, applicants] = await Promise.all([
+    listWorldColleges(db, actor.authUserId),
+    listJobApplicants(db, actor, job.id),
+  ]);
   const today = todayInIndia();
   const openCollegeIds = new Set(
     job.drives.filter((d) => d.status === "REQUESTED" || d.status === "APPROVED").map((d) => d.collegeId),
@@ -47,64 +53,80 @@ async function Job({ params }: { params: PageProps<"/recruiter/jobs/[id]">["para
 
   return (
     <>
-      <h1 className="text-2xl font-semibold sm:text-3xl">{job.title}</h1>
-      <AreaHeader actor={actor} />
-      <Link href="/recruiter" className="self-start underline">
-        Back to your jobs
-      </Link>
-      <p className="text-zinc-700 dark:text-zinc-300">
-        {job.location} · {formatPackageRange(job.minPackage, job.maxPackage)} · Minimum CGPA{" "}
-        {job.minCgpa > 0 ? job.minCgpa : "none"} · {formatBranches(job.branches)}
-      </p>
+      <div className="flex flex-col gap-3">
+        <Link href="/recruiter" className={`flex items-center gap-2 self-start ${TEXT_LINK}`}>
+          <Icon name="back" className="size-4" />
+          Back to your jobs
+        </Link>
+        <PageHeader title={job.title} />
+        <JobFacts job={job} />
+      </div>
 
-      <section aria-labelledby="drives-heading" className="flex flex-col gap-3">
-        <h2 id="drives-heading" className="text-lg font-semibold">
-          Drives
-        </h2>
+      <Section title="Drives">
         {job.drives.length === 0 ? (
-          <p>No drives requested yet.</p>
+          <Empty icon="calendar">No drives requested yet.</Empty>
         ) : (
-          <ul className="flex flex-col gap-1" data-testid="drive-list">
+          <ul className="flex flex-col gap-3" data-testid="drive-list">
             {job.drives.map((d) => (
-              <li key={d.id}>
-                {d.collegeName}, {d.collegeCity}: <strong>{DRIVE_STATUS_LABEL[d.status]}</strong>
+              <li key={d.id} className={`${CARD} flex flex-col gap-1 p-4`}>
+                <span className="flex flex-wrap items-center justify-between gap-x-6 gap-y-2">
+                  <span className="min-w-0 font-medium">
+                    {d.collegeName}, {d.collegeCity}
+                    <span className="sr-only">: </span>
+                  </span>
+                  <DriveBadge status={d.status} />
+                </span>
+                {d.driveDate && <span className="text-sm text-muted">Drive on {formatDate(d.driveDate)}</span>}
               </li>
             ))}
           </ul>
         )}
         {job.drives.some((d) => d.status === "REQUESTED") && (
-          <p className="text-zinc-700 dark:text-zinc-300">
+          <Notice tone="info">
             Students can&apos;t see a requested drive until the college&apos;s placement officer approves it. In this
-            demo that is you: switch role to the officer and open Drive requests.
-          </p>
+            demo that is you:{" "}
+            <Link href={ROLE_LOGIN.OFFICER} className="inline underline underline-offset-4">
+              log in as officer
+            </Link>{" "}
+            and open Drive requests.
+          </Notice>
         )}
         {colleges.length === 0 ? (
-          <p className="text-zinc-700 dark:text-zinc-300">
-            To request a drive you need a college. Create one as a placement officer first.
-          </p>
+          <Notice tone="info">
+            To request a drive you need a college. Create one as a placement officer first:{" "}
+            <Link href={ROLE_LOGIN.OFFICER} className="inline underline underline-offset-4">
+              log in as officer
+            </Link>
+            .
+          </Notice>
         ) : requestable.length === 0 ? (
-          <p className="text-zinc-700 dark:text-zinc-300">Every college in your demo already has an open request.</p>
+          <p className="text-muted">Every college in your demo already has an open request.</p>
         ) : (
-          <ActionForm action={requestDriveAction} submitLabel="Request drive" fieldLabels={{ collegeIds: "Colleges" }}>
-            <input type="hidden" name="jobId" value={job.id} />
-            <CheckboxGroup
-              name="collegeIds"
-              legend="Request this job as a drive at"
-              options={requestable.map((c) => ({ value: c.id, label: `${c.name}, ${c.city}` }))}
-              hint="The college's placement officer approves or rejects each request."
-            />
-          </ActionForm>
+          <div className={`${CARD} p-4 sm:p-5`}>
+            <ActionForm
+              action={requestDriveAction}
+              submitLabel="Request drive"
+              pendingLabel="Requesting…"
+              tone={job.drives.length === 0 ? "primary" : "secondary"}
+              fieldLabels={{ collegeIds: "Colleges" }}
+            >
+              <input type="hidden" name="jobId" value={job.id} />
+              <CheckboxGroup
+                name="collegeIds"
+                legend="Request this job as a drive at"
+                options={requestable.map((c) => ({ value: c.id, label: `${c.name}, ${c.city}` }))}
+                hint="The college's placement officer approves or rejects each request."
+              />
+            </ActionForm>
+          </div>
         )}
-      </section>
+      </Section>
 
-      <section aria-labelledby="applicants-heading" className="flex flex-col gap-3">
-        <h2 id="applicants-heading" className="text-lg font-semibold">
-          Applicants
-        </h2>
-        {applicants.length === 0 ? (
-          <p>No applicants yet. Students can apply once a college approves a drive for this job.</p>
+      <Section title="Applicants">
+        {!applicants || applicants.length === 0 ? (
+          <Empty icon="user">No applicants yet. Students can apply once a college approves a drive for this job.</Empty>
         ) : (
-          <ul className="flex flex-col gap-3">
+          <ul className="flex flex-col gap-4">
             {applicants.map((a) => (
               <ApplicantCard
                 key={a.id}
@@ -115,28 +137,30 @@ async function Job({ params }: { params: PageProps<"/recruiter/jobs/[id]">["para
             ))}
           </ul>
         )}
-      </section>
+      </Section>
 
-      <section aria-labelledby="edit-heading" className="flex flex-col gap-3">
-        <h2 id="edit-heading" className="text-lg font-semibold">
-          Edit job
-        </h2>
-        <JobForm action={updateJobAction} submitLabel="Save job" job={job} />
-      </section>
-
-      {job.drives.length === 0 && (
-        <section aria-labelledby="delete-heading" className="flex flex-col gap-3">
-          <h2 id="delete-heading" className="text-lg font-semibold">
-            Delete job
-          </h2>
-          <ActionForm action={deleteJobAction} submitLabel="Delete job" fieldLabels={{ jobId: "Job" }}>
-            <input type="hidden" name="jobId" value={job.id} />
-            <p className="text-sm text-zinc-700 dark:text-zinc-300">
-              Only possible while the job has no drive requests.
-            </p>
-          </ActionForm>
-        </section>
-      )}
+      <Section title="Manage this job">
+        <Disclosures>
+          <Disclosure label="Edit job">
+            <JobForm action={updateJobAction} submitLabel="Save job" job={job} />
+          </Disclosure>
+          {job.drives.length === 0 && (
+            <Disclosure label="Delete job">
+              <ActionForm
+                action={deleteJobAction}
+                submitLabel="Delete job"
+                pendingLabel="Deleting…"
+                tone="danger"
+                fieldLabels={{ jobId: "Job", confirm: "Confirmation" }}
+              >
+                <input type="hidden" name="jobId" value={job.id} />
+                <p className="text-muted">Only possible while the job has no drive requests.</p>
+                <Confirm>Yes, delete this job. This can&apos;t be undone.</Confirm>
+              </ActionForm>
+            </Disclosure>
+          )}
+        </Disclosures>
+      </Section>
     </>
   );
 }

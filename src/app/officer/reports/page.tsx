@@ -1,9 +1,11 @@
 import type { Metadata } from "next";
-import Link from "next/link";
 import { Suspense } from "react";
-import { AreaHeader } from "@/components/area-header";
-import { Bar } from "@/components/bar";
+import { BUTTON } from "@/components/button-style";
+import { Bar, BarList, HeroFigure } from "@/components/figures";
+import { Icon } from "@/components/icons";
+import { CARD, Empty, Loading, PageHeader, Section } from "@/components/page-parts";
 import { requireActor } from "@/lib/auth/actor";
+import { BRANCH_LABEL, type Branch } from "@/lib/branches";
 import { getPrisma } from "@/lib/db";
 import { formatInr } from "@/lib/format";
 import { collegeReport, type PackageRow } from "@/lib/reports";
@@ -12,12 +14,15 @@ export const metadata: Metadata = { title: "Reports" };
 
 export default function OfficerReportsPage() {
   return (
-    <main className="mx-auto flex w-full max-w-3xl flex-1 flex-col gap-6 px-4 py-8 sm:px-8 sm:py-12">
-      <h1 className="text-2xl font-semibold sm:text-3xl">Reports</h1>
-      <Suspense fallback={<p className="text-zinc-600 dark:text-zinc-400">Loading…</p>}>
+    <>
+      <PageHeader title="Reports">
+        Worked out from your college&apos;s records each time you open this page. A student counts as placed once they
+        accept an offer.
+      </PageHeader>
+      <Suspense fallback={<Loading />}>
         <Reports />
       </Suspense>
-    </main>
+    </>
   );
 }
 
@@ -27,81 +32,86 @@ async function Reports() {
   const actor = await requireActor("OFFICER");
   const report = await collegeReport(getPrisma(), actor);
   if (!report) return null;
+  const byBranch = report.byBranch.map((r) => ({ ...r, group: BRANCH_LABEL[r.group as Branch] ?? r.group }));
 
   return (
     <>
-      <AreaHeader actor={actor} />
-      <div className="flex flex-wrap items-center gap-4">
-        <Link href="/officer" className="underline">
-          Back to your college
-        </Link>
-        {/* A plain link, not next/link: it downloads a file. */}
-        <a href="/officer/reports/export" download className="underline">
-          Download as CSV
-        </a>
-      </div>
-      <p className="text-sm text-zinc-700 dark:text-zinc-300">
-        Worked out from your college&apos;s records each time you open this page. A student counts as placed once they
-        accept an offer.
-      </p>
+      {/* A plain link, not next/link: it downloads a file. */}
+      <a href="/officer/reports/export" download className={`self-start ${BUTTON.secondary}`}>
+        <Icon name="download" />
+        Download as CSV
+      </a>
 
-      <section aria-labelledby="rate-heading" className="flex flex-col gap-3">
-        <h2 id="rate-heading" className="text-lg font-semibold">
-          Placement rate
-        </h2>
+      <Section title="Placement rate">
         {report.students === 0 ? (
-          <p>No students have registered at your college yet.</p>
+          <Empty icon="user">No students have registered at your college yet.</Empty>
         ) : (
-          <>
-            <p>
-              {report.placed} of {students(report.students)} placed ({report.rate}%)
-            </p>
-            <ul className="flex flex-col gap-2">
-              {report.byYear.map((r) => (
-                <li key={r.gradYear ?? "none"} className="flex flex-col gap-1">
-                  <span>
-                    {r.gradYear === null ? "Graduation year not given" : `Graduating ${r.gradYear}`}: {r.placed} of{" "}
-                    {students(r.registered)} placed ({r.rate}%)
-                  </span>
-                  <Bar share={r.rate / 100} />
-                </li>
-              ))}
-            </ul>
-          </>
+          <div className={`${CARD} flex flex-col gap-6 p-4 sm:p-6`}>
+            <HeroFigure value={`${report.rate}%`}>
+              {report.placed} of {students(report.students)} placed
+            </HeroFigure>
+            <BarList
+              full={100}
+              rows={report.byYear.map((r) => ({
+                key: String(r.gradYear),
+                label: (
+                  <>
+                    {r.gradYear === null ? "Graduation year not given" : `Graduating ${r.gradYear}`}{" "}
+                    <span className="text-sm text-muted">
+                      ({r.placed} of {students(r.registered)})
+                    </span>
+                  </>
+                ),
+                amount: r.rate,
+                value: `${r.rate}%`,
+              }))}
+            />
+          </div>
         )}
-      </section>
+      </Section>
 
-      <PackageSection heading="Packages by branch" rows={report.byBranch} />
-      <PackageSection heading="Packages by company" rows={report.byCompany} />
-      <PackageSection heading="Packages by drive" rows={report.byDrive} />
+      <Packages title="Packages by branch" rows={byBranch} />
+      <Packages title="Packages by company" rows={report.byCompany} />
+      <Packages title="Packages by drive" rows={report.byDrive} />
     </>
   );
 }
 
-function PackageSection({ heading, rows }: { heading: string; rows: PackageRow[] }) {
-  const id = heading.toLowerCase().replace(/\s+/g, "-");
-  const top = Math.max(...rows.map((r) => r.max), 1);
+/** Accepted offers in groups, in rupees a year. The bars compare the medians, so a single group has none. */
+function Packages({ title, rows }: { title: string; rows: PackageRow[] }) {
+  const highest = Math.max(...rows.map((r) => r.median));
   return (
-    <section aria-labelledby={id} className="flex flex-col gap-3">
-      <h2 id={id} className="text-lg font-semibold">
-        {heading}
-      </h2>
+    <Section title={title}>
       {rows.length === 0 ? (
-        <p>No accepted offers yet.</p>
+        <Empty icon="rupee">No accepted offers yet.</Empty>
       ) : (
-        <ul className="flex flex-col gap-3">
+        <ul className={`${CARD} divide-y divide-border`}>
           {rows.map((r) => (
-            <li key={r.key} className="flex flex-col gap-1">
-              <span className="font-medium">{r.group}</span>
-              <span className="text-sm text-zinc-700 dark:text-zinc-300">
-                {r.offers === 1 ? "1 accepted offer" : `${r.offers} accepted offers`} · Lowest {formatInr(r.min)} ·
-                Median {formatInr(r.median)} · Average {formatInr(r.mean)} · Highest {formatInr(r.max)} a year
-              </span>
-              <Bar share={r.median / top} />
+            <li key={r.key} className="flex flex-col gap-3 p-4 sm:p-5">
+              <div className="flex flex-wrap items-baseline justify-between gap-x-6 gap-y-1">
+                <h3 className="min-w-0 text-lg">{r.group}</h3>
+                <p className="text-sm text-muted">
+                  {r.offers === 1 ? "1 accepted offer" : `${r.offers} accepted offers`}
+                </p>
+              </div>
+              {rows.length > 1 && <Bar share={r.median / highest} />}
+              <dl className="grid grid-cols-2 gap-x-6 gap-y-3 sm:grid-cols-4">
+                {[
+                  { name: "Median", amount: r.median },
+                  { name: "Lowest", amount: r.min },
+                  { name: "Average", amount: r.mean },
+                  { name: "Highest", amount: r.max },
+                ].map((f) => (
+                  <div key={f.name}>
+                    <dt className="text-sm text-muted">{f.name}</dt>{" "}
+                    <dd className="font-semibold">{formatInr(f.amount)}</dd>
+                  </div>
+                ))}
+              </dl>
             </li>
           ))}
         </ul>
       )}
-    </section>
+    </Section>
   );
 }

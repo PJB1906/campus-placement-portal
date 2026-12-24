@@ -6,6 +6,7 @@
 import { saveStudentDetailAction } from "@/app/actions/students";
 import { ActionForm } from "@/components/action-form";
 import { NumberField, SelectField, TextField } from "@/components/fields";
+import { Fixed } from "@/components/page-parts";
 import { BRANCH_LABEL, BRANCHES, type Branch } from "@/lib/branches";
 import type { StudentDetailValues } from "@/lib/demo/students";
 import { gradYearRange } from "@/lib/validation";
@@ -20,17 +21,22 @@ export function StudentProfileForm({ detail, locked }: { detail: StudentDetailVa
   const fixed = locked && detail;
 
   return (
-    <ActionForm action={saveStudentDetailAction} submitLabel="Save profile" fieldLabels={LABELS}>
+    <ActionForm
+      action={saveStudentDetailAction}
+      submitLabel="Save profile"
+      // The first time, saving is the student's next step. Later another button is.
+      tone={detail ? "secondary" : "primary"}
+      fieldLabels={LABELS}
+    >
       {fixed ? (
-        <div className="flex flex-col gap-1 rounded border border-zinc-300 p-3 text-sm dark:border-zinc-700">
-          <p className="font-medium">Fixed because you have applied to a drive:</p>
+        <Fixed reason="Fixed because you have applied to a drive:">
           <p>Branch: {BRANCH_LABEL[detail.branch as Branch] ?? detail.branch}</p>
           <p>CGPA: {detail.cgpa}</p>
           <input type="hidden" name="branch" value={detail.branch} />
           <input type="hidden" name="cgpa" value={detail.cgpa} />
-        </div>
+        </Fixed>
       ) : (
-        <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+        <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
           <SelectField
             name="branch"
             label={LABELS.branch}

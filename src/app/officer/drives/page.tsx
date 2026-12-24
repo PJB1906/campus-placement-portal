@@ -1,8 +1,7 @@
 import type { Metadata } from "next";
-import Link from "next/link";
 import { Suspense } from "react";
-import { AreaHeader } from "@/components/area-header";
 import { OfficerDriveCard } from "@/components/officer-drive-card";
+import { Empty, Loading, PageHeader } from "@/components/page-parts";
 import type { DriveStatus } from "@/generated/prisma/enums";
 import { requireActor } from "@/lib/auth/actor";
 import { getPrisma } from "@/lib/db";
@@ -12,12 +11,14 @@ export const metadata: Metadata = { title: "Drive requests" };
 
 export default function OfficerDrivesPage() {
   return (
-    <main className="mx-auto flex w-full max-w-3xl flex-1 flex-col gap-6 px-4 py-8 sm:px-8 sm:py-12">
-      <h1 className="text-2xl font-semibold sm:text-3xl">Drives</h1>
-      <Suspense fallback={<p className="text-zinc-600 dark:text-zinc-400">Loading…</p>}>
+    <>
+      <PageHeader title="Drive requests">
+        Recruiters ask to hold a drive at your college. Its students see the ones you approve.
+      </PageHeader>
+      <Suspense fallback={<Loading />}>
         <Drives />
       </Suspense>
-    </main>
+    </>
   );
 }
 
@@ -30,39 +31,29 @@ const GROUPS: { heading: string; statuses: DriveStatus[] }[] = [
 async function Drives() {
   const actor = await requireActor("OFFICER");
   const drives = await listCollegeDrives(getPrisma(), actor);
-
   return (
-    <>
-      <AreaHeader actor={actor} />
-      <Link href="/officer" className="self-start underline">
-        Back to your college
-      </Link>
-      <section aria-labelledby="drives-heading" className="flex flex-col gap-4">
-        <h2 id="drives-heading" className="text-lg font-semibold">
-          Drive requests
-        </h2>
-        {drives.length === 0 ? (
-          <p>No drives have been requested at your college yet.</p>
-        ) : (
-          GROUPS.map((group) => (
-            <DriveGroup
-              key={group.heading}
-              heading={group.heading}
-              drives={drives.filter((d) => group.statuses.includes(d.status))}
-            />
-          ))
-        )}
-      </section>
-    </>
+    <section aria-label="Drive requests" className="flex flex-col gap-8">
+      {drives.length === 0 ? (
+        <Empty icon="inbox">No drives have been requested at your college yet.</Empty>
+      ) : (
+        GROUPS.map((group) => (
+          <DriveGroup
+            key={group.heading}
+            heading={group.heading}
+            drives={drives.filter((d) => group.statuses.includes(d.status))}
+          />
+        ))
+      )}
+    </section>
   );
 }
 
 function DriveGroup({ heading, drives }: { heading: string; drives: CollegeDriveView[] }) {
   if (drives.length === 0) return null;
   return (
-    <div className="flex flex-col gap-3">
-      <h3 className="font-semibold">{heading}</h3>
-      <ul className="flex flex-col gap-3">
+    <div className="flex flex-col gap-4">
+      <h2 className="text-xl">{heading}</h2>
+      <ul className="flex flex-col gap-4">
         {drives.map((d) => (
           <OfficerDriveCard key={d.id} drive={d} />
         ))}
