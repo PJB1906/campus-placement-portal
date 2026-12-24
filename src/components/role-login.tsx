@@ -12,42 +12,72 @@ import { Icon, ROLE_ICON } from "@/components/icons";
 import { LoginForm } from "@/components/login-form";
 import { NeedsJavaScript } from "@/components/needs-javascript";
 import { Loading } from "@/components/loading";
-import { CARD } from "@/components/page-parts";
-import { SitePage } from "@/components/site-page";
+import { PublicPage } from "@/components/public-page";
 import { SubmitButton } from "@/components/submit-button";
 import type { Role } from "@/generated/prisma/enums";
 import { claimedRole } from "@/lib/auth/actor";
-import { LOGIN, ROLE_HOME, ROLE_LOGIN } from "@/lib/auth/routes";
+import { ROLE_HOME, ROLE_LOGIN } from "@/lib/auth/routes";
 import { getViewer } from "@/lib/auth/viewer";
 import { turnstileSiteKey } from "@/lib/captcha";
 import { getPrisma } from "@/lib/db";
 import { listPersonas, listWorldColleges, type Persona } from "@/lib/demo/world";
-import { ROLE_LABEL, ROLE_TITLE } from "@/lib/roles";
+import { ROLE_ABOUT, ROLE_DOES, ROLE_LABEL, ROLE_ORDER, ROLE_TITLE } from "@/lib/roles";
 
 export function RoleLoginPage({ role }: { role: Role }) {
   return (
-    <SitePage>
-      <div className="mx-auto flex w-full max-w-lg flex-col gap-4">
-        <div className={CARD}>
-          <div className="flex items-center gap-4 rounded-t-[calc(var(--radius-xl)-1px)] bg-linear-to-r from-band to-band-warm px-5 py-5 sm:px-8">
-            <span className="flex size-12 shrink-0 items-center justify-center rounded-xl bg-card text-primary-strong">
-              <Icon name={ROLE_ICON[role]} className="size-7" />
-            </span>
-            <h1 className="text-2xl tracking-tight sm:text-3xl">{ROLE_TITLE[role]} login</h1>
+    <PublicPage>
+      <div className="flex flex-col items-center gap-6">
+        <RoleTabs current={role} />
+        <div className="grid w-full max-w-4xl overflow-hidden rounded-2xl border border-border bg-card shadow-lg lg:grid-cols-[2fr_3fr]">
+          <div className="flex flex-col gap-5 bg-brand p-5 text-on-brand sm:p-8">
+            <div className="flex items-center gap-4 lg:flex-col lg:items-start">
+              <span className="flex size-12 shrink-0 items-center justify-center rounded-xl bg-brand-raised">
+                <Icon name={ROLE_ICON[role]} className="size-7" />
+              </span>
+              <h1 className="text-2xl tracking-tight sm:text-3xl">{ROLE_TITLE[role]} login</h1>
+            </div>
+            <p>{ROLE_ABOUT[role]}</p>
+            {/* On a phone the form comes first. */}
+            <ul className="flex flex-col gap-2.5 max-lg:hidden">
+              {ROLE_DOES[role].map((move) => (
+                <li key={move} className="flex items-start gap-2.5">
+                  <Icon name="check" className="mt-0.5 size-5" />
+                  <span className="min-w-0">{move}</span>
+                </li>
+              ))}
+            </ul>
           </div>
-          <div className="flex flex-col gap-5 p-5 sm:p-8">
+          <div className="flex min-w-0 flex-col justify-center gap-5 p-5 sm:p-8">
             <NeedsJavaScript />
             <Suspense fallback={<Loading shape="form" />}>
               <RoleLogin role={role} />
             </Suspense>
           </div>
         </div>
-        <Link href={LOGIN} className={`inline-flex items-center gap-2 self-start ${TEXT_LINK}`}>
-          <Icon name="back" />
-          Choose another role
-        </Link>
       </div>
-    </SitePage>
+    </PublicPage>
+  );
+}
+
+/** Straight to the login of another role. */
+function RoleTabs({ current }: { current: Role }) {
+  return (
+    <nav aria-label="Roles">
+      <ul className="marked flex flex-wrap justify-center gap-1 rounded-xl border border-border bg-card p-1">
+        {ROLE_ORDER.map((role) => (
+          <li key={role}>
+            <Link
+              href={ROLE_LOGIN[role]}
+              aria-current={role === current ? "page" : undefined}
+              className="flex items-center gap-2 rounded-lg px-3 py-2 font-medium text-muted transition-colors duration-200 not-aria-[current]:hover:bg-subtle not-aria-[current]:hover:text-foreground aria-[current]:text-on-brand"
+            >
+              <Icon name={ROLE_ICON[role]} className="size-5 max-sm:hidden" />
+              {ROLE_TITLE[role]}
+            </Link>
+          </li>
+        ))}
+      </ul>
+    </nav>
   );
 }
 

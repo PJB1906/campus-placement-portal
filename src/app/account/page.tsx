@@ -8,7 +8,7 @@ import { ConfirmForm } from "@/components/confirm-form";
 import { Icon, ROLE_ICON } from "@/components/icons";
 import { Loading } from "@/components/loading";
 import { Columns, PageHeader, Panel } from "@/components/page-parts";
-import { SitePage } from "@/components/site-page";
+import { PublicPage } from "@/components/public-page";
 import { SubmitButton } from "@/components/submit-button";
 import { getActor } from "@/lib/auth/actor";
 import { LOGIN, ROLE_HOME } from "@/lib/auth/routes";
@@ -22,12 +22,12 @@ export const metadata: Metadata = { title: "Account" };
 // The heading is static; everything about the account reads the session, so it streams in.
 export default function AccountPage() {
   return (
-    <SitePage>
+    <PublicPage>
       <PageHeader title="Your demo account" />
       <Suspense fallback={<Loading shape="parts" />}>
         <AccountDetails />
       </Suspense>
-    </SitePage>
+    </PublicPage>
   );
 }
 

@@ -4,7 +4,7 @@ import { TEXT_LINK } from "@/components/button-style";
 import { Icon } from "@/components/icons";
 import { Loading } from "@/components/loading";
 import { CARD, Empty, PageHeader, Panel, Section } from "@/components/page-parts";
-import { SitePage } from "@/components/site-page";
+import { PublicPage } from "@/components/public-page";
 import { cohortSummary, listBenchmarks, safeLink, type BenchmarkYear } from "@/lib/benchmarks-view";
 import { getPrisma } from "@/lib/db";
 import { formatCount, formatInr } from "@/lib/format";
@@ -14,7 +14,7 @@ export const metadata: Metadata = { title: "Benchmarks" };
 /** Public and read only: real, sourced figures (D9, D14). Nothing here is simulated. */
 export default function BenchmarksPage() {
   return (
-    <SitePage>
+    <PublicPage>
       <PageHeader title="Benchmarks">
         Real placement figures, for comparison with the demo. Every figure shows the year it is for and links to the
         document it comes from. The demo&apos;s own colleges and records are made up and never appear here.
@@ -33,7 +33,7 @@ export default function BenchmarksPage() {
       <Suspense fallback={<Loading shape="panels" />}>
         <Figures />
       </Suspense>
-    </SitePage>
+    </PublicPage>
   );
 }
 

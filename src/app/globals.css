@@ -289,6 +289,34 @@ main:focus-visible {
     --place: 3;
   }
 
+  /* On a long public page, a part arrives when it is scrolled into sight, as far as the browser can do that. */
+  @supports (animation-timeline: view()) {
+    main > .on-sight {
+      animation: arrive linear both;
+      animation-timeline: view();
+      animation-range: entry 0% entry 35%;
+    }
+  }
+
+  /* A picture that is there twice, for light pages and for dark ones (AppPicture). */
+  .in-dark {
+    display: none;
+  }
+  :root[data-theme="dark"] .in-dark {
+    display: block;
+  }
+  :root[data-theme="dark"] .in-light {
+    display: none;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root:not([data-theme]) .in-dark {
+      display: block;
+    }
+    :root:not([data-theme]) .in-light {
+      display: none;
+    }
+  }
+
   /*
    * The marker of the open page in a menu is one box, pinned to that page's entry, so it glides along when another
    * page opens. A browser that can't pin it colours the entry itself.

@@ -7,6 +7,8 @@ const LOOK = {
   /** For a step that can't be undone: it asks in a window first, and there the other one takes the step. */
   danger: "border border-danger bg-card text-danger hover:bg-danger-soft active:opacity-80",
   dangerNow: "bg-danger text-card hover:opacity-90 active:opacity-80",
+  /** On the brand's colour. */
+  onBrand: "bg-on-brand text-brand hover:opacity-90 active:opacity-80",
 };
 
 const NORMAL = `${SHAPE} px-4 py-2`;
@@ -15,6 +17,7 @@ export const BUTTON = {
   secondary: `${NORMAL} ${LOOK.secondary}`,
   danger: `${NORMAL} ${LOOK.danger}`,
   dangerNow: `${NORMAL} ${LOOK.dangerNow}`,
+  onBrand: `${NORMAL} ${LOOK.onBrand}`,
 };
 
 /** A rare step among the parts that open on request (Disclosure), and as quiet as those are while closed. */
