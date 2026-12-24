@@ -8,10 +8,10 @@ describe("the order and the page in the address", () => {
   it("are the newest first and page 1 unless the address says otherwise", () => {
     expect(ApplicationListInput.parse({})).toEqual({ sort: "-applied", page: 1 });
     expect(ApplicationListInput.parse({ sort: "", page: "" })).toEqual({ sort: "-applied", page: 1 });
-    expect(ApplicationListInput.parse({ sort: "student", page: "3" })).toEqual({ sort: "student", page: 3 });
+    expect(ApplicationListInput.parse({ sort: "job", page: "3" })).toEqual({ sort: "job", page: 3 });
   });
 
-  it.each([{ sort: "fullName" }, { sort: "--applied" }, { page: "0" }, { page: "-1" }, { page: "1.5" }, { page: "x" }])(
+  it.each([{ sort: "student" }, { sort: "--applied" }, { page: "0" }, { page: "-1" }, { page: "1.5" }, { page: "x" }])(
     "fall back quietly from %o, so an old or mistyped link still shows the list",
     (raw) => {
       expect(ApplicationListInput.parse(raw)).toEqual({ sort: "-applied", page: 1 });
@@ -19,7 +19,7 @@ describe("the order and the page in the address", () => {
   );
 
   it("take the first of several values", () => {
-    expect(ApplicationListInput.parse({ sort: ["job", "cgpa"], page: ["2", "9"] })).toEqual({ sort: "job", page: 2 });
+    expect(ApplicationListInput.parse({ sort: ["job", "status"], page: ["2", "9"] })).toEqual({ sort: "job", page: 2 });
   });
 
   it("still refuse a filter that can't be used", () => {
@@ -29,13 +29,11 @@ describe("the order and the page in the address", () => {
 
 describe("a column's link", () => {
   it.each([
-    ["applied", "-student", "-applied"],
+    ["applied", "-job", "-applied"],
     ["applied", "-applied", "applied"],
     ["applied", "applied", "-applied"],
-    ["cgpa", "-applied", "-cgpa"],
-    ["cgpa", "-cgpa", "cgpa"],
-    ["student", "-applied", "student"],
-    ["student", "student", "-student"],
+    ["job", "-applied", "job"],
+    ["job", "job", "-job"],
     ["job", "-job", "job"],
     ["status", "-applied", "status"],
   ] as const)("on %s, with the list by %s, sorts by %s", (column, now, next) => {
@@ -48,8 +46,8 @@ describe("the address of a list", () => {
   it("names only what differs from the list as it opens", () => {
     expect(applicationsHref({})).toBe("/officer/applications");
     expect(applicationsHref({ sort: "-applied", page: 1 })).toBe("/officer/applications");
-    expect(applicationsHref({ status: "OFFERED", company: "Example & Labs", sort: "student", page: 2 })).toBe(
-      "/officer/applications?status=OFFERED&company=Example+%26+Labs&sort=student&page=2",
+    expect(applicationsHref({ status: "OFFERED", company: "Example & Labs", sort: "job", page: 2 })).toBe(
+      "/officer/applications?status=OFFERED&company=Example+%26+Labs&sort=job&page=2",
     );
   });
 });

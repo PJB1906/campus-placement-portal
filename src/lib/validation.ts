@@ -299,21 +299,13 @@ export const ApplicationFilters = z.object({
 export type ApplicationFilterValues = z.infer<typeof ApplicationFilters>;
 
 /** What the officer's list can be sorted by. A minus turns the order round: "-applied" shows the newest first. */
-export const APPLICATION_SORTS = [
-  "-applied",
-  "applied",
-  "student",
-  "-student",
-  "job",
-  "-job",
-  "-cgpa",
-  "cgpa",
-  "status",
-  "-status",
-] as const;
+export const APPLICATION_SORTS = ["-applied", "applied", "job", "-job", "status", "-status"] as const;
 export type ApplicationSort = (typeof APPLICATION_SORTS)[number];
 
-/** Everything the address of that list can say. An order or a page that doesn't exist is simply the usual one. */
+/**
+ * Everything the address of that list can say. An order that doesn't exist is quietly the usual one, and a page that is
+ * no number is the first.
+ */
 export const ApplicationListInput = ApplicationFilters.extend({
   sort: z.preprocess(firstValue, z.enum(APPLICATION_SORTS)).catch("-applied"),
   page: z.preprocess(firstValue, z.coerce.number().int().min(1).max(100_000)).catch(1),

@@ -3,7 +3,7 @@
  * moves on applications. Limited to the officer's own demo college and jobs in their own world (D16).
  */
 import type { Prisma, PrismaClient } from "@/generated/prisma/client";
-import type { ApplicationStatus, OfferStatus } from "@/generated/prisma/enums";
+import type { ApplicationStatus } from "@/generated/prisma/enums";
 import type { StatusCounts } from "@/lib/application-state";
 import type { Actor } from "@/lib/auth/action-core";
 import type { SortColumn } from "@/lib/application-list";
@@ -22,7 +22,7 @@ export type CollegeApplicationView = {
   status: ApplicationStatus;
   /** YYYY-MM-DD in India's calendar. */
   appliedOn: string;
-  offer: { offerPackage: number; status: OfferStatus } | null;
+  offer: { offerPackage: number } | null;
 };
 
 const insensitive = (value: string | undefined) =>
@@ -50,9 +50,7 @@ export async function countCollegeApplications(db: PrismaClient, actor: Actor): 
 
 const ORDER: Record<SortColumn, (order: Prisma.SortOrder) => Prisma.ApplicationOrderByWithRelationInput> = {
   applied: (order) => ({ appliedAt: order }),
-  student: (order) => ({ student: { fullName: order } }),
   job: (order) => ({ drive: { job: { title: order } } }),
-  cgpa: (order) => ({ student: { studentDetail: { cgpa: order } } }),
   // The database knows the statuses in the order of the stages.
   status: (order) => ({ status: order }),
 };
@@ -94,7 +92,7 @@ export async function listCollegeApplications(
       appliedAt: true,
       student: { select: { fullName: true, studentDetail: { select: { branch: true, cgpa: true } } } },
       drive: { select: { job: { select: { title: true, company: { select: { name: true } } } } } },
-      offer: { select: { package: true, status: true } },
+      offer: { select: { package: true } },
     },
     // The newest first among equals, and the id last, so that no application changes its page between two clicks.
     orderBy: [ORDER[column](sort.startsWith("-") ? "desc" : "asc"), { appliedAt: "desc" }, { id: "asc" }],
@@ -114,7 +112,7 @@ export async function listCollegeApplications(
       companyName: a.drive.job.company.name,
       status: a.status,
       appliedOn: dateInIndia(a.appliedAt),
-      offer: a.offer ? { offerPackage: a.offer.package.toNumber(), status: a.offer.status } : null,
+      offer: a.offer ? { offerPackage: a.offer.package.toNumber() } : null,
     })),
   };
 }

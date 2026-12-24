@@ -1,13 +1,11 @@
 /** The officer's list of applications: the addresses its links lead to, and the numbers of its pages. */
 import type { ApplicationFilterValues, ApplicationSort } from "@/lib/validation";
 
-export type SortColumn = "student" | "job" | "cgpa" | "applied" | "status";
+export type SortColumn = "job" | "applied" | "status";
 
-/** Where a click on a column starts: with the newest, the highest and the letter A. The next click turns it round. */
+/** Where a click on a column starts: with the letter A, the newest, the first stage. The next click turns it round. */
 const FIRST: Record<SortColumn, ApplicationSort> = {
-  student: "student",
   job: "job",
-  cgpa: "-cgpa",
   applied: "-applied",
   status: "status",
 };

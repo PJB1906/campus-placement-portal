@@ -87,7 +87,7 @@ describe("the college's applications", () => {
       companyName: "Example Labs",
       status: "ACCEPTED",
       appliedOn: today,
-      offer: { offerPackage: 800000, status: "ACCEPTED" },
+      offer: { offerPackage: 800000 },
     });
     expect(result.rows[0]).toMatchObject({ status: "APPLIED", offer: null });
   });
@@ -173,14 +173,24 @@ describe("the order", () => {
     // In the order of the stages: applied, shortlisted, accepted.
     ["status", ["Graduate Engineer", "Data Analyst", "Backend Engineer"]],
     ["-status", ["Backend Engineer", "Data Analyst", "Graduate Engineer"]],
-    // The same student for all three, so the newest come first.
-    ["student", ["Graduate Engineer", "Data Analyst", "Backend Engineer"]],
-    ["-cgpa", ["Graduate Engineer", "Data Analyst", "Backend Engineer"]],
   ] as const)("by %s", async (sort, titles) => {
     const { v } = await busyWorld();
     const { rows } = await listCollegeApplications(prisma, v.OFFICER, {}, { sort });
     expect(rows.map((r) => r.title)).toEqual(titles);
   });
+});
+
+it("puts the newest first among equals, whichever way the list is sorted", async () => {
+  const v = await student();
+  const older = await applied(v, "Graduate Engineer");
+  const newer = await applied(v, "Graduate Engineer");
+  for (const sort of ["job", "-job", "status", "-status"] as const) {
+    const { rows } = await listCollegeApplications(prisma, v.OFFICER, {}, { sort });
+    expect(
+      rows.map((r) => r.id),
+      sort,
+    ).toEqual([newer, older]);
+  }
 });
 
 describe("the pages", () => {

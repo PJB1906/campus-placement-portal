@@ -30,16 +30,12 @@ export default function OfficerApplicationsPage({ searchParams }: PageProps<"/of
   );
 }
 
-/** For a phone, where the headings of the table, which sort it, are out of sight. */
+/** For a narrow window, where the headings of the table, which sort it, are out of sight. */
 const SORT_LABEL: Record<ApplicationSort, string> = {
   "-applied": "Newest first",
   applied: "Oldest first",
-  student: "Student, A to Z",
-  "-student": "Student, Z to A",
   job: "Job, A to Z",
   "-job": "Job, Z to A",
-  "-cgpa": "Highest CGPA first",
-  cgpa: "Lowest CGPA first",
   status: "Status, first stage first",
   "-status": "Status, last stage first",
 };
@@ -55,6 +51,8 @@ async function Applications({ searchParams }: { searchParams: PageProps<"/office
     page: asked,
   });
   const first = (page - 1) * APPLICATIONS_A_PAGE + 1;
+  const count = total === 1 ? "1 application" : `${total} applications`;
+  const nothing = filtering ? "No applications match your filters." : "No applications at your college yet.";
 
   return (
     <>
@@ -63,6 +61,7 @@ async function Applications({ searchParams }: { searchParams: PageProps<"/office
         page="/officer/applications"
         current={{ ...filters, sort }}
         filtered={filtering || !parsed.success}
+        found={total === 0 ? nothing : count}
         problem={
           parsed.success
             ? null
@@ -95,7 +94,7 @@ async function Applications({ searchParams }: { searchParams: PageProps<"/office
         <Filter label="Job title">
           <input name="title" defaultValue={filters.title} maxLength={60} className={INPUT} />
         </Filter>
-        <Filter label="Sort by" className="flex sm:hidden">
+        <Filter label="Sort by" className="flex md:hidden">
           <Select name="sort" defaultValue={sort}>
             {Object.entries(SORT_LABEL).map(([value, label]) => (
               <option key={value} value={value}>
@@ -107,9 +106,7 @@ async function Applications({ searchParams }: { searchParams: PageProps<"/office
       </FilterBar>
 
       {total === 0 ? (
-        <Empty icon="checklist">
-          {filtering ? "No applications match your filters." : "No applications at your college yet."}
-        </Empty>
+        <Empty icon="checklist">{nothing}</Empty>
       ) : (
         <Panel
           title="Applications at your college"
@@ -118,7 +115,7 @@ async function Applications({ searchParams }: { searchParams: PageProps<"/office
           action={
             <p className="text-sm">
               {pages > 1 && `${first} to ${first + rows.length - 1} of `}
-              {total === 1 ? "1 application" : `${total} applications`}
+              {count}
             </p>
           }
         >

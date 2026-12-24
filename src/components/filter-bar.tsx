@@ -1,11 +1,14 @@
+"use client";
 /**
  * Filters in one row above a list. They are sent in the page's address, so a filtered list can be linked and reloaded.
- * Next's form changes the address without loading the whole page again.
+ * Next's form changes the address without loading the whole page again, so the page itself has to say what was found
+ * and where the keyboard goes on.
  */
 import Form from "next/form";
 import Link from "next/link";
-import type { ReactNode } from "react";
+import { useEffect, useRef, type ReactNode } from "react";
 import { BUTTON, TEXT_LINK } from "@/components/button-style";
+import { useFocusGoesOn } from "@/components/focus-goes-on";
 import { CARD, Notice } from "@/components/page-parts";
 import { SubmitButton } from "@/components/submit-button";
 
@@ -14,24 +17,36 @@ export function FilterBar({
   page,
   current,
   filtered,
+  found,
   problem,
   children,
 }: {
   label: string;
   /** The page with the list, without any filter. */
   page: string;
-  /** What the page's address asks for now. */
-  current: object;
+  /** What the page's address asks for now, by the names of the fields. */
+  current: Record<string, string | number | undefined>;
   /** Whether there is something to clear. */
   filtered: boolean;
+  /** What the list shows now, in words. A screen reader reads it out whenever it changes. */
+  found: string;
   problem: string | null;
   children: ReactNode;
 }) {
+  const form = useRef<HTMLFormElement>(null);
+
+  // The page stays in place when only its address changes, and a field uses its default value once. So after Back or
+  // "Clear filters" the fields are told what the address says.
+  useEffect(() => {
+    for (const field of form.current?.querySelectorAll("input, select") ?? []) {
+      const { name } = field as HTMLInputElement | HTMLSelectElement;
+      (field as HTMLInputElement | HTMLSelectElement).value = String(current[name] ?? "");
+    }
+  }, [current]);
+
   return (
-    // The page stays in place when only its filters change, and a field uses its default value once. The key makes new
-    // fields when the address changes, so they match the list again.
     <Form
-      key={JSON.stringify(current)}
+      ref={form}
       action={page}
       role="search"
       aria-label={label}
@@ -47,13 +62,23 @@ export function FilterBar({
         <SubmitButton icon="filter" className={BUTTON.secondary}>
           Filter
         </SubmitButton>
-        {filtered && (
-          <Link href={page} className={`py-2 ${TEXT_LINK}`}>
-            Clear filters
-          </Link>
-        )}
+        {filtered && <ClearFilters href={page} />}
       </div>
+      <p role="status" className="sr-only">
+        {found}
+      </p>
     </Form>
+  );
+}
+
+/** It goes away with the filters, so the keyboard goes on from the start of the page's content. */
+function ClearFilters({ href }: { href: string }) {
+  const link = useRef<HTMLAnchorElement>(null);
+  const done = useFocusGoesOn(link);
+  return (
+    <Link ref={link} href={href} onClick={done} className={`py-2 ${TEXT_LINK}`}>
+      Clear filters
+    </Link>
   );
 }
 

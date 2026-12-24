@@ -1,7 +1,7 @@
 /**
- * Applications as a table: the newest ones on an overview, and the officer's whole list, which can be sorted. On a phone
- * the cells of a row stand below each other. Safari has been known to forget that such a table is one, so the roles say
- * it again.
+ * Applications as a table: the newest ones on an overview, and the officer's whole list, which can be sorted and says
+ * more about each. In a narrow window the cells of a row stand below each other. Safari has been known to forget that
+ * such a table is one, so the roles say it again.
  */
 import Link from "next/link";
 import type { ReactNode } from "react";
@@ -31,9 +31,6 @@ export type ApplicationRow = {
 /** For the whole list: how it is sorted now, and the address that sorts it another way. */
 type Sorting = { now: ApplicationSort; href: (sort: ApplicationSort) => string };
 
-const CELL = "text-sm max-sm:order-1 sm:px-3";
-const OWN_LINE = "max-sm:w-full";
-
 export function ApplicationTable({
   rows,
   statusTestId,
@@ -43,25 +40,18 @@ export function ApplicationTable({
   statusTestId?: string;
   sorting?: Sorting;
 }) {
+  const wholeList = sorting !== undefined;
   const withStudent = rows.some((a) => a.studentName !== undefined);
   return (
-    <table role="table" className="w-full text-left max-sm:block">
+    <table role="table" className="w-full text-left max-md:block">
       {/* Dates and statuses stay on one line, so a long title is what gives way. */}
-      <thead role="rowgroup" className="text-sm whitespace-nowrap text-muted max-sm:sr-only">
+      <thead role="rowgroup" className="text-sm whitespace-nowrap text-muted max-md:sr-only">
         <tr role="row" className="border-b border-border">
           <Head column="job" sorting={sorting} className="pr-3 pl-6">
             Job
           </Head>
-          {withStudent && (
-            <Head column="student" sorting={sorting}>
-              Student
-            </Head>
-          )}
-          {sorting && (
-            <Head column="cgpa" sorting={sorting}>
-              CGPA
-            </Head>
-          )}
+          {/* It can't be sorted by: a demo has one student, so nothing would move. */}
+          {withStudent && <Head>Student</Head>}
           <Head column="applied" sorting={sorting}>
             Applied
           </Head>
@@ -70,48 +60,43 @@ export function ApplicationTable({
           </Head>
         </tr>
       </thead>
-      <tbody role="rowgroup" className="divide-y divide-border max-sm:block">
+      <tbody role="rowgroup" className="divide-y divide-border max-md:block">
         {rows.map((a) => (
           <tr
             key={a.id}
             role="row"
-            className="transition-colors duration-150 hover:bg-background max-sm:flex max-sm:flex-wrap max-sm:justify-between max-sm:gap-x-4 max-sm:px-4 max-sm:py-3"
+            className="transition-colors duration-150 hover:bg-background max-md:flex max-md:flex-wrap max-md:justify-between max-md:gap-x-4 max-md:px-4 max-md:py-3 sm:max-md:px-6"
           >
             <th
               role="rowheader"
               scope="row"
-              className="font-normal max-sm:flex-1 max-sm:basis-32 sm:py-3 sm:pr-3 sm:pl-6"
+              className="font-normal max-md:flex-1 max-md:basis-32 md:py-3 md:pr-3 md:pl-6"
             >
               <span className="block font-semibold">{a.title}</span>{" "}
               <span className="block text-sm text-muted">{a.companyName}</span>
             </th>
             {withStudent && (
-              <td role="cell" className={`${CELL} ${OWN_LINE} sm:min-w-36`}>
+              <td role="cell" className="text-sm max-md:order-1 max-md:w-full md:min-w-36 md:px-3">
                 {a.studentName}
-                {sorting && (
+                {wholeList && (
                   <>
-                    <span className="sm:hidden">, </span>
-                    <span className="text-muted sm:block">
-                      {a.branch ? (BRANCH_LABEL[a.branch as Branch] ?? a.branch) : "No branch"}
+                    <span className="md:hidden">, </span>
+                    <span className="text-muted md:block">
+                      {a.branch ? (BRANCH_LABEL[a.branch as Branch] ?? a.branch) : "No branch"}, CGPA{" "}
+                      {a.cgpa ?? "not given"}
                     </span>
                   </>
                 )}
               </td>
             )}
-            {sorting && (
-              <td role="cell" className={CELL}>
-                {/* The headings are out of sight on a phone. */}
-                <span className="text-muted sm:hidden">CGPA </span>
-                {a.cgpa ?? "not given"}
-              </td>
-            )}
-            <td role="cell" className={`${CELL} ${sorting ? "" : OWN_LINE} text-muted sm:whitespace-nowrap`}>
-              <span className="sm:hidden">Applied on </span>
+            <td role="cell" className="text-sm text-muted max-md:order-1 max-md:w-full md:px-3 md:whitespace-nowrap">
+              {/* Its heading is out of sight in a narrow window. */}
+              <span className="md:hidden">Applied on </span>
               {formatDate(a.appliedOn)}
             </td>
-            <td role="cell" className="sm:pr-6 sm:pl-3 sm:whitespace-nowrap">
+            <td role="cell" className="md:pr-6 md:pl-3 md:whitespace-nowrap">
               <ApplicationBadge status={a.status} testId={statusTestId} />
-              {sorting && a.offer && (
+              {wholeList && a.offer && (
                 <>
                   {" "}
                   <span className="mt-1 block text-sm text-muted">{formatInr(a.offer.offerPackage)} a year</span>
@@ -125,37 +110,42 @@ export function ApplicationTable({
   );
 }
 
-/** A column's heading. Where the list can be sorted, it is a link, and shows if the list is sorted by it. */
+/** A column's heading. Where the list can be sorted by it, it is a link, and shows if that is how it is sorted now. */
 function Head({
   column,
   sorting,
   className = "px-3",
   children,
 }: {
-  column: SortColumn;
-  sorting: Sorting | undefined;
+  column?: SortColumn;
+  sorting?: Sorting;
   className?: string;
   children: ReactNode;
 }) {
-  const sorted = sorting?.now === column ? "ascending" : sorting?.now === `-${column}` ? "descending" : undefined;
+  if (!column || !sorting) {
+    return (
+      <th role="columnheader" scope="col" className={`py-2 font-medium ${className}`}>
+        {children}
+      </th>
+    );
+  }
+  const sorted = sorting.now === column ? "ascending" : sorting.now === `-${column}` ? "descending" : undefined;
   return (
     <th role="columnheader" scope="col" aria-sort={sorted} className={`py-2 font-medium ${className}`}>
-      {sorting ? (
-        <Link
-          href={sorting.href(nextSort(column, sorting.now))}
-          scroll={false}
-          className={`group -mx-2 inline-flex items-center gap-1 rounded-md px-2 py-1 transition-colors duration-150 hover:bg-subtle hover:text-foreground ${sorted ? "text-foreground" : ""}`}
-        >
-          <span className="sr-only">Sort by </span>
-          {children}
-          <Icon
-            name="chevron"
-            className={`size-3.5 transition-[rotate,opacity] duration-200 ${sorted === "ascending" ? "-rotate-90" : "rotate-90"} ${sorted ? "" : "opacity-30 group-hover:opacity-70 group-focus-visible:opacity-70"}`}
-          />
-        </Link>
-      ) : (
-        children
-      )}
+      <Link
+        href={sorting.href(nextSort(column, sorting.now))}
+        scroll={false}
+        className={`group -mx-2 inline-flex items-center gap-1 rounded-md px-2 py-1 transition-colors duration-150 hover:bg-subtle hover:text-foreground max-md:hidden ${sorted ? "text-foreground" : ""}`}
+      >
+        <span className="sr-only">Sort by </span>
+        {children}
+        <Icon
+          name="chevron"
+          className={`size-3.5 transition-[rotate,opacity] duration-200 ${sorted === "ascending" ? "-rotate-90" : "rotate-90"} ${sorted ? "" : "opacity-30 group-hover:opacity-70 group-focus-visible:opacity-70"}`}
+        />
+      </Link>
+      {/* In a narrow window the headings are only read out. A link would lead the keyboard to something unseen. */}
+      <span className="md:hidden">{children}</span>
     </th>
   );
 }
