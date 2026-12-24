@@ -9,7 +9,7 @@ import { execFileSync } from "node:child_process";
 import { readFileSync } from "node:fs";
 import { linesWithEmails } from "./lib/email-check";
 
-const NOT_READ = /\.(png|ico)$|^package-lock\.json$/;
+const NOT_READ = /\.(png|ico|jpg|webp)$|^package-lock\.json$/;
 /** A NUL, or the character that stands for bytes that aren't UTF-8. */
 const NOT_TEXT = /[\0\uFFFD]/;
 
