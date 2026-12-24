@@ -22,7 +22,10 @@ test("anyone can open the Benchmarks page from the home page, without signing in
   await expect(institute).toContainText("Graduating year 2023-24");
   await expect(institute).toContainText("Graduating: 400 · Placed: 300 · Median salary: ₹12,00,000 a year");
   await expect(institute).toContainText("page 3, UG 4-year: placement table");
+  // Every figure of this made-up institute is marked as checked by a person, so the page says so.
+  await expect(institute).toContainText("Also checked against the sources by a person.");
 
+  // The page shows a single cohort, and the made-up one is the only one in the e2e database.
   const cohort = page.getByRole("region", { name: "Anonymised dataset cohort" });
   await expect(cohort).toContainText("so no college is named");
   await expect(cohort).toContainText("1 of 2 records placed (50%); median salary of those placed ₹3,00,000 a year");

@@ -87,7 +87,8 @@ test("a page-view report from another site, or without a usage cookie, is ignore
   expect(fresh.value).not.toBe(cookie.value);
 
   // Last, a report that is fine, from the first session. Once it is stored, the two sent before it have
-  // had their chance too, and neither was: only the page load and this one are there.
+  // had their chance too, and neither is under this session or the fresh one. That a report without a
+  // cookie isn't stored under some other session is checked in tests/integration/usage.test.ts.
   await context.addCookies([cookie]);
   const fine = await page.request.post("/usage/page-view", { data: { path: "/account" }, headers: { origin } });
   expect(fine.status()).toBe(204);

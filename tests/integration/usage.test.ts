@@ -2,8 +2,9 @@
 // rules on the usage_event table. The last block is Phase 7's "done when": the real apply, approve and
 // accept actions run, and then neither the usage_event rows nor the captured log output may hold a
 // name, an email, a profile id, the visitor's auth user id or the raw session cookie.
-// Only the request plumbing is replaced (getActor, getPrisma, refresh, cookies, after, redirect).
+// Only the request plumbing is replaced (getActor, getViewer, getPrisma, refresh, cookies, after, redirect).
 // All data is synthetic.
+import { NextRequest } from "next/server";
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import type { PrismaClient } from "@/generated/prisma/client";
 import { createPrismaClient } from "@/lib/db";
@@ -19,6 +20,7 @@ const current = vi.hoisted(() => ({
   pending: [] as Promise<unknown>[],
 }));
 vi.mock("@/lib/auth/actor", () => ({ getActor: async () => current.actor }));
+vi.mock("@/lib/auth/viewer", () => ({ getViewer: async () => null }));
 vi.mock("@/lib/db", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@/lib/db")>()),
   getPrisma: () => current.prisma,
@@ -47,6 +49,7 @@ const { changeStage, makeOffer } = await import("@/lib/demo/applications");
 const { saveStudentDetail } = await import("@/lib/demo/students");
 const studentActions = await import("@/app/actions/students");
 const officerActions = await import("@/app/actions/officer");
+const { POST } = await import("@/app/usage/page-view/route");
 
 let db: ThrowawayDatabase;
 let prisma: PrismaClient;
@@ -102,6 +105,49 @@ beforeEach(async () => {
 });
 
 afterEach(settle);
+
+// Each case looks at the whole table, so a report stored under some made-up session would show too. The first
+// case does store a row: the others can't pass just because nothing ever reaches the table here.
+describe("a page-view report", () => {
+  const SITE = "http://localhost:3100";
+  const BODY = JSON.stringify({ path: "/student" });
+
+  async function send(origin: string, cookie: string | undefined, body: string): Promise<number> {
+    current.cookie = cookie;
+    const request = new NextRequest(`${SITE}/usage/page-view`, { method: "POST", headers: { origin }, body });
+    const response = await POST(request);
+    await settle();
+    return response.status;
+  }
+
+  it("is stored once, under its cookie's hash", async () => {
+    const cookie = newSessionValue();
+    expect(await send(SITE, cookie, BODY)).toBe(204);
+    expect(await prisma.usageEvent.findMany()).toEqual([
+      expect.objectContaining({
+        eventName: "page_view",
+        role: null,
+        route: "/student",
+        sessionHash: hashSession(cookie),
+      }),
+    ]);
+  });
+
+  it.each([
+    { why: "has no usage cookie", origin: SITE, cookie: undefined, body: BODY },
+    { why: "has a cookie the proxy couldn't have set", origin: SITE, cookie: "guessed", body: BODY },
+    { why: "comes from another site", origin: "https://elsewhere.example.test", cookie: newSessionValue(), body: BODY },
+    {
+      why: "is over 1 KB",
+      origin: SITE,
+      cookie: newSessionValue(),
+      body: JSON.stringify({ path: "/student", extra: "x".repeat(1100) }),
+    },
+  ])("is answered the same but stored nowhere when it $why", async ({ origin, cookie, body }) => {
+    expect(await send(origin, cookie, body)).toBe(204);
+    expect(await prisma.usageEvent.count()).toBe(0);
+  });
+});
 
 describe("recordUsage", () => {
   it("writes the event with the session's hash, never the session value itself", async () => {

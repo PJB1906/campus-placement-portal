@@ -31,7 +31,8 @@ test("an officer sees the last 30 days of site usage, and what the counts do and
   const routes = await page.getByRole("region", { name: "Top routes" }).getByRole("listitem").allTextContents();
   expect(routes.length).toBeGreaterThan(0);
   expect(routes.length).toBeLessThanOrEqual(10);
-  // Each is a stored pattern, never a real address: an id in place of [id] would not match.
+  // Each is shown as a pattern, such as /recruiter/jobs/[id]. That a real address is never stored in the first
+  // place is checked in usage.spec.ts: one with an id in it would be seen too rarely to reach this list.
   for (const route of routes) expect(route).toMatch(/^(other|\/|(\/([a-z]+|\[id\]))+): \d+ events?$/);
 });
 
