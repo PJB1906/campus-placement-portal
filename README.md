@@ -32,11 +32,11 @@ The [Benchmarks page](https://campus-placement-portal-lovat.vercel.app/benchmark
 
 ## What each role can do
 
-| Role              | Can do                                                                                                                                                           |
-| ----------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Student           | Fill in a profile, see and filter the drives they are eligible for, apply, withdraw, accept or decline an offer                                                  |
-| Recruiter         | Post and edit jobs, request drives, shortlist, interview or reject applicants, make offers                                                                       |
-| Placement officer | Approve, reject, date and close drives, see applications, see placement reports and download them as CSV, check the records, see how much the whole site is used |
+| Role              | Can do                                                                                                                                                                                     |
+| ----------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| Student           | Fill in a profile, see and filter the drives they are eligible for, apply, withdraw, accept or decline an offer                                                                            |
+| Recruiter         | Post and edit jobs, request drives, shortlist, interview or reject applicants, make offers                                                                                                 |
+| Placement officer | Approve, reject, date and close drives, filter and sort the college's applications, see placement reports and download them as CSV, check the records, see how much the whole site is used |
 
 An application follows these steps, and no others:
 
@@ -154,7 +154,7 @@ npm run test:e2e                  # whole flows in a browser, on the local Supab
 
 The browser tests run at phone, tablet and laptop widths, and check every page for accessibility problems. GitHub runs all of these on every pull request.
 
-`npm run screenshots` takes the pictures in this file again. It needs the same setup as the browser tests.
+`npm run screenshots` takes the pictures in this file and on the home page again, and draws the one for shared links and the phone icons. It needs the same setup as the browser tests.
 
 ## Database changes
 
