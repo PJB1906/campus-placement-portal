@@ -42,6 +42,7 @@ async function Applications({ searchParams }: { searchParams: PageProps<"/office
     <>
       <FilterBar
         label="Filter applications"
+        current={filters}
         clearHref={filtering || !parsed.success ? "/officer/applications" : null}
         problem={
           parsed.success

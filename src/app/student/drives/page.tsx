@@ -12,8 +12,7 @@ import { CARD, Empty, Loading, PageHeader, Section } from "@/components/page-par
 import { requireActor } from "@/lib/auth/actor";
 import { getPrisma } from "@/lib/db";
 import { listStudentDrives, type DriveFilterValues, type StudentDrives } from "@/lib/demo/students";
-import type { EligibilityReason } from "@/lib/eligibility";
-import { formatDate } from "@/lib/format";
+import { formatDate, formatNeeds } from "@/lib/format";
 import { DriveFilters } from "@/lib/validation";
 
 export const metadata: Metadata = { title: "Find drives" };
@@ -31,22 +30,13 @@ export default function StudentDrivesPage({ searchParams }: PageProps<"/student/
   );
 }
 
-/** What the drives a student doesn't qualify for need, in words. */
-const NEED: Partial<Record<EligibilityReason, string>> = {
-  CGPA_TOO_LOW: "a higher CGPA",
-  BRANCH_NOT_ALLOWED: "another branch",
-};
-
 /**
  * Only CGPA and branch can show up here: the list holds approved drives at the student's own college
  * that they haven't applied to.
  */
 function ineligibleLine({ count, reasons }: StudentDrives["ineligible"], filtering: boolean): string | null {
   if (count === 0) return null;
-  const what = reasons
-    .map((r) => NEED[r])
-    .filter(Boolean)
-    .join(" or ");
+  const what = formatNeeds(reasons);
   const where = filtering ? "matching your filters" : "at your college";
   return count === 1 ? `1 more drive ${where} needs ${what}.` : `${count} more drives ${where} need ${what}.`;
 }
@@ -72,6 +62,7 @@ async function Drives({ searchParams }: { searchParams: PageProps<"/student/driv
     <>
       <FilterBar
         label="Filter drives"
+        current={filters}
         clearHref={filtering || !parsed.success ? "/student/drives" : null}
         problem={
           parsed.success

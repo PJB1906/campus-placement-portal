@@ -7,18 +7,29 @@ import { CARD, Notice } from "@/components/page-parts";
 
 export function FilterBar({
   label,
+  current,
   clearHref,
   problem,
   children,
 }: {
   label: string;
+  /** The filters in the page's address. */
+  current: object;
   /** The page without filters, while there is something to clear. */
   clearHref: string | null;
   problem: string | null;
   children: ReactNode;
 }) {
   return (
-    <form role="search" aria-label={label} method="get" className={`${CARD} flex flex-col gap-4 p-4 sm:p-6`}>
+    // The page stays in place when only its filters change, and a field uses its default value once. The key makes new
+    // fields for new filters, so they never show others than the list does.
+    <form
+      key={JSON.stringify(current)}
+      role="search"
+      aria-label={label}
+      method="get"
+      className={`${CARD} flex flex-col gap-4 p-4 sm:p-6`}
+    >
       {problem && (
         <Notice tone="danger" role="alert">
           {problem}

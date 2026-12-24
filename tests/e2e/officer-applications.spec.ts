@@ -61,8 +61,17 @@ test("an officer sees the college's applications and filters them by status", as
   await filters.getByRole("button", { name: "Filter" }).click();
   await expect(list).toContainText("No applications match your filters.");
 
+  // The page stays in place when only its filters change, so the fields must follow the address too.
   await page.getByRole("link", { name: "Clear filters" }).click();
   await expect(rows).toHaveCount(2);
+  await expect(filters.getByLabel("Status")).toHaveValue("");
+  await page.getByRole("link", { name: "Overview" }).click();
+  await page.getByRole("region", { name: "Applications by status" }).getByRole("link", { name: "Shortlisted" }).click();
+  await expect(rows).toHaveCount(1);
+  await expect(filters.getByLabel("Status")).toHaveValue("SHORTLISTED");
+  await page.getByRole("navigation").getByRole("link", { name: "Applications" }).click();
+  await expect(rows).toHaveCount(2);
+  await expect(filters.getByLabel("Status")).toHaveValue("");
 
   // A filter that fails the rules (typed into the address bar) is explained, and all are shown.
   await page.goto("/officer/applications?status=HIRED");
