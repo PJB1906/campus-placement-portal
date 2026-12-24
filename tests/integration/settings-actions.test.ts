@@ -101,7 +101,8 @@ describe.each(CASES)("$action", ({ run, allowed, fields }) => {
 
   it.each(allowed)("lets %s run it", async (role) => {
     current.actor = actors[role];
-    expect((await run(IDLE, form(fields))).status).toBe("ok");
+    // Only the display name's form says which role it is for; the other two actions don't look at it.
+    expect((await run(IDLE, form({ ...fields, role }))).status).toBe("ok");
   });
 });
 

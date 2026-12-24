@@ -37,10 +37,12 @@ async function Reports() {
   return (
     <>
       {/* A plain link, not next/link: it downloads a file. */}
-      <a href="/officer/reports/export" download className={`justify-self-start ${BUTTON.secondary}`}>
-        <Icon name="download" />
-        Download as CSV
-      </a>
+      <div>
+        <a href="/officer/reports/export" download className={BUTTON.secondary}>
+          <Icon name="download" />
+          Download as CSV
+        </a>
+      </div>
 
       <Panel title="Placement rate" icon="cap">
         {report.rate === null ? (

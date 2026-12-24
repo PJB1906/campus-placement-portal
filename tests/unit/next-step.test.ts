@@ -173,10 +173,10 @@ describe("the student's next step", () => {
       ...over,
     });
 
-  it("is to fill in the profile, with no link because the form is on the same page", () => {
+  it("is to fill in the profile", () => {
     const next = step({ profileComplete: false, waiting: 1 });
     expect(next.title).toBe("Fill in your profile.");
-    expect(next.link).toBeUndefined();
+    expect(next.link?.href).toBe("/student/settings");
   });
 
   it("is to answer an offer before anything else", () => {
@@ -223,12 +223,13 @@ describe("the student's next step", () => {
   it("says what the open drives need when none of them fits, and what can be done about it", () => {
     const one = step({ ineligible: { count: 1, reasons: ["CGPA_TOO_LOW"] } });
     expect(one.title).toBe("1 open drive needs a higher CGPA.");
-    expect(one.text).toContain("change your profile below");
+    expect(one.text).toContain("change your profile");
     expect(one.text).toContain("post a job");
-    // No link: the recruiter's own step would send them straight back.
-    expect(one.link).toBeUndefined();
+    expect(one.link?.href).toBe("/student/settings");
     const two = step({ locked: true, ineligible: { count: 2, reasons: ["CGPA_TOO_LOW", "BRANCH_NOT_ALLOWED"] } });
     expect(two.title).toBe("2 open drives need a higher CGPA or another branch.");
+    // The profile is fixed now. No link: the recruiter's own step would send them straight back.
+    expect(two.link).toBeUndefined();
     // A single drive that lacks both needs both.
     const both = step({ ineligible: { count: 1, reasons: ["CGPA_TOO_LOW", "BRANCH_NOT_ALLOWED"] } });
     expect(both.title).toBe("1 open drive needs a higher CGPA and another branch.");

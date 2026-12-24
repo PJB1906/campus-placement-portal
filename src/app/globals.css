@@ -3,84 +3,55 @@
 /*
  * The colours, by what they are for. Text on any surface below has a contrast of at least 4.5:1, and the edge of a
  * control at least 3:1, in light and in dark (tests/unit/theme.test.ts). Each `-soft` colour is the background for
- * the text colour of the same name.
+ * the text colour of the same name. The first value is for light, the second for dark.
  */
 :root {
-  /* Native controls (date picker, select list, scroll bars) follow the page's light or dark. */
+  /* Which of the two values counts: the device decides, unless the visitor has chosen (src/lib/theme.ts). Native
+     controls (date picker, select list, scroll bars) follow too. */
   color-scheme: light dark;
 
-  --background: #f6f6f4;
-  --card: #ffffff;
-  --subtle: #eff1f2;
-  --foreground: #2b3137;
-  --muted: #565e68;
+  --background: light-dark(#f6f6f4, #15181c);
+  --card: light-dark(#ffffff, #1d2126);
+  --subtle: light-dark(#eff1f2, #272c32);
+  --foreground: light-dark(#2b3137, #e8eaed);
+  --muted: light-dark(#565e68, #a9b1ba);
 
   /* `border` only separates things. `control` is the edge of something a visitor can use. */
-  --border: #dde1e5;
-  --control: #6e7883;
+  --border: light-dark(#dde1e5, #343a41);
+  --control: light-dark(#6e7883, #808b96);
 
   /* The block with the app's name, and the page that is open in the menu. `raised` is for what stands out on it. */
-  --brand: #435b76;
-  --brand-raised: #5a7390;
-  --on-brand: #ffffff;
+  --brand: light-dark(#435b76, #2e4156);
+  --brand-raised: light-dark(#5a7390, #435d78);
+  --on-brand: light-dark(#ffffff, #ffffff);
 
   /* The bars behind the titles: blue-grey, and cream for the part at the side. */
-  --band: #d3dee7;
-  --band-warm: #f7e8d5;
+  --band: light-dark(#d3dee7, #2b3a49);
+  --band-warm: light-dark(#f7e8d5, #40362a);
 
-  --primary: #435b76;
-  --primary-strong: #2f4358;
-  --on-primary: #ffffff;
-  --primary-soft: #dde6ee;
+  --primary: light-dark(#435b76, #9fbad6);
+  --primary-strong: light-dark(#2f4358, #c3d6ea);
+  --on-primary: light-dark(#ffffff, #16212d);
+  --primary-soft: light-dark(#dde6ee, #2a3847);
 
-  --success: #2d6a45;
-  --success-soft: #dfeee3;
-  --warning: #7c4f07;
-  --warning-soft: #fbe5b6;
-  --danger: #a5352c;
-  --danger-soft: #f9dcd8;
-  --neutral: #565e68;
-  --neutral-soft: #e9ebed;
+  --success: light-dark(#2d6a45, #93d3a9);
+  --success-soft: light-dark(#dfeee3, #1d3828);
+  --warning: light-dark(#7c4f07, #f1c983);
+  --warning-soft: light-dark(#fbe5b6, #453610);
+  --danger: light-dark(#a5352c, #f2a79f);
+  --danger-soft: light-dark(#f9dcd8, #472421);
+  --neutral: light-dark(#565e68, #b4bbc3);
+  --neutral-soft: light-dark(#e9ebed, #2d333a);
 
-  --chart: #4c6785;
-  --chart-track: #e3e9ee;
+  --chart: light-dark(#4c6785, #6f93b8);
+  --chart-track: light-dark(#e3e9ee, #2b3540);
 }
 
-@media (prefers-color-scheme: dark) {
-  :root {
-    --background: #15181c;
-    --card: #1d2126;
-    --subtle: #272c32;
-    --foreground: #e8eaed;
-    --muted: #a9b1ba;
-
-    --border: #343a41;
-    --control: #808b96;
-
-    --brand: #2e4156;
-    --brand-raised: #435d78;
-    --on-brand: #ffffff;
-
-    --band: #2b3a49;
-    --band-warm: #40362a;
-
-    --primary: #9fbad6;
-    --primary-strong: #c3d6ea;
-    --on-primary: #16212d;
-    --primary-soft: #2a3847;
-
-    --success: #93d3a9;
-    --success-soft: #1d3828;
-    --warning: #f1c983;
-    --warning-soft: #453610;
-    --danger: #f2a79f;
-    --danger-soft: #472421;
-    --neutral: #b4bbc3;
-    --neutral-soft: #2d333a;
-
-    --chart: #6f93b8;
-    --chart-track: #2b3540;
-  }
+:root[data-theme="light"] {
+  color-scheme: light;
+}
+:root[data-theme="dark"] {
+  color-scheme: dark;
 }
 
 @theme inline {
@@ -116,7 +87,21 @@
   --font-sans: var(--font-inter), system-ui, sans-serif;
 }
 
+/* As wide as the window allows, up to 76rem, with a margin at both sides. */
+@utility page-width {
+  margin-inline: auto;
+  width: min(76rem, 100% - 2rem);
+  @media (width >= 40rem) {
+    width: min(76rem, 100% - 4rem);
+  }
+}
+
 @layer base {
+  /* What a keyboard user moves to never stops behind the bar that stays at the top (AreaShell). */
+  html {
+    scroll-padding-top: 7rem;
+  }
+
   body {
     background: var(--background);
     color: var(--foreground);

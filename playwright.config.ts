@@ -27,6 +27,8 @@ export default defineConfig({
     // Kept only for a try that failed, including a first try whose second one passed.
     trace: "retain-on-failure",
     screenshot: "only-on-failure",
+    // As for a visitor whose device asks for less motion, so a test never measures something that is still moving.
+    contextOptions: { reducedMotion: "reduce" },
   },
   // Phone, tablet and laptop widths.
   projects: [

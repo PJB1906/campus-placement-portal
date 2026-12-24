@@ -3,7 +3,7 @@
 // Runs against the local Supabase stack. All names are synthetic.
 // Next.js keeps recently visited pages mounted but hidden, so page-level lookups use visible: true.
 import { expect, test } from "@playwright/test";
-import { at, createOfficer, createRecruiter, createStudent, openLogin, switchTo } from "./demo-steps";
+import { at, createOfficer, createRecruiter, createStudent, openLogin, switchTo, profileMenu } from "./demo-steps";
 
 const AREAS = { officer: "/officer", recruiter: "/recruiter", student: "/student" };
 
@@ -21,8 +21,8 @@ test("one visitor can log in as officer, recruiter and student, and switch betwe
   await expect(page.getByTestId("logged-in-as").filter({ visible: true })).toContainText("officer");
   await expect(page.getByTestId("college-name").filter({ visible: true })).toContainText("Sunrise College, Pune");
 
-  await page.getByRole("link", { name: "Switch role" }).click();
-  await expect(page).toHaveURL(at("/login"));
+  // The login page shows which role is in use. The menu behind the visitor's sign has the other roles too.
+  await page.goto("/login");
   await expect(page.getByRole("region", { name: "Placement officer" })).toContainText("You are logged in");
   await page.getByRole("link", { name: "Log in as recruiter" }).click();
   await expect(page.getByRole("heading", { level: 1, name: "Recruiter login" })).toBeVisible();
@@ -37,15 +37,14 @@ test("one visitor can log in as officer, recruiter and student, and switch betwe
   await createStudent(page);
   await expect(page.getByTestId("college-name").filter({ visible: true })).toContainText("Sunrise College, Pune");
 
-  await page.getByRole("link", { name: "Switch role" }).click();
-  await page.getByRole("button", { name: "Log in as officer" }).click();
+  await (await profileMenu(page)).getByRole("button", { name: "Switch to officer" }).click();
   await expect(page).toHaveURL(at("/officer"));
   await expect(page.getByTestId("logged-in-as").filter({ visible: true })).toContainText("Test Officer");
 });
 
 test("logging out closes the area but keeps the demo", async ({ page }) => {
   await createOfficer(page);
-  await page.getByRole("button", { name: "Log out" }).click();
+  await (await profileMenu(page)).getByRole("button", { name: "Log out" }).click();
   await expect(page).toHaveURL(at("/login"));
 
   // The server closes the area, and going back doesn't bring the old page up again.
@@ -151,7 +150,7 @@ test("visitors never see each other's colleges", async ({ browser }) => {
 
 test("the officer can rename their college, and bad input is explained", async ({ page }) => {
   await createOfficer(page);
-
+  await page.goto("/officer/settings");
   const college = page.getByRole("region", { name: "Your college" });
   await college.getByLabel("College name").fill("<b>College</b>");
   await college.getByRole("button", { name: "Save college" }).click();
@@ -160,19 +159,37 @@ test("the officer can rename their college, and bad input is explained", async (
   await college.getByLabel("College name").fill("Sunrise College of Engineering");
   await college.getByRole("button", { name: "Save college" }).click();
   await expect(college.getByRole("status")).toHaveText("College details saved.");
+  await page.getByRole("link", { name: "Overview" }).click();
   await expect(page.getByTestId("college-name").filter({ visible: true })).toContainText(
     "Sunrise College of Engineering, Pune",
   );
+});
+
+test("a name saved from an old tab never lands on another role", async ({ page, context }) => {
+  await createOfficer(page);
+  await createRecruiter(page);
+  await page.goto("/recruiter/settings");
+  const form = page.getByRole("region", { name: "Your display name" });
+  await form.getByLabel("Display name").fill("Another Recruiter");
+  // In a second tab the visitor goes on as the officer.
+  const other = await context.newPage();
+  await switchTo(other, "officer");
+  await form.getByRole("button", { name: "Save name" }).click();
+  await expect(form.getByRole("alert")).toContainText("Switch back and try again.");
+  await other.reload();
+  await expect(other.getByTestId("logged-in-as")).toContainText("Test Officer");
 });
 
 test("a new display name shows at the top of the page at once", async ({ page }) => {
   await createOfficer(page);
   const who = page.getByTestId("logged-in-as").filter({ visible: true });
   await expect(who).toContainText("Test Officer");
+  await page.goto("/officer/settings");
   const form = page.getByRole("region", { name: "Your display name" });
   await form.getByLabel("Display name").fill("Another Officer");
   await form.getByRole("button", { name: "Save name" }).click();
   await expect(form.getByRole("status")).toHaveText("Name saved.");
   await expect(who).toContainText("Another Officer");
+  await page.getByRole("link", { name: "Overview" }).click();
   await expect(page.getByRole("main")).toContainText(/Hello,\s*Another Officer/);
 });

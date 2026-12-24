@@ -3,6 +3,7 @@ import { Inter } from "next/font/google";
 import { Suspense } from "react";
 import "./globals.css";
 import { SkipLink } from "@/components/skip-link";
+import { THEME_SCRIPT } from "@/lib/theme";
 import { UsageBeacon } from "./usage-beacon";
 
 // Next downloads the font when the app is built and serves it itself, so visitors never contact Google.
@@ -16,7 +17,10 @@ export const metadata: Metadata = {
   description: "Portfolio demo of a campus placement portal. No real users.",
 };
 
-/** The colour of the browser's own bar on a phone: the same as the bar at the top of the page. */
+/**
+ * The colour of the browser's own bar on a phone: that of the bar at the top of the page. It follows the device, also
+ * for a visitor who has chosen the other theme.
+ */
 export const viewport: Viewport = {
   themeColor: [
     { media: "(prefers-color-scheme: light)", color: "#435b76" },
@@ -26,7 +30,11 @@ export const viewport: Viewport = {
 
 export default function RootLayout({ children }: LayoutProps<"/">) {
   return (
-    <html lang="en" className={`h-full antialiased ${inter.variable}`}>
+    // The script in the head may have set the visitor's theme on this element before React sees it.
+    <html lang="en" className={`h-full antialiased ${inter.variable}`} suppressHydrationWarning>
+      <head>
+        <script dangerouslySetInnerHTML={{ __html: THEME_SCRIPT }} />
+      </head>
       <body className="flex min-h-full flex-col">
         <SkipLink />
         {children}

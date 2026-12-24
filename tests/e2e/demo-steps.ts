@@ -62,6 +62,16 @@ export async function postJob(
   await page.getByRole("button", { name: "Post job" }).click();
 }
 
+/** Opens the menu behind the visitor's sign, if it isn't open, and returns it. */
+export async function profileMenu(page: Page): Promise<Locator> {
+  const sign = page.getByRole("button", { name: /^Logged in as/ });
+  await expect(sign).toBeVisible();
+  if ((await sign.getAttribute("aria-expanded")) === "false") await sign.click();
+  const menu = page.getByRole("group", { name: "Profile menu" });
+  await expect(menu).toBeVisible();
+  return menu;
+}
+
 /** Logs in to a role the visitor already has. */
 export async function switchTo(page: Page, role: "officer" | "recruiter" | "student") {
   await page.goto("/login");
@@ -95,7 +105,7 @@ export function soon(): string {
 
 /** As the student: fills in and saves the profile (Computer Science, the given CGPA). */
 export async function fillProfile(page: Page, cgpa = "8") {
-  await page.goto("/student");
+  await page.goto("/student/settings");
   const profile = page.getByRole("region", { name: "Your profile" });
   await profile.getByLabel("Branch").selectOption({ label: "Computer Science" });
   await profile.getByLabel("Graduation year").selectOption(GRAD_YEAR);

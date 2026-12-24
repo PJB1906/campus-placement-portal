@@ -1,13 +1,9 @@
 import type { Metadata } from "next";
 import { Suspense } from "react";
-import { saveCollege } from "@/app/actions/settings";
-import { ActionForm } from "@/components/action-form";
 import { ByStatus } from "@/components/by-status";
-import { DisplayNameForm } from "@/components/display-name-form";
-import { TextField } from "@/components/fields";
 import { StatTiles } from "@/components/figures";
 import { Greeting } from "@/components/greeting";
-import { AreaHeader, Columns, Loading, Panel } from "@/components/page-parts";
+import { AreaHeader, Columns, Loading } from "@/components/page-parts";
 import { RECENT, RecentApplications } from "@/components/recent-applications";
 import { totalOf } from "@/lib/application-state";
 import { requireActor } from "@/lib/auth/actor";
@@ -79,27 +75,15 @@ async function OfficerHome() {
           },
         ]}
       />
-      {totalOf(applications) > 0 && (
-        <Columns>
-          <RecentApplications rows={recent.rows} allHref="/officer/applications" />
-          <ByStatus title="Applications by status" counts={applications} listHref="/officer/applications" />
-        </Columns>
-      )}
       <Columns>
-        {college && (
-          <Panel title="Your college" icon="building" intro="Students and recruiters in your demo see this name.">
-            <ActionForm
-              action={saveCollege}
-              submitLabel="Save college"
-              tone="secondary"
-              fieldLabels={{ name: "College name", city: "City" }}
-            >
-              <TextField name="name" label="College name" defaultValue={college.name} maxLength={100} />
-              <TextField name="city" label="City" defaultValue={college.city} maxLength={60} />
-            </ActionForm>
-          </Panel>
+        <RecentApplications
+          rows={recent.rows}
+          allHref="/officer/applications"
+          whenEmpty="They appear here once a student applies to a drive at your college."
+        />
+        {totalOf(applications) > 0 && (
+          <ByStatus title="Applications by status" counts={applications} listHref="/officer/applications" />
         )}
-        <DisplayNameForm fullName={actor.fullName} />
       </Columns>
     </>
   );

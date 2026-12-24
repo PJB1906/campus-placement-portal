@@ -24,7 +24,23 @@ type Row = {
 };
 
 /** `rows` are all applications the page has, newest first. */
-export function RecentApplications({ rows, allHref }: { rows: Row[]; allHref: string }) {
+export function RecentApplications({
+  rows,
+  allHref,
+  whenEmpty,
+}: {
+  rows: Row[];
+  allHref: string;
+  /** What has to happen before there is one. */
+  whenEmpty: string;
+}) {
+  if (rows.length === 0) {
+    return (
+      <Panel title="Recent applications" icon="checklist">
+        <p className="text-muted">No applications yet. {whenEmpty}</p>
+      </Panel>
+    );
+  }
   const withStudent = rows.some((a) => a.studentName !== undefined);
   return (
     <Panel

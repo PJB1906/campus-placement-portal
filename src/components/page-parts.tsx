@@ -17,17 +17,21 @@ export function PageHeader({ title, children }: { title: string; children?: Reac
 
 /**
  * The title of a page in a role's area, and a line about the page below it. On a wide screen the title stands in a
- * bar across the top, over all three columns of the area (AreaShell). The space at its end is for the visitor's name.
+ * bar that stays at the top. The space at its end is for the visitor's sign (AreaShell).
  */
 export function AreaHeader({ title, children }: { title: string; children?: ReactNode }) {
   return (
     <>
-      <div className="col-span-full! grid grid-cols-subgrid lg:border-b lg:border-border lg:bg-card">
-        <h1 className="col-start-2 text-2xl tracking-tight lg:flex lg:min-h-16 lg:items-center lg:py-3 lg:pr-72 lg:text-xl">
+      <div className="w-full! lg:sticky lg:top-0 lg:z-20 lg:border-b lg:border-border lg:bg-card">
+        <h1 className="page-width text-2xl tracking-tight lg:flex lg:min-h-16 lg:items-center lg:py-3 lg:pr-80 lg:text-xl">
           {title}
         </h1>
       </div>
-      {children && <p className="max-w-prose text-muted max-lg:-mt-4">{children}</p>}
+      {children && (
+        <div className="max-lg:-mt-4">
+          <p className="max-w-prose text-muted">{children}</p>
+        </div>
+      )}
     </>
   );
 }

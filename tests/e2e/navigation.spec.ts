@@ -24,8 +24,13 @@ test("a keyboard user can jump over the menu to the page's own content", async (
   await page.keyboard.press("Tab");
   const skip = page.getByRole("link", { name: "Skip to main content" });
   await expect(skip).toBeFocused();
-  // Hidden until it has focus; then it can be seen.
+  // Hidden until it has focus; then it can be seen, with nothing lying over it.
   expect((await skip.boundingBox())!.height).toBeGreaterThan(20);
+  const onTop = await skip.evaluate((el) => {
+    const { x, y, width, height } = el.getBoundingClientRect();
+    return document.elementFromPoint(x + width / 2, y + height / 2) === el;
+  });
+  expect(onTop).toBe(true);
 
   await page.keyboard.press("Enter");
   await expect(page.getByRole("main")).toBeFocused();
@@ -93,7 +98,7 @@ async function nextStep(page: Page, title: string, link?: string) {
   const follow = panel.getByRole("link", { name: link });
   const path = (await follow.getAttribute("href"))!;
   await follow.click();
-  // The overview and a login page both have a "Your display name", so wait until the browser has left the overview.
+  // Both pages can have a field of the same name, so wait until the browser has left the overview.
   await expect(page).toHaveURL(at(path));
 }
 
@@ -127,11 +132,13 @@ test("the next step on each overview leads from an empty demo to an accepted off
   await main.getByLabel("Your display name").fill("Test Student");
   await logIn("student");
 
-  await nextStep(page, "Fill in your profile.");
+  await nextStep(page, "Fill in your profile.", "Fill it in");
   await main.getByLabel("Branch").selectOption({ label: "Computer Science" });
   await main.getByLabel("CGPA", { exact: true }).fill("8");
   await main.getByLabel("Graduation year").selectOption({ index: 2 });
   await main.getByRole("button", { name: "Save profile" }).click();
+  await expect(main.getByText("Profile saved.")).toBeVisible();
+  await overview();
   await nextStep(page, "1 drive is open to you.", "See what is open");
   await main.getByRole("button", { name: "Apply to Graduate Engineer at Example Labs" }).click();
   await expect(page).toHaveURL(at("/student/applications"));
@@ -177,7 +184,7 @@ test("the officer's overview counts applications by status, and each count leads
 }) => {
   await createOfficer(page);
   const byStatus = page.getByRole("region", { name: "Applications by status" });
-  await expect(page.getByRole("region", { name: "Your college" })).toBeVisible();
+  await expect(page.getByRole("region", { name: "Recent applications" })).toContainText("No applications yet.");
   await expect(byStatus).toHaveCount(0);
 
   await createStudent(page);

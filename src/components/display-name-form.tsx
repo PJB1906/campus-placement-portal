@@ -2,8 +2,10 @@ import { saveDisplayName } from "@/app/actions/settings";
 import { ActionForm } from "@/components/action-form";
 import { TextField } from "@/components/fields";
 import { Panel } from "@/components/page-parts";
+import type { Role } from "@/generated/prisma/enums";
 
-export function DisplayNameForm({ fullName }: { fullName: string }) {
+/** `role` goes along because the visitor may have switched to another role in a second tab since this page was opened. */
+export function DisplayNameForm({ role, fullName }: { role: Role; fullName: string }) {
   return (
     <Panel
       title="Your display name"
@@ -17,6 +19,7 @@ export function DisplayNameForm({ fullName }: { fullName: string }) {
         tone="secondary"
         fieldLabels={{ fullName: "Display name" }}
       >
+        <input type="hidden" name="role" value={role} />
         <TextField name="fullName" label="Display name" defaultValue={fullName} maxLength={60} />
       </ActionForm>
     </Panel>

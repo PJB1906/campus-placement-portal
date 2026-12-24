@@ -2,12 +2,10 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { Suspense } from "react";
 import { TEXT_LINK } from "@/components/button-style";
-import { DisplayNameForm } from "@/components/display-name-form";
 import { StatTiles } from "@/components/figures";
 import { Greeting } from "@/components/greeting";
 import { AreaHeader, Columns, Loading, Panel } from "@/components/page-parts";
 import { RECENT, RecentApplications } from "@/components/recent-applications";
-import { StudentProfileForm } from "@/components/student-profile-form";
 import { totalsByStatus } from "@/lib/application-state";
 import { requireActor } from "@/lib/auth/actor";
 import { getPrisma } from "@/lib/db";
@@ -81,17 +79,13 @@ async function StudentHome() {
           { icon: "letter", label: "Offers to answer", value: counts.OFFERED ?? 0 },
         ]}
       />
-      {(applications.length > 0 || drives.eligible.length > 0) && (
-        <Columns>
-          {applications.length > 0 && <RecentApplications rows={applications} allHref="/student/applications" />}
-          {drives.eligible.length > 0 && <OpenDrives drives={drives.eligible} />}
-        </Columns>
-      )}
       <Columns>
-        <Panel title="Your profile" icon="cap" intro="Your branch and CGPA decide which drives you can apply to.">
-          <StudentProfileForm detail={profile.detail} locked={profile.locked} />
-        </Panel>
-        <DisplayNameForm fullName={actor.fullName} />
+        <RecentApplications
+          rows={applications}
+          allHref="/student/applications"
+          whenEmpty="They appear here once you have applied to a drive."
+        />
+        {drives.eligible.length > 0 && <OpenDrives drives={drives.eligible} />}
       </Columns>
     </>
   );

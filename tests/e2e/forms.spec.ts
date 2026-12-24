@@ -9,7 +9,16 @@
 // All names are synthetic.
 import { expect, test, type Page } from "@playwright/test";
 import { axeProblems } from "./axe";
-import { createOfficer, createRecruiter, officerDriveCard, open, postJob, requestDrive, switchTo } from "./demo-steps";
+import {
+  createOfficer,
+  createRecruiter,
+  officerDriveCard,
+  open,
+  postJob,
+  requestDrive,
+  switchTo,
+  profileMenu,
+} from "./demo-steps";
 
 /** The accessibility rules the page breaks as it stands now, in light and in dark. */
 async function problemsInBothSchemes(page: Page): Promise<string[]> {
@@ -24,6 +33,7 @@ async function problemsInBothSchemes(page: Page): Promise<string[]> {
 
 test("a refused form moves focus to its problems and marks the field in error", async ({ page }) => {
   await createOfficer(page);
+  await page.goto("/officer/settings");
   const college = page.getByRole("region", { name: "Your college" });
   const name = college.getByLabel("College name");
   const city = college.getByLabel("City");
@@ -64,6 +74,7 @@ test("a refused form moves focus to its problems and marks the field in error", 
 
 test("coming back to a page leaves focus alone, even if a form on it was refused before", async ({ page }) => {
   await createOfficer(page);
+  await page.goto("/officer/settings");
   const college = page.getByRole("region", { name: "Your college" });
   await college.getByLabel("College name").fill("<b>College</b>");
   await college.getByRole("button", { name: "Save college" }).click();
@@ -72,8 +83,8 @@ test("coming back to a page leaves focus alone, even if a form on it was refused
 
   await page.getByRole("link", { name: "Drive requests" }).click();
   await expect(page).toHaveURL(/\/officer\/drives$/);
-  await page.getByRole("link", { name: "Overview" }).click();
-  await expect(page).toHaveURL(/\/officer$/);
+  await (await profileMenu(page)).getByRole("link", { name: "Profile and settings" }).click();
+  await expect(page).toHaveURL(/\/officer\/settings$/);
   // Next kept the page while it was out of sight, so the old problems are still listed. If focus were
   // going to jump there it would do so as the page is shown, so let two frames pass before looking.
   await expect(problems).toBeVisible();

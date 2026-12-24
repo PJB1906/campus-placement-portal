@@ -84,7 +84,7 @@ test("a student below a job's minimum CGPA is told what the other drives need", 
 test("after applying, branch and CGPA are fixed but the rest of the profile can still be saved", async ({ page }) => {
   await fillProfile(page, "8");
   await applyTo(page, "Graduate Engineer");
-  await page.goto("/student");
+  await page.goto("/student/settings");
   const profile = page.getByRole("region", { name: "Your profile" });
   await expect(profile).toContainText("Fixed because you have applied to a drive:");
   await expect(profile).toContainText("Branch: Computer Science");
