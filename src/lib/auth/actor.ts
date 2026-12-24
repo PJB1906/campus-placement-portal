@@ -11,6 +11,7 @@ import { loadActor } from "@/lib/demo/world";
 import { SESSION_COOKIE_OPTIONS } from "@/lib/supabase/config";
 import type { Actor } from "./action-core";
 import { ACTIVE_ROLE_COOKIE, parseActiveRole } from "./actor-cookie";
+import { ROLE_HOME, ROLE_LOGIN } from "./routes";
 import { getViewer } from "./viewer";
 
 export async function setActiveRole(role: Role): Promise<void> {
@@ -21,11 +22,16 @@ export async function clearActiveRole(): Promise<void> {
   (await cookies()).delete(ACTIVE_ROLE_COOKIE);
 }
 
+/** The role the cookie names. Only a claim: whether the visitor has that role is for the database to say. */
+export async function claimedRole(): Promise<Role | null> {
+  return parseActiveRole((await cookies()).get(ACTIVE_ROLE_COOKIE)?.value);
+}
+
 /** The acting profile, or null when signed out, no role is active, or the visitor lacks that role. */
 export async function getActor(): Promise<Actor | null> {
   const viewer = await getViewer();
   if (!viewer) return null;
-  const role = parseActiveRole((await cookies()).get(ACTIVE_ROLE_COOKIE)?.value);
+  const role = await claimedRole();
   if (!role) return null;
   return loadActor(getPrisma(), viewer.authUserId, role);
 }
@@ -33,7 +39,7 @@ export async function getActor(): Promise<Actor | null> {
 /** For pages in a role area: the actor with that role, or a redirect to where the visitor belongs. */
 export async function requireActor(role: Role): Promise<Actor> {
   const actor = await getActor();
-  if (!actor) redirect((await getViewer()) ? "/onboarding" : "/");
-  if (actor.role !== role) redirect("/onboarding");
+  if (!actor) redirect(ROLE_LOGIN[role]);
+  if (actor.role !== role) redirect(ROLE_HOME[actor.role]);
   return actor;
 }

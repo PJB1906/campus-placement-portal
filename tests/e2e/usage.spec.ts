@@ -52,7 +52,7 @@ test("page loads are recorded under the cookie's hash, as route patterns, with n
   const rows = await rowsFor(hash);
   expect(rows.every((r) => r.event_name === "page_view")).toBe(true);
   const routes = new Set(rows.map((r) => r.route));
-  for (const route of ["/", "/onboarding", "/officer", "/recruiter", "/recruiter/jobs/new", "/recruiter/jobs/[id]"]) {
+  for (const route of ["/", "/login", "/login/officer", "/recruiter", "/recruiter/jobs/new", "/recruiter/jobs/[id]"]) {
     expect(routes, route).toContain(route);
   }
   // The job page was loaded as a recruiter.

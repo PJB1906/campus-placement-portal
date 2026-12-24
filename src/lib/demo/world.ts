@@ -7,12 +7,9 @@
 import { Prisma, type PrismaClient } from "@/generated/prisma/client";
 import type { Role } from "@/generated/prisma/enums";
 import { DomainError, type ActionState, type Actor } from "@/lib/auth/action-core";
+import { ROLE_ORDER } from "@/lib/roles";
 
 type Tx = Prisma.TransactionClient;
-
-export const ROLE_LABEL: Record<Role, string> = { STUDENT: "student", RECRUITER: "recruiter", OFFICER: "officer" };
-/** Officer first: a student needs a college, which the officer role creates. */
-export const ROLE_ORDER: Role[] = ["OFFICER", "RECRUITER", "STUDENT"];
 
 export type Persona = { role: Role; fullName: string; collegeName: string | null; companyName: string | null };
 
@@ -35,7 +32,7 @@ async function assertRoleFree(tx: Tx, authUserId: string, role: Role): Promise<v
     where: { authUserId_role: { authUserId, role } },
     select: { id: true },
   });
-  if (existing) throw new DomainError(`You already have a ${ROLE_LABEL[role]} role in this demo.`);
+  if (existing) throw new DomainError("You already have this role in your demo. Reload the page to log in to it.");
 }
 
 /** Letters and digits only, lower case: "IIT  Madras." and "iit madras" compare equal. */

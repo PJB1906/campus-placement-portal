@@ -33,6 +33,8 @@ export function ActionForm({
   pendingLabel = "Saving…",
   submitName,
   fieldLabels,
+  blocked = false,
+  note = null,
   children,
 }: {
   action: (state: ActionState, formData: FormData) => Promise<ActionState>;
@@ -45,6 +47,10 @@ export function ActionForm({
    */
   submitName?: string;
   fieldLabels: Record<string, string>;
+  /** True while the form can't be sent yet. `note` can say what it is waiting for. */
+  blocked?: boolean;
+  /** Shown above the button until the server has saved something. */
+  note?: string | null;
   children: ReactNode;
 }) {
   const [state, formAction, pending] = useActionState(action, IDLE);
@@ -87,12 +93,15 @@ export function ActionForm({
           </div>
         )}
         {/* Always on the page (hidden while empty), so a screen reader announces the message when it arrives. */}
-        <p role="status" className="text-sm text-green-700 empty:sr-only dark:text-green-400">
-          {state.status === "ok" ? state.message : null}
+        <p
+          role="status"
+          className={`text-sm empty:sr-only ${state.status === "ok" ? "text-green-700 dark:text-green-400" : "text-zinc-600 dark:text-zinc-400"}`}
+        >
+          {state.status === "ok" ? state.message : note}
         </p>
         <button
           type="submit"
-          disabled={pending}
+          disabled={pending || blocked}
           aria-label={submitName}
           className="self-start rounded bg-zinc-900 px-4 py-2 text-white hover:bg-zinc-700 dark:hover:bg-zinc-300 disabled:opacity-60 dark:bg-zinc-100 dark:text-zinc-900"
         >

@@ -12,8 +12,14 @@ export const SECURITY_HEADERS: Record<string, string> = {
   "permissions-policy": "camera=(), microphone=(), geolocation=()",
 };
 
-/** Pages a visitor who hasn't started a demo must be sent away from. */
-const CLOSED_PAGES = ["/account", "/onboarding", "/student", "/recruiter", "/officer", "/officer/reports/export"];
+/** Pages a visitor who isn't logged in must be sent away from, and the login page each of them leads to. */
+const CLOSED_PAGES = {
+  "/account": "/login",
+  "/student": "/login/student",
+  "/recruiter": "/login/recruiter",
+  "/officer": "/login/officer",
+  "/officer/reports/export": "/login/officer",
+};
 
 /** `problem` says what is wrong, or is null when the check passes. */
 export type CheckResult = { name: string; problem: string | null };
@@ -60,7 +66,7 @@ const shows =
 
 /** Asks for each page once, then runs every check. `figures` is how many benchmark figures the live database holds. */
 export async function checkLive(site: string, figures: number, get: typeof fetch = fetch): Promise<CheckResult[]> {
-  const paths = ["/", "/benchmarks", "/no-such-page", "/cron/cleanup", ...CLOSED_PAGES];
+  const paths = ["/", "/login", "/benchmarks", "/no-such-page", "/cron/cleanup", ...Object.keys(CLOSED_PAGES)];
   const overHttp = site.startsWith("https:") ? ask(`${site.replace("https:", "http:")}/`, get) : null;
   const answers = new Map(await Promise.all(paths.map(async (path) => [path, await ask(site + path, get)] as const)));
 
@@ -68,14 +74,15 @@ export async function checkLive(site: string, figures: number, get: typeof fetch
     name,
     problem: typeof answer === "string" ? answer : judge(answer),
   });
-  /** The redirect leads to this site's home page: the same site, not only the same path. */
-  const leadsHome = ({ headers }: Answer): boolean => {
+  /** The redirect leads to this page of this site: the same site, not only the same path. */
+  const leadsTo = (path: string, { headers }: Answer): boolean => {
     const target = headers.get("location") ?? "";
-    return target !== "" && URL.canParse(target, site) && new URL(target, site).href === `${site}/`;
+    return target !== "" && URL.canParse(target, site) && new URL(target, site).href === site + path;
   };
 
   const results = [
     check("home page", answers.get("/")!, shows(200, "Campus Placement Portal")),
+    check("login page", answers.get("/login")!, shows(200, "Log in")),
     check("benchmark figures", answers.get("/benchmarks")!, ({ status, body }) => {
       if (status !== 200) return `answered ${status}, not 200`;
       const shown = countFigures(body);
@@ -85,10 +92,10 @@ export async function checkLive(site: string, figures: number, get: typeof fetch
     check("cleanup needs its secret", answers.get("/cron/cleanup")!, ({ status }) =>
       status === 401 ? null : `answered ${status} to a call without the secret, not 401`,
     ),
-    ...CLOSED_PAGES.map((path) =>
+    ...Object.entries(CLOSED_PAGES).map(([path, login]) =>
       check(`${path} is closed`, answers.get(path)!, (answer) => {
-        if (answer.status !== 307) return `answered ${answer.status} instead of sending visitors home`;
-        return leadsHome(answer) ? null : "sends visitors somewhere other than this site's home page";
+        if (answer.status !== 307) return `answered ${answer.status} instead of sending visitors to a login page`;
+        return leadsTo(login, answer) ? null : `sends visitors somewhere other than this site's ${login}`;
       }),
     ),
   ];
@@ -108,7 +115,9 @@ export async function checkLive(site: string, figures: number, get: typeof fetch
   if (overHttp) {
     results.push(
       check("plain http", await overHttp, (answer) =>
-        [301, 308].includes(answer.status) && leadsHome(answer) ? null : "doesn't move visitors to the https address",
+        [301, 308].includes(answer.status) && leadsTo("/", answer)
+          ? null
+          : "doesn't move visitors to the https address",
       ),
     );
   }

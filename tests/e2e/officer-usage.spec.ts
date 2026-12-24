@@ -2,7 +2,7 @@
 // at the same time and the counts cover the whole site, so only things that always hold are checked.
 // All names are synthetic.
 import { expect, test } from "@playwright/test";
-import { createOfficer, createRecruiter, createStudent, startDemo } from "./demo-steps";
+import { createOfficer, createRecruiter, createStudent, startDemo, switchTo } from "./demo-steps";
 
 test("an officer sees the last 30 days of site usage, and what the counts do and don't cover", async ({ page }) => {
   await startDemo(page);
@@ -46,16 +46,14 @@ test("only an officer can open the usage page; the server turns every other role
   expect(asStudent.status()).toBe(307);
   expect(new URL(asStudent.headers().location ?? "", "http://x").pathname).toBe("/student");
 
-  await page.goto("/onboarding");
-  await page.getByRole("region", { name: "Recruiter" }).getByRole("button", { name: "Act as recruiter" }).click();
-  await expect(page).toHaveURL(/\/recruiter$/);
+  await switchTo(page, "recruiter");
   const asRecruiter = await page.request.get("/officer/usage", { maxRedirects: 0 });
   expect(asRecruiter.status()).toBe(307);
   expect(new URL(asRecruiter.headers().location ?? "", "http://x").pathname).toBe("/recruiter");
 });
 
-test("a visitor with no login is sent to the start page, not shown the usage page", async ({ page }) => {
+test("a visitor who isn't logged in is sent to the officer's login, not shown the usage page", async ({ page }) => {
   const response = await page.request.get("/officer/usage", { maxRedirects: 0 });
   expect(response.status()).toBe(307);
-  expect(new URL(response.headers().location ?? "", "http://x").pathname).toBe("/");
+  expect(new URL(response.headers().location ?? "", "http://x").pathname).toBe("/login/officer");
 });

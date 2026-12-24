@@ -1,4 +1,4 @@
-// Input rules for the onboarding and settings forms.
+// Input rules for the login and settings forms.
 import { describe, expect, it } from "vitest";
 import { CityInput, CollegeNameInput, CompanyNameInput, DisplayNameInput, IndustryInput } from "@/lib/validation";
 

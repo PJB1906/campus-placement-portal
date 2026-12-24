@@ -62,7 +62,7 @@ export async function executeAction<S extends z.ZodType>(opts: {
   handler: (actor: Actor, data: z.output<S>) => Promise<ActionState>;
 }): Promise<ActionState> {
   const { name, schema, raw, actor, handler } = opts;
-  if (!actor) return { status: "error", message: "Please choose a role in your demo first." };
+  if (!actor) return { status: "error", message: "Please log in first." };
   if (!can(actor.role, name)) {
     // Action and role only: no ids or names in logs.
     log.warn("action refused", { action: name, role: actor.role });

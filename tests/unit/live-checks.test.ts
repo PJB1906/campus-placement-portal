@@ -15,17 +15,17 @@ const BENCHMARKS = `<main><h1>Benchmarks</h1>
 type Answer = { status: number; body?: string; headers?: Record<string, string> };
 
 function healthySite(): Record<string, Answer> {
-  const home = { status: 307, headers: { location: "/" } };
+  const sentTo = (location: string) => ({ status: 307, headers: { location } });
   return {
     "https://demo.example.test/": { status: 200, body: "<h1>Campus Placement Portal</h1>" },
     "http://demo.example.test/": { status: 308, headers: { location: "https://demo.example.test/" } },
+    "https://demo.example.test/login": { status: 200, body: "<h1>Log in</h1>" },
     "https://demo.example.test/benchmarks": { status: 200, body: BENCHMARKS },
-    "https://demo.example.test/account": home,
-    "https://demo.example.test/onboarding": home,
-    "https://demo.example.test/student": home,
-    "https://demo.example.test/recruiter": home,
-    "https://demo.example.test/officer": home,
-    "https://demo.example.test/officer/reports/export": home,
+    "https://demo.example.test/account": sentTo("/login"),
+    "https://demo.example.test/student": sentTo("/login/student"),
+    "https://demo.example.test/recruiter": sentTo("/login/recruiter"),
+    "https://demo.example.test/officer": sentTo("/login/officer"),
+    "https://demo.example.test/officer/reports/export": sentTo("/login/officer"),
     "https://demo.example.test/cron/cleanup": { status: 401 },
     "https://demo.example.test/no-such-page": { status: 404, body: "<h1>Page not found</h1>" },
   };
@@ -64,6 +64,7 @@ describe("checkLive", () => {
   it.each([
     ["the home page is an error page", "/", { status: 500 }, "home page"],
     ["the home page is some other site", "/", { status: 200, body: "<h1>Parked domain</h1>" }, "home page"],
+    ["the login page is an error page", "/login", { status: 500 }, "login page"],
     [
       "a figure is missing",
       "/benchmarks",
@@ -77,15 +78,15 @@ describe("checkLive", () => {
       "/officer is closed",
     ],
     [
-      "a closed page shows its content although it names the home page",
+      "a closed page shows its content although it names the login page",
       "/recruiter",
-      { status: 200, body: "<h1>Recruiter</h1>", headers: { location: "/" } },
+      { status: 200, body: "<h1>Recruiter</h1>", headers: { location: "/login/recruiter" } },
       "/recruiter is closed",
     ],
     [
-      "a closed page sends visitors elsewhere",
+      "a closed page sends visitors to another role's login",
       "/student",
-      { status: 307, headers: { location: "/onboarding" } },
+      { status: 307, headers: { location: "/login/officer" } },
       "/student is closed",
     ],
     [
@@ -113,7 +114,7 @@ describe("checkLive", () => {
   });
 
   it("finds a closed page that sends visitors to another site", async () => {
-    const away = { status: 307, headers: { location: "http://localhost:3000/" } };
+    const away = { status: 307, headers: { location: "http://localhost:3000/login/officer" } };
     expect(await failures({ ...healthySite(), [`${SITE}/officer`]: away })).toEqual(["/officer is closed"]);
   });
 
