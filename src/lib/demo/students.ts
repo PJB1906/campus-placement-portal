@@ -33,6 +33,8 @@ export type StudentDrives = {
   eligible: StudentDriveView[];
   /** Approved drives at the student's college that they don't qualify for, and why. */
   ineligible: { count: number; reasons: EligibilityReason[] };
+  /** Drives at the student's college that the officer hasn't answered yet, whatever the filters. */
+  waiting: number;
 };
 
 export type DriveFilterValues = { title?: string; location?: string; minPackage?: number };
@@ -136,7 +138,8 @@ const insensitive = (value: string | undefined) =>
 
 /**
  * Approved drives at the student's own college that they haven't applied to (withdrawn ones
- * included: they can't apply again), split by eligibility, after the filters.
+ * included: they can't apply again), split by eligibility, after the filters. Drives that still wait
+ * for approval are only counted.
  */
 export async function listStudentDrives(
   db: PrismaClient,
@@ -152,6 +155,8 @@ export async function listStudentDrives(
     ? { branch: profile.studentDetail.branch, cgpa: profile.studentDetail.cgpa.toNumber() }
     : null;
   const placed = await isPlaced(db, actor.profileId);
+  const ownCollege = { kind: "DEMO", ownerAuthUserId: actor.authUserId } as const;
+  const ownCompany = { ownerAuthUserId: actor.authUserId };
 
   const drives = profile.collegeId
     ? await db.drive.findMany({
@@ -159,9 +164,9 @@ export async function listStudentDrives(
           status: "APPROVED",
           collegeId: profile.collegeId,
           applications: { none: { studentId: actor.profileId } },
-          college: { kind: "DEMO", ownerAuthUserId: actor.authUserId },
+          college: ownCollege,
           job: {
-            company: { ownerAuthUserId: actor.authUserId },
+            company: ownCompany,
             title: insensitive(filters.title),
             location: insensitive(filters.location),
             // The job can pay at least the amount asked for.
@@ -217,6 +222,17 @@ export async function listStudentDrives(
   }
   // Without a profile, or once placed, the page says so instead of counting drives.
   const counted = detail !== null && !placed;
+  const waiting =
+    counted && profile.collegeId
+      ? await db.drive.count({
+          where: {
+            status: "REQUESTED",
+            collegeId: profile.collegeId,
+            college: ownCollege,
+            job: { company: ownCompany },
+          },
+        })
+      : 0;
   return {
     profileComplete: detail !== null,
     placed,
@@ -224,5 +240,6 @@ export async function listStudentDrives(
     ineligible: counted
       ? { count: ineligibleCount, reasons: ELIGIBILITY_REASONS.filter((r) => reasons.has(r)) }
       : { count: 0, reasons: [] },
+    waiting,
   };
 }

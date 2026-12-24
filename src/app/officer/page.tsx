@@ -8,6 +8,7 @@ import { AreaHeader } from "@/components/area-header";
 import { TextField } from "@/components/fields";
 import { requireActor } from "@/lib/auth/actor";
 import { getPrisma } from "@/lib/db";
+import { countWaitingDrives } from "@/lib/demo/officer-drives";
 
 export const metadata: Metadata = { title: "Your college" };
 
@@ -31,6 +32,7 @@ async function OfficerHome() {
         select: { name: true, city: true },
       })
     : null;
+  const waiting = await countWaitingDrives(getPrisma(), actor);
 
   return (
     <>
@@ -41,6 +43,11 @@ async function OfficerHome() {
       >
         Drive requests
       </Link>
+      {waiting > 0 && (
+        <p data-testid="waiting-drives">
+          {waiting === 1 ? "1 request is" : `${waiting} requests are`} waiting for your answer.
+        </p>
+      )}
       <Link href="/officer/applications" className="self-start underline">
         Applications
       </Link>

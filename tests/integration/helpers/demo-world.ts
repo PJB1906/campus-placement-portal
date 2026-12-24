@@ -48,3 +48,21 @@ export async function drive(
   if (status !== "REQUESTED") await prisma.drive.update({ where: { id }, data: { status } }); // Phase 5's step
   return id;
 }
+
+/**
+ * Requested drives that must never count for `v`, which the app itself can't create: one of their job at a second
+ * college of theirs, and one of another visitor's job at their college.
+ */
+export async function strayRequests(prisma: PrismaClient, v: Visitor): Promise<void> {
+  const second = await prisma.college.create({
+    data: { name: "Second College", city: "Pune", kind: "DEMO", ownerAuthUserId: v.OFFICER.authUserId },
+  });
+  const own = await createJob(prisma, v.RECRUITER, JOB);
+  const foreign = await createJob(prisma, (await visitor(prisma)).RECRUITER, JOB);
+  await prisma.drive.createMany({
+    data: [
+      { jobId: own, collegeId: second.id },
+      { jobId: foreign, collegeId: v.collegeId },
+    ],
+  });
+}
