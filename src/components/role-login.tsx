@@ -11,8 +11,10 @@ import { SelectField, TextField } from "@/components/fields";
 import { Icon, ROLE_ICON } from "@/components/icons";
 import { LoginForm } from "@/components/login-form";
 import { NeedsJavaScript } from "@/components/needs-javascript";
-import { CARD, Loading } from "@/components/page-parts";
+import { Loading } from "@/components/loading";
+import { CARD } from "@/components/page-parts";
 import { SitePage } from "@/components/site-page";
+import { SubmitButton } from "@/components/submit-button";
 import type { Role } from "@/generated/prisma/enums";
 import { claimedRole } from "@/lib/auth/actor";
 import { LOGIN, ROLE_HOME, ROLE_LOGIN } from "@/lib/auth/routes";
@@ -35,7 +37,7 @@ export function RoleLoginPage({ role }: { role: Role }) {
           </div>
           <div className="flex flex-col gap-5 p-5 sm:p-8">
             <NeedsJavaScript />
-            <Suspense fallback={<Loading />}>
+            <Suspense fallback={<Loading shape="form" />}>
               <RoleLogin role={role} />
             </Suspense>
           </div>
@@ -92,7 +94,7 @@ export function ExistingLogin({
 }: {
   persona: Persona;
   active: boolean;
-  tone?: keyof typeof BUTTON;
+  tone?: "primary" | "secondary";
 }) {
   const place = persona.collegeName ?? persona.companyName;
   return (
@@ -110,9 +112,7 @@ export function ExistingLogin({
       ) : (
         <form action={logIn}>
           <input type="hidden" name="role" value={persona.role} />
-          <button type="submit" className={BUTTON[tone]}>
-            Log in as {ROLE_LABEL[persona.role]}
-          </button>
+          <SubmitButton className={BUTTON[tone]}>Log in as {ROLE_LABEL[persona.role]}</SubmitButton>
         </form>
       )}
     </>

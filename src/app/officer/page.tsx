@@ -3,7 +3,8 @@ import { Suspense } from "react";
 import { ByStatus } from "@/components/by-status";
 import { StatTiles } from "@/components/figures";
 import { Greeting } from "@/components/greeting";
-import { AreaHeader, Columns, Loading } from "@/components/page-parts";
+import { Loading } from "@/components/loading";
+import { AreaHeader, Columns } from "@/components/page-parts";
 import { RECENT, RecentApplications } from "@/components/recent-applications";
 import { totalOf } from "@/lib/application-state";
 import { requireActor } from "@/lib/auth/actor";
@@ -19,7 +20,7 @@ export default function OfficerPage() {
   return (
     <>
       <AreaHeader title="Placement officer overview" />
-      <Suspense fallback={<Loading />}>
+      <Suspense fallback={<Loading shape="overview" />}>
         <OfficerHome />
       </Suspense>
     </>
@@ -67,7 +68,8 @@ async function OfficerHome() {
           {
             icon: "cap",
             label: "Placement rate",
-            value: students === 0 ? "–" : `${report!.rate}%`,
+            value: report?.rate ?? null,
+            unit: "%",
             hint:
               students === 0
                 ? "No students yet"

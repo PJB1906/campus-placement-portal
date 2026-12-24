@@ -3,7 +3,7 @@
  * ahead are another, so a screen reader never reads out a stage as done that isn't. The two are drawn as one line:
  * downwards, or across where the card is at least 32rem wide, which leaves every stage room for its name and date.
  */
-import type { ReactNode } from "react";
+import type { CSSProperties, ReactNode } from "react";
 import { Icon, type IconName } from "@/components/icons";
 import { STAGES, type ApplicationStatus } from "@/lib/application-state";
 import { APPLICATION_STATUS_LABEL, formatDate } from "@/lib/format";
@@ -39,6 +39,7 @@ export function StageTrack({
             return (
               <Step
                 key={i}
+                done={i}
                 look={ended?.look ?? "bg-primary text-on-primary"}
                 icon={ended?.icon ?? "check"}
                 line={i < history.length - 1 ? "bg-primary" : ahead.length > 0 ? "bg-border" : null}
@@ -73,11 +74,14 @@ export function StageTrack({
 }
 
 function Step({
+  done,
   look,
   icon,
   line,
   children,
 }: {
+  /** Its place among the steps that have happened, from 0. They light up one after another when the page opens. */
+  done?: number;
   look: string;
   icon: IconName | null;
   /** The colour of the line that leads to the next step, or null at the end of the way. */
@@ -85,12 +89,21 @@ function Step({
   children: ReactNode;
 }) {
   return (
-    <li className="flex min-w-0 flex-1 basis-0 gap-3 @lg:flex-col @lg:gap-2">
+    <li
+      className="flex min-w-0 flex-1 basis-0 gap-3 @lg:flex-col @lg:gap-2"
+      style={{ "--step": done } as CSSProperties}
+    >
       <span aria-hidden="true" className="flex flex-col items-center @lg:flex-row">
-        <span className={`flex size-6 shrink-0 items-center justify-center rounded-full ${look}`}>
+        <span
+          className={`flex size-6 shrink-0 items-center justify-center rounded-full ${look} ${done === undefined ? "" : "animate-mark"}`}
+        >
           {icon && <Icon name={icon} className="size-4" />}
         </span>
-        {line && <span className={`min-h-4 w-0.5 flex-1 @lg:h-0.5 @lg:min-h-0 @lg:w-auto ${line}`} />}
+        {line && (
+          <span
+            className={`min-h-4 w-0.5 flex-1 @lg:h-0.5 @lg:min-h-0 @lg:w-auto ${line} ${done === undefined ? "" : "animate-line"}`}
+          />
+        )}
       </span>
       <span className="min-w-0 pb-3 @lg:pr-2 @lg:pb-0">{children}</span>
     </li>

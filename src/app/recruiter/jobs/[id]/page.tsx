@@ -6,13 +6,15 @@ import { z } from "zod";
 import { deleteJobAction, requestDriveAction, updateJobAction } from "@/app/actions/jobs";
 import { ActionForm } from "@/components/action-form";
 import { ApplicantCard } from "@/components/applicant-card";
-import { TEXT_LINK } from "@/components/button-style";
+import { QUIET_BUTTON, TEXT_LINK } from "@/components/button-style";
+import { ConfirmForm } from "@/components/confirm-form";
 import { Disclosure, Disclosures } from "@/components/disclosure";
-import { CheckboxGroup, Confirm } from "@/components/fields";
+import { CheckboxGroup } from "@/components/fields";
 import { Icon } from "@/components/icons";
 import { JobFacts } from "@/components/job-facts";
 import { JobForm } from "@/components/job-form";
-import { AreaHeader, CARD, Empty, Loading, Notice, Section } from "@/components/page-parts";
+import { Loading } from "@/components/loading";
+import { AreaHeader, CARD, Empty, Notice, Section } from "@/components/page-parts";
 import { DriveBadge } from "@/components/status-badge";
 import { requireActor } from "@/lib/auth/actor";
 import { ROLE_LOGIN } from "@/lib/auth/routes";
@@ -31,7 +33,7 @@ export default function JobPage({ params }: PageProps<"/recruiter/jobs/[id]">) {
       fallback={
         <>
           <AreaHeader title="Job" />
-          <Loading />
+          <Loading shape="cards" />
         </>
       }
     >
@@ -73,7 +75,7 @@ async function Job({ params }: { params: PageProps<"/recruiter/jobs/[id]">["para
         {job.drives.length === 0 ? (
           <Empty icon="calendar">No drives requested yet.</Empty>
         ) : (
-          <ul className="flex flex-col gap-3" data-testid="drive-list">
+          <ul className="in-turn flex flex-col gap-3" data-testid="drive-list">
             {job.drives.map((d) => (
               <li key={d.id} className={`${CARD} flex flex-col gap-1 p-4 sm:px-6`}>
                 <span className="flex flex-wrap items-center justify-between gap-x-6 gap-y-2">
@@ -133,7 +135,7 @@ async function Job({ params }: { params: PageProps<"/recruiter/jobs/[id]">["para
         {!applicants || applicants.length === 0 ? (
           <Empty icon="user">No applicants yet. Students can apply once a college approves a drive for this job.</Empty>
         ) : (
-          <ul className="flex flex-col gap-4">
+          <ul className="in-turn flex flex-col gap-4">
             {applicants.map((a) => (
               <ApplicantCard
                 key={a.id}
@@ -152,19 +154,18 @@ async function Job({ params }: { params: PageProps<"/recruiter/jobs/[id]">["para
             <JobForm action={updateJobAction} submitLabel="Save job" tone="secondary" job={job} />
           </Disclosure>
           {job.drives.length === 0 && (
-            <Disclosure label="Delete job">
-              <ActionForm
-                action={deleteJobAction}
-                submitLabel="Delete job"
-                pendingLabel="Deleting…"
-                tone="danger"
-                fieldLabels={{ jobId: "Job", confirm: "Confirmation" }}
-              >
-                <input type="hidden" name="jobId" value={job.id} />
-                <p className="text-muted">Only possible while the job has no drive requests.</p>
-                <Confirm>Yes, delete this job. This can&apos;t be undone.</Confirm>
-              </ActionForm>
-            </Disclosure>
+            // Only while the job has no drive requests. The server checks that too.
+            <ConfirmForm
+              action={deleteJobAction}
+              fields={{ jobId: job.id }}
+              label="Delete job"
+              className={QUIET_BUTTON}
+              question={`Delete ${job.title}?`}
+              answer="Delete job"
+              pendingLabel="Deleting…"
+            >
+              This can&apos;t be undone.
+            </ConfirmForm>
           )}
         </Disclosures>
       </Section>

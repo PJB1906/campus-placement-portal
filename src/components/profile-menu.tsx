@@ -9,6 +9,7 @@ import { usePathname } from "next/navigation";
 import { useEffect, useId, useRef, useState, type ReactNode } from "react";
 import { logIn, logOut } from "@/app/actions/login";
 import { Icon, ROLE_ICON, type IconName } from "@/components/icons";
+import { SubmitButton } from "@/components/submit-button";
 import { ThemeChoice } from "@/components/theme-choice";
 import type { Role } from "@/generated/prisma/enums";
 import { ROLE_LOGIN, ROLE_SETTINGS } from "@/lib/auth/routes";
@@ -97,7 +98,7 @@ export function ProfileMenu({
         id={menuId}
         role="group"
         aria-label="Profile menu"
-        className={`absolute top-full right-0 mt-2 max-h-[calc(100dvh-6rem)] w-72 max-w-[calc(100vw-2rem)] origin-top-right overflow-y-auto rounded-xl border border-border bg-card p-1.5 text-foreground shadow-lg transition-[opacity,scale,translate,visibility] [--ring:var(--primary-strong)] ${open ? "visible scale-100 opacity-100 duration-200 ease-out" : "invisible -translate-y-1 scale-95 opacity-0 duration-150 ease-in"}`}
+        className={`absolute top-full right-0 mt-2 max-h-[calc(100dvh-6rem)] w-72 max-w-[calc(100vw-2rem)] origin-top-right overflow-y-auto rounded-xl border border-border bg-card p-1.5 text-foreground shadow-lg transition-[opacity,scale,translate,visibility] [--ring:var(--primary-strong)] ${open ? "visible scale-100 opacity-100 duration-300 ease-lively" : "invisible -translate-y-2 scale-95 opacity-0 duration-150 ease-in"}`}
       >
         <div className="flex items-center gap-3 px-3 py-2.5">
           <Initials name={name} className="size-10 text-sm" />
@@ -123,10 +124,9 @@ export function ProfileMenu({
             roles.includes(other) ? (
               <form key={other} action={logIn}>
                 <input type="hidden" name="role" value={other} />
-                <button type="submit" className={ENTRY}>
-                  <Icon name={ROLE_ICON[other]} className="size-5 text-muted" />
+                <SubmitButton icon={ROLE_ICON[other]} iconClassName="text-muted" className={ENTRY}>
                   Switch to {ROLE_LABEL[other]}
-                </button>
+                </SubmitButton>
               </form>
             ) : (
               <EntryLink key={other} href={ROLE_LOGIN[other]} icon={ROLE_ICON[other]} onFollow={close}>
@@ -139,10 +139,9 @@ export function ProfileMenu({
           <ThemeChoice />
         </div>
         <form action={logOut} className={PART}>
-          <button type="submit" className={ENTRY}>
-            <Icon name="logout" className="size-5 text-muted" />
+          <SubmitButton icon="logout" iconClassName="text-muted" className={ENTRY}>
             Log out
-          </button>
+          </SubmitButton>
         </form>
       </div>
     </div>

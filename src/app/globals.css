@@ -85,6 +85,82 @@
   --color-chart-track: var(--chart-track);
 
   --font-sans: var(--font-inter), system-ui, sans-serif;
+
+  /* What arrives goes a little too far and settles; what fills up slows down towards its end. */
+  --ease-lively: cubic-bezier(0.34, 1.45, 0.5, 1);
+  --ease-smooth: cubic-bezier(0.2, 0, 0, 1);
+}
+
+/*
+ * Motion. It shows where something comes from or that something has changed, never blocks a click, and nothing waits
+ * for it. A visitor whose device asks for less motion sees none of it (at the end of this file).
+ */
+@keyframes arrive {
+  from {
+    opacity: 0;
+    translate: 0 26px;
+  }
+}
+@keyframes appear {
+  from {
+    opacity: 0;
+  }
+}
+/* Bars from their start, columns from their foot, and the line of a ring from the top. */
+@keyframes grow {
+  from {
+    scale: 0 1;
+  }
+}
+@keyframes rise {
+  from {
+    scale: 1 0;
+  }
+}
+@keyframes ring {
+  from {
+    stroke-dasharray: 0 100;
+  }
+}
+/* The way an application has come: a mark, the line to the next one, and so on. */
+@keyframes from-nothing {
+  from {
+    scale: 0;
+  }
+}
+@keyframes unfold {
+  from {
+    opacity: 0;
+    translate: 0 -8px;
+  }
+}
+@utility animate-appear {
+  animation: appear 200ms ease-out;
+}
+/* A placeholder: most pages are there before it has to show, and it shouldn't just flash up. */
+@utility animate-wait {
+  animation: appear 200ms ease-out 300ms backwards;
+}
+@utility animate-grow {
+  transform-origin: left;
+  animation: grow 900ms var(--ease-smooth) calc(var(--turn, 0) * 70ms) backwards;
+}
+@utility animate-rise {
+  transform-origin: bottom;
+  animation: rise 900ms var(--ease-smooth) calc(var(--turn, 0) * 70ms) backwards;
+}
+@utility animate-mark {
+  animation: from-nothing 300ms var(--ease-lively) calc(var(--turn, 0) * 70ms + var(--step) * 120ms) backwards;
+}
+@utility animate-line {
+  transform-origin: 0 0;
+  animation: from-nothing 200ms ease-out calc(var(--turn, 0) * 70ms + var(--step) * 120ms + 80ms) backwards;
+}
+@utility animate-unfold {
+  animation: unfold 250ms ease-out;
+}
+@utility animate-ring {
+  animation: ring 900ms var(--ease-smooth) calc(var(--turn, 0) * 70ms) backwards;
 }
 
 /* As wide as the window allows, up to 76rem, with a margin at both sides. */
@@ -97,9 +173,11 @@
 }
 
 @layer base {
-  /* What a keyboard user moves to never stops behind the bar that stays at the top (AreaShell). */
   html {
+    /* What a keyboard user moves to never stops behind the bar that stays at the top (AreaShell). */
     scroll-padding-top: 7rem;
+    /* A short page has the scroll bar's strip too, so nothing jumps sideways between two pages. */
+    overflow-y: scroll;
   }
 
   body {
@@ -165,6 +243,129 @@ main:focus-visible {
  * (WCAG 2.2 exempts it); a link on its own line keeps the full height.
  */
 @layer components {
+  /*
+   * The parts of a page arrive one after another, and so do the tiles of a row or the cards of a list (`in-turn`),
+   * from the turn of the part they stand in. Such a part doesn't move as well: it only appears. The first two parts
+   * start together, because on a role's page the first one is the bar with the title, which stays where it is. A page
+   * that comes back into sight arrives again.
+   */
+  main > * {
+    --turn: 3;
+    animation: arrive 460ms var(--ease-lively) calc(var(--turn) * 70ms) backwards;
+  }
+  main > :nth-child(1),
+  main > :nth-child(2) {
+    --turn: 0;
+  }
+  main > :nth-child(3) {
+    --turn: 1;
+  }
+  main > :nth-child(4) {
+    --turn: 2;
+  }
+  main > .in-turn,
+  main > :has(.in-turn) {
+    animation-name: appear;
+  }
+  .in-turn > * {
+    --place: 4;
+    animation: arrive 460ms var(--ease-lively) calc(min(var(--turn, 0) + var(--place), 6) * 70ms) backwards;
+  }
+  .in-turn > :nth-child(1) {
+    --place: 0;
+  }
+  .in-turn > :nth-child(2) {
+    --place: 1;
+  }
+  .in-turn > :nth-child(3) {
+    --place: 2;
+  }
+  .in-turn > :nth-child(4) {
+    --place: 3;
+  }
+
+  /*
+   * The marker of the open page in a menu is one box, pinned to that page's entry, so it glides along when another
+   * page opens. A browser that can't pin it colours the entry itself.
+   */
+  .marked {
+    position: relative;
+    isolation: isolate;
+  }
+  .marked [aria-current] {
+    background: var(--brand);
+  }
+  @supports (anchor-name: --open-page) {
+    .marked [aria-current] {
+      anchor-name: --open-page;
+      background: none;
+    }
+    .marked:has([aria-current])::before {
+      content: "";
+      position: absolute;
+      position-anchor: --open-page;
+      top: anchor(top);
+      right: anchor(right);
+      bottom: anchor(bottom);
+      left: anchor(left);
+      z-index: -1;
+      border-radius: var(--radius-lg);
+      background: var(--brand);
+      transition:
+        top 350ms var(--ease-smooth),
+        right 350ms var(--ease-smooth),
+        bottom 350ms var(--ease-smooth),
+        left 350ms var(--ease-smooth);
+    }
+  }
+
+  /* A window that asks before a step (ConfirmForm). It opens a little livelier than it closes. */
+  .window {
+    margin: auto;
+    width: min(28rem, 100% - 2rem);
+    max-width: none;
+    border: 1px solid var(--border);
+    border-radius: var(--radius-2xl);
+    background: var(--card);
+    color: var(--foreground);
+    box-shadow: var(--shadow-xl);
+    opacity: 0;
+    translate: 0 26px;
+    scale: 0.95;
+    transition:
+      opacity 150ms ease-in,
+      translate 150ms ease-in,
+      scale 150ms ease-in,
+      overlay 150ms allow-discrete,
+      display 150ms allow-discrete;
+  }
+  .window::backdrop {
+    background: rgb(15 22 30 / 0.5);
+    opacity: 0;
+    transition:
+      opacity 150ms ease-in,
+      overlay 150ms allow-discrete,
+      display 150ms allow-discrete;
+  }
+  .window[open],
+  .window[open]::backdrop {
+    opacity: 1;
+    translate: none;
+    scale: none;
+    transition-duration: 300ms;
+    transition-timing-function: var(--ease-lively);
+  }
+  @starting-style {
+    .window[open] {
+      opacity: 0;
+      translate: 0 26px;
+      scale: 0.95;
+    }
+    .window[open]::backdrop {
+      opacity: 0;
+    }
+  }
+
   @media (pointer: coarse), (max-width: 40rem) {
     button,
     select,

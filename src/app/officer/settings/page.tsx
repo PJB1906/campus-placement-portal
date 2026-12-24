@@ -4,7 +4,8 @@ import { saveCollege } from "@/app/actions/settings";
 import { ActionForm } from "@/components/action-form";
 import { DisplayNameForm } from "@/components/display-name-form";
 import { TextField } from "@/components/fields";
-import { AreaHeader, Columns, Loading, Panel } from "@/components/page-parts";
+import { Loading } from "@/components/loading";
+import { AreaHeader, Columns, Panel } from "@/components/page-parts";
 import { requireActor } from "@/lib/auth/actor";
 import { getPrisma } from "@/lib/db";
 
@@ -14,7 +15,7 @@ export default function OfficerSettingsPage() {
   return (
     <>
       <AreaHeader title="Placement officer settings" />
-      <Suspense fallback={<Loading />}>
+      <Suspense fallback={<Loading shape="parts" />}>
         <OfficerSettings />
       </Suspense>
     </>

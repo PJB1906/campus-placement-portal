@@ -4,7 +4,8 @@ import { Suspense } from "react";
 import { TEXT_LINK } from "@/components/button-style";
 import { StatTiles } from "@/components/figures";
 import { Greeting } from "@/components/greeting";
-import { AreaHeader, Columns, Loading, Panel } from "@/components/page-parts";
+import { Loading } from "@/components/loading";
+import { AreaHeader, Columns, Panel } from "@/components/page-parts";
 import { RECENT, RecentApplications } from "@/components/recent-applications";
 import { totalsByStatus } from "@/lib/application-state";
 import { requireActor } from "@/lib/auth/actor";
@@ -20,7 +21,7 @@ export default function StudentPage() {
   return (
     <>
       <AreaHeader title="Student overview" />
-      <Suspense fallback={<Loading />}>
+      <Suspense fallback={<Loading shape="overview" />}>
         <StudentHome />
       </Suspense>
     </>

@@ -45,13 +45,13 @@ export function AreaMenu({ role, pathname }: { role: Role; pathname: string | nu
   const current = elsewhere ? undefined : (items.find((item) => item.href === pathname) ?? items[0]);
   return (
     <nav aria-label={`${ROLE_TITLE[role]} pages`}>
-      <ul className="flex flex-wrap gap-1 lg:flex-col">
+      <ul className="marked flex flex-wrap gap-1 lg:flex-col">
         {items.map((item) => (
           <li key={item.href}>
             <Link
               href={item.href}
               aria-current={item !== current ? undefined : item.href === pathname ? "page" : "true"}
-              className="flex items-center gap-2 rounded-lg px-3 py-2.5 lg:py-2 font-medium text-muted transition-colors duration-150 not-aria-[current]:hover:bg-subtle not-aria-[current]:hover:text-foreground aria-[current]:bg-brand aria-[current]:text-on-brand lg:gap-3"
+              className="flex items-center gap-2 rounded-lg px-3 py-2.5 lg:py-2 font-medium text-muted transition-colors duration-200 not-aria-[current]:hover:bg-subtle not-aria-[current]:hover:text-foreground aria-[current]:text-on-brand lg:gap-3"
             >
               <Icon name={item.icon} className="size-5 max-lg:hidden" />
               {item.label}

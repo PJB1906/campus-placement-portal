@@ -8,7 +8,8 @@ import { Disclosures } from "@/components/disclosure";
 import { Filter, FilterBar } from "@/components/filter-bar";
 import { INPUT } from "@/components/input-style";
 import { JobDescription, JobFacts } from "@/components/job-facts";
-import { AreaHeader, CARD, Empty, Loading, Section } from "@/components/page-parts";
+import { Loading } from "@/components/loading";
+import { AreaHeader, CARD, Empty, Section } from "@/components/page-parts";
 import { requireActor } from "@/lib/auth/actor";
 import { ROLE_SETTINGS } from "@/lib/auth/routes";
 import { getPrisma } from "@/lib/db";
@@ -24,7 +25,7 @@ export default function StudentDrivesPage({ searchParams }: PageProps<"/student/
       <AreaHeader title="Find drives">
         Approved drives at your college. You see the ones your branch and CGPA fit.
       </AreaHeader>
-      <Suspense fallback={<Loading />}>
+      <Suspense fallback={<Loading shape="filters" />}>
         <Drives searchParams={searchParams} />
       </Suspense>
     </>
@@ -104,7 +105,7 @@ async function Drives({ searchParams }: { searchParams: PageProps<"/student/driv
         ) : drives.eligible.length === 0 ? (
           <Empty icon="search">{filtering ? "No drives match your filters." : "No drives you can apply to yet."}</Empty>
         ) : (
-          <ul className="flex flex-col gap-4">
+          <ul className="in-turn flex flex-col gap-4">
             {drives.eligible.map((d) => (
               <li key={d.driveId} className={`${CARD} flex flex-col gap-4 p-4 sm:p-6`}>
                 <div className="flex flex-col gap-2">

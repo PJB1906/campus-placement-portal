@@ -26,7 +26,7 @@ export function Disclosure({
           {about && <span className="sr-only">: {about}</span>}
         </span>
       </summary>
-      <div className="border-t border-border p-4">{children}</div>
+      <div className="border-t border-border p-4 group-open:animate-unfold">{children}</div>
     </details>
   );
 }

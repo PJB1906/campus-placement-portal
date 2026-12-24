@@ -2,7 +2,8 @@ import type { Metadata } from "next";
 import { Suspense } from "react";
 import { OfficerDriveCard } from "@/components/officer-drive-card";
 import type { IconName } from "@/components/icons";
-import { AreaHeader, Empty, Loading, TitleBar } from "@/components/page-parts";
+import { Loading } from "@/components/loading";
+import { AreaHeader, Empty, TitleBar } from "@/components/page-parts";
 import type { DriveStatus } from "@/generated/prisma/enums";
 import { requireActor } from "@/lib/auth/actor";
 import { getPrisma } from "@/lib/db";
@@ -16,7 +17,7 @@ export default function OfficerDrivesPage() {
       <AreaHeader title="Drive requests">
         Recruiters ask to hold a drive at your college. Its students see the ones you approve.
       </AreaHeader>
-      <Suspense fallback={<Loading />}>
+      <Suspense fallback={<Loading shape="cards" />}>
         <Drives />
       </Suspense>
     </>
@@ -55,7 +56,7 @@ function DriveGroup({ heading, icon, drives }: { heading: string; icon: IconName
   return (
     <div className="flex flex-col gap-4">
       <TitleBar title={heading} icon={icon} className="rounded-lg" />
-      <ul className="flex flex-col gap-4">
+      <ul className="in-turn flex flex-col gap-4">
         {drives.map((d) => (
           <OfficerDriveCard key={d.id} drive={d} />
         ))}

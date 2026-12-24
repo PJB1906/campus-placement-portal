@@ -11,6 +11,7 @@ import { getPrisma } from "@/lib/db";
 import { acceptOffer, applyToDrive, declineOffer, withdrawApplication } from "@/lib/demo/student-applications";
 import { saveStudentDetail } from "@/lib/demo/students";
 import { formToObject } from "@/lib/form-data";
+import { leaveMessage } from "@/lib/messages-next";
 import { recordActionEvent } from "@/lib/usage-next";
 import { AcceptOfferInput, ApplyInput, DeclineOfferInput, StudentDetailInput, WithdrawInput } from "@/lib/validation";
 
@@ -45,6 +46,7 @@ export async function applyAction(_prev: ActionState, formData: FormData): Promi
     },
   });
   if (state.status !== "ok") return state;
+  await leaveMessage("applied");
   redirect("/student/applications");
 }
 

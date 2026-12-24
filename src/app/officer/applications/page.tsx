@@ -3,7 +3,8 @@ import { Suspense } from "react";
 import { Filter, FilterBar } from "@/components/filter-bar";
 import { INPUT } from "@/components/input-style";
 import { OfferLine } from "@/components/offer-line";
-import { CARD, CardTop, Empty, Facts, Loading, AreaHeader, Section, type Fact } from "@/components/page-parts";
+import { Loading } from "@/components/loading";
+import { CARD, CardTop, Empty, Facts, AreaHeader, Section, type Fact } from "@/components/page-parts";
 import { Select } from "@/components/select";
 import { ApplicationBadge } from "@/components/status-badge";
 import { requireActor } from "@/lib/auth/actor";
@@ -21,7 +22,7 @@ export default function OfficerApplicationsPage({ searchParams }: PageProps<"/of
       <AreaHeader title="Applications">
         Every application to a drive at your college. The recruiter moves them on; you can follow them here.
       </AreaHeader>
-      <Suspense fallback={<Loading />}>
+      <Suspense fallback={<Loading shape="filters" />}>
         <Applications searchParams={searchParams} />
       </Suspense>
     </>
@@ -110,7 +111,7 @@ function ApplicationRow({ application: a }: { application: CollegeApplicationVie
   ];
   return (
     <li className="flex flex-col gap-3 p-4 sm:p-6">
-      <CardTop title={`${a.studentName} · ${a.title}`} status={<ApplicationBadge status={a.status} />} announce={false}>
+      <CardTop title={`${a.studentName} · ${a.title}`} status={<ApplicationBadge status={a.status} />}>
         <Facts facts={facts} />
       </CardTop>
       {a.offer && <OfferLine offer={a.offer} label={OFFER_STATUS_LABEL[a.offer.status]} />}

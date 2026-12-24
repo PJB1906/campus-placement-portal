@@ -1,12 +1,11 @@
 /**
- * One of the student's applications: where it stands, its history, any offer, withdrawing, and
- * accepting or declining an open offer. Each must be ticked to confirm, as none can be undone (the
- * server checks the tick too). The server checks every move again.
+ * One of the student's applications: where it stands, its history, any offer, withdrawing, and accepting or declining
+ * an open offer. None of these can be undone, so each asks in a window first. The server checks every move again.
  */
 import { acceptOfferAction, declineOfferAction, withdrawAction } from "@/app/actions/students";
-import { ActionForm } from "@/components/action-form";
-import { Disclosure, Disclosures } from "@/components/disclosure";
-import { Confirm } from "@/components/fields";
+import { BUTTON, QUIET_BUTTON } from "@/components/button-style";
+import { ConfirmForm } from "@/components/confirm-form";
+import { Disclosures } from "@/components/disclosure";
 import { JobDescription } from "@/components/job-facts";
 import { OfferLine } from "@/components/offer-line";
 import { CARD, CardTop, Facts, type Fact } from "@/components/page-parts";
@@ -36,39 +35,38 @@ export function StudentApplicationCard({ application: a }: { application: Studen
         <div className="flex flex-col gap-4 rounded-lg bg-background p-4">
           <OfferLine offer={a.offer} label={STUDENT_OFFER_LABEL[a.offer.status]} />
           {a.offer.status === "OPEN" && (
-            <div className="grid gap-4 md:grid-cols-2">
-              {a.offer.canAccept ? (
-                <div className={`${CARD} p-4`}>
-                  <ActionForm
+            <>
+              {!a.offer.canAccept && <p>You have accepted another offer, so you can only decline this one.</p>}
+              <div className="flex flex-wrap gap-3">
+                {a.offer.canAccept && (
+                  <ConfirmForm
                     action={acceptOfferAction}
-                    submitLabel="Accept offer"
+                    fields={{ applicationId: a.id }}
+                    label="Accept offer"
+                    name={`Accept offer for ${name}`}
+                    className={BUTTON.primary}
+                    question={`Accept the offer for ${name}?`}
+                    answer="Accept offer"
                     pendingLabel="Accepting…"
-                    submitName={`Accept offer for ${name}`}
-                    fieldLabels={{ applicationId: "Application", confirm: "Confirmation" }}
+                    danger={false}
                   >
-                    <input type="hidden" name="applicationId" value={a.id} />
-                    <Confirm>
-                      Yes, accept this offer. You can&apos;t change your answer or apply to more drives.
-                    </Confirm>
-                  </ActionForm>
-                </div>
-              ) : (
-                <p>You have accepted another offer, so you can only decline this one.</p>
-              )}
-              <div className={`${CARD} p-4`}>
-                <ActionForm
+                    You can&apos;t change your answer afterwards, or apply to more drives.
+                  </ConfirmForm>
+                )}
+                <ConfirmForm
                   action={declineOfferAction}
-                  submitLabel="Decline offer"
+                  fields={{ applicationId: a.id }}
+                  label="Decline offer"
+                  name={`Decline offer for ${name}`}
+                  className={BUTTON.secondary}
+                  question={`Decline the offer for ${name}?`}
+                  answer="Decline offer"
                   pendingLabel="Declining…"
-                  submitName={`Decline offer for ${name}`}
-                  tone="secondary"
-                  fieldLabels={{ applicationId: "Application", confirm: "Confirmation" }}
                 >
-                  <input type="hidden" name="applicationId" value={a.id} />
-                  <Confirm>Yes, decline this offer. You can&apos;t change your answer.</Confirm>
-                </ActionForm>
+                  You can&apos;t change your answer afterwards.
+                </ConfirmForm>
               </div>
-            </div>
+            </>
           )}
         </div>
       )}
@@ -76,20 +74,18 @@ export function StudentApplicationCard({ application: a }: { application: Studen
       <Disclosures>
         <JobDescription about={name}>{a.description}</JobDescription>
         {a.canWithdraw && (
-          // Keyed by status, so it starts closed and fresh if the recruiter moves the application on.
-          <Disclosure key={a.status} label="Withdraw" about={name}>
-            <ActionForm
-              action={withdrawAction}
-              submitLabel="Withdraw"
-              pendingLabel="Withdrawing…"
-              submitName={`Withdraw from ${name}`}
-              tone="danger"
-              fieldLabels={{ applicationId: "Application", confirm: "Confirmation" }}
-            >
-              <input type="hidden" name="applicationId" value={a.id} />
-              <Confirm>Yes, withdraw this application. You can&apos;t apply to this drive again.</Confirm>
-            </ActionForm>
-          </Disclosure>
+          <ConfirmForm
+            action={withdrawAction}
+            fields={{ applicationId: a.id }}
+            label="Withdraw"
+            name={`Withdraw from ${name}`}
+            className={QUIET_BUTTON}
+            question={`Withdraw from ${name}?`}
+            answer="Withdraw"
+            pendingLabel="Withdrawing…"
+          >
+            You can&apos;t apply to this drive again.
+          </ConfirmForm>
         )}
       </Disclosures>
     </li>

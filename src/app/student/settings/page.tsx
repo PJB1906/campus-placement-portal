@@ -1,7 +1,8 @@
 import type { Metadata } from "next";
 import { Suspense } from "react";
 import { DisplayNameForm } from "@/components/display-name-form";
-import { AreaHeader, Columns, Loading, Panel } from "@/components/page-parts";
+import { Loading } from "@/components/loading";
+import { AreaHeader, Columns, Panel } from "@/components/page-parts";
 import { StudentProfileForm } from "@/components/student-profile-form";
 import { requireActor } from "@/lib/auth/actor";
 import { getPrisma } from "@/lib/db";
@@ -13,7 +14,7 @@ export default function StudentSettingsPage() {
   return (
     <>
       <AreaHeader title="Student settings" />
-      <Suspense fallback={<Loading />}>
+      <Suspense fallback={<Loading shape="parts" />}>
         <StudentSettings />
       </Suspense>
     </>

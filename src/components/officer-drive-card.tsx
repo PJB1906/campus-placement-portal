@@ -1,13 +1,14 @@
 /**
  * One drive at the officer's college: the job, its rules and its status, with the officer's moves.
  * A requested drive can be approved, rejected or dated; an approved one dated or closed. Rejecting
- * and closing can't be undone, so each must be ticked to confirm (the server checks the tick too).
- * The server checks every move again.
+ * and closing can't be undone, so each asks in a window first. The server checks every move again.
  */
 import { approveDriveAction, closeDriveAction, rejectDriveAction, setDriveDateAction } from "@/app/actions/officer";
 import { ActionForm } from "@/components/action-form";
+import { QUIET_BUTTON } from "@/components/button-style";
+import { ConfirmForm } from "@/components/confirm-form";
 import { Disclosure, Disclosures } from "@/components/disclosure";
-import { Confirm, DateField } from "@/components/fields";
+import { DateField } from "@/components/fields";
 import { JobDescription, JobFacts } from "@/components/job-facts";
 import { CARD, CardTop, type Fact } from "@/components/page-parts";
 import { DriveBadge } from "@/components/status-badge";
@@ -39,6 +40,7 @@ export function OfficerDriveCard({ drive: d }: { drive: CollegeDriveView }) {
           pendingLabel="Approving…"
           submitName={`Approve ${name}`}
           fieldLabels={{ driveId: "Drive" }}
+          vanishes
         >
           <input type="hidden" name="driveId" value={d.id} />
           <p>Approving fixes this job&apos;s package range, minimum CGPA and branches.</p>
@@ -73,35 +75,33 @@ export function OfficerDriveCard({ drive: d }: { drive: CollegeDriveView }) {
         )}
 
         {requested && (
-          <Disclosure label="Reject" about={name}>
-            <ActionForm
-              action={rejectDriveAction}
-              submitLabel="Reject"
-              pendingLabel="Rejecting…"
-              submitName={`Reject ${name}`}
-              tone="danger"
-              fieldLabels={{ driveId: "Drive", confirm: "Confirmation" }}
-            >
-              <input type="hidden" name="driveId" value={d.id} />
-              <Confirm>Yes, reject this drive request. The recruiter can request it again.</Confirm>
-            </ActionForm>
-          </Disclosure>
+          <ConfirmForm
+            action={rejectDriveAction}
+            fields={{ driveId: d.id }}
+            label="Reject"
+            name={`Reject ${name}`}
+            className={QUIET_BUTTON}
+            question={`Reject ${name}?`}
+            answer="Reject"
+            pendingLabel="Rejecting…"
+          >
+            This request can&apos;t be opened again, but the recruiter can send a new one.
+          </ConfirmForm>
         )}
 
         {approved && (
-          <Disclosure label="Close" about={name}>
-            <ActionForm
-              action={closeDriveAction}
-              submitLabel="Close"
-              pendingLabel="Closing…"
-              submitName={`Close ${name}`}
-              tone="danger"
-              fieldLabels={{ driveId: "Drive", confirm: "Confirmation" }}
-            >
-              <input type="hidden" name="driveId" value={d.id} />
-              <Confirm>Yes, close this drive. Students can&apos;t apply any more; its applicants carry on.</Confirm>
-            </ActionForm>
-          </Disclosure>
+          <ConfirmForm
+            action={closeDriveAction}
+            fields={{ driveId: d.id }}
+            label="Close"
+            name={`Close ${name}`}
+            className={QUIET_BUTTON}
+            question={`Close ${name}?`}
+            answer="Close drive"
+            pendingLabel="Closing…"
+          >
+            Students can&apos;t apply any more. Its applicants carry on. This can&apos;t be undone.
+          </ConfirmForm>
         )}
       </Disclosures>
     </li>

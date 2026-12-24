@@ -3,12 +3,13 @@ import Link from "next/link";
 import { redirect } from "next/navigation";
 import { Suspense } from "react";
 import { endDemo, logOut } from "@/app/actions/login";
-import { ActionForm } from "@/components/action-form";
 import { BUTTON, TEXT_LINK } from "@/components/button-style";
-import { Confirm } from "@/components/fields";
+import { ConfirmForm } from "@/components/confirm-form";
 import { Icon, ROLE_ICON } from "@/components/icons";
-import { Columns, Loading, PageHeader, Panel } from "@/components/page-parts";
+import { Loading } from "@/components/loading";
+import { Columns, PageHeader, Panel } from "@/components/page-parts";
 import { SitePage } from "@/components/site-page";
+import { SubmitButton } from "@/components/submit-button";
 import { getActor } from "@/lib/auth/actor";
 import { LOGIN, ROLE_HOME } from "@/lib/auth/routes";
 import { getViewer } from "@/lib/auth/viewer";
@@ -23,7 +24,7 @@ export default function AccountPage() {
   return (
     <SitePage>
       <PageHeader title="Your demo account" />
-      <Suspense fallback={<Loading />}>
+      <Suspense fallback={<Loading shape="parts" />}>
         <AccountDetails />
       </Suspense>
     </SitePage>
@@ -79,10 +80,9 @@ async function AccountDetails() {
             </Link>
             {actor && (
               <form action={logOut}>
-                <button type="submit" className={BUTTON.secondary}>
-                  <Icon name="logout" />
+                <SubmitButton icon="logout" className={BUTTON.secondary}>
                   Log out
-                </button>
+                </SubmitButton>
               </form>
             )}
           </div>
@@ -103,15 +103,18 @@ async function AccountDetails() {
             Ending closes the demo for good: you can&apos;t get back into it, and would start again with a new, empty
             one. It doesn&apos;t delete anything sooner, so if you typed a real name, change it first.
           </p>
-          <ActionForm
-            action={endDemo}
-            submitLabel="End this demo"
-            pendingLabel="Ending…"
-            tone="danger"
-            fieldLabels={{ confirm: "Confirmation" }}
-          >
-            <Confirm>Yes, end this demo for good.</Confirm>
-          </ActionForm>
+          <div>
+            <ConfirmForm
+              action={endDemo}
+              label="End this demo"
+              className={BUTTON.danger}
+              question="End this demo for good?"
+              answer="End this demo"
+              pendingLabel="Ending…"
+            >
+              You can&apos;t get back into it afterwards. This can&apos;t be undone.
+            </ConfirmForm>
+          </div>
         </Panel>
       </Columns>
     </>

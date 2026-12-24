@@ -1,4 +1,4 @@
-/** The parts every page is built from: its title, its sections, and what they show while loading or empty. */
+/** The parts every page is built from: its title, its sections, and what they show while they are empty. */
 import type { ReactNode } from "react";
 import { Books } from "@/components/books";
 import { Icon, type IconName } from "@/components/icons";
@@ -22,8 +22,9 @@ export function PageHeader({ title, children }: { title: string; children?: Reac
 export function AreaHeader({ title, children }: { title: string; children?: ReactNode }) {
   return (
     <>
-      <div className="w-full! lg:sticky lg:top-0 lg:z-20 lg:border-b lg:border-border lg:bg-card">
-        <h1 className="page-width text-2xl tracking-tight lg:flex lg:min-h-16 lg:items-center lg:py-3 lg:pr-80 lg:text-xl">
+      {/* The bar stays where it is from page to page. Only the title in it changes. */}
+      <div className="w-full! animate-none lg:sticky lg:top-0 lg:z-20 lg:border-b lg:border-border lg:bg-card">
+        <h1 className="page-width animate-appear text-2xl tracking-tight lg:flex lg:min-h-16 lg:items-center lg:py-3 lg:pr-80 lg:text-xl">
           {title}
         </h1>
       </div>
@@ -125,7 +126,7 @@ export function Panel({
 export function Columns({ uneven = false, children }: { uneven?: boolean; children: ReactNode }) {
   return (
     <div
-      className={`grid gap-6 *:min-w-0 xl:grid-cols-[2fr_1fr] xl:*:only:col-span-full ${uneven ? "items-start" : ""}`}
+      className={`in-turn grid gap-6 *:min-w-0 xl:grid-cols-[2fr_1fr] xl:*:only:col-span-full ${uneven ? "items-start" : ""}`}
     >
       {children}
     </div>
@@ -195,14 +196,11 @@ export function CardTop({
   title,
   level = 3,
   status,
-  announce = true,
   children,
 }: {
   title: ReactNode;
   level?: 2 | 3;
   status: ReactNode;
-  /** Whether a screen reader reads the status out when it changes: after a move, the form that made it is gone. */
-  announce?: boolean;
   children: ReactNode;
 }) {
   const Heading = level === 2 ? "h2" : "h3";
@@ -212,7 +210,7 @@ export function CardTop({
         <Heading className="text-lg">{title}</Heading>
         {children}
       </div>
-      <p aria-live={announce ? "polite" : undefined} className="shrink-0">
+      <p className="shrink-0">
         <span className="sr-only">Status: </span>
         {status}
       </p>
@@ -229,17 +227,6 @@ export function Fixed({ reason, children }: { reason: string; children: ReactNod
         {reason}
       </p>
       {children}
-    </div>
-  );
-}
-
-/** Grey shapes in place of the content, so the page keeps its height until the content arrives. */
-export function Loading({ label = "Loading…" }: { label?: string }) {
-  return (
-    <div className="flex flex-col gap-6">
-      <p className="sr-only">{label}</p>
-      <div aria-hidden="true" className="h-28 animate-pulse rounded-xl bg-subtle" />
-      <div aria-hidden="true" className="h-64 animate-pulse rounded-xl bg-subtle" />
     </div>
   );
 }

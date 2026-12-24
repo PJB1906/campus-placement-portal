@@ -1,13 +1,12 @@
 "use client";
 /**
- * A form wired to a server action through useActionState. After submitting it shows the action's
- * message beside the button. When the server refuses, it lists the problems above the fields (with each
- * field's label, which leads to the field) and moves focus there, so a screen reader reads them out, and
- * each field shows its own message (FieldErrors, read by src/components/fields.tsx).
+ * A form wired to a server action through useActionState. After submitting it shows the action's message beside the
+ * button, or at the bottom of the page if the form is gone by then (`vanishes`). When the server refuses, it lists the
+ * problems above the fields (with each field's label, which leads to the field) and moves focus there, so a screen
+ * reader reads them out, and each field shows its own message (FieldErrors, read by src/components/fields.tsx).
  *
- * React resets a form after its action runs, which would wipe what the visitor typed when the
- * server rejects it. So with JavaScript on, submit goes through a transition instead (no reset);
- * without JavaScript the plain form action still works.
+ * React resets a form after its action runs, which would wipe what the visitor typed when the server rejects it. So
+ * submit goes through a transition instead (no reset).
  */
 import {
   createContext,
@@ -21,8 +20,10 @@ import {
   type ReactNode,
 } from "react";
 import { BUTTON } from "@/components/button-style";
+import { useFocusGoesOn } from "@/components/focus-goes-on";
 import { Icon } from "@/components/icons";
 import type { ActionState } from "@/lib/auth/action-core";
+import { say } from "@/lib/messages";
 
 const IDLE: ActionState = { status: "idle" };
 const NO_ERRORS: Record<string, string[] | undefined> = {};
@@ -40,6 +41,7 @@ export function ActionForm({
   submitName,
   tone = "primary",
   fieldLabels,
+  vanishes = false,
   blocked = false,
   note = null,
   children,
@@ -53,15 +55,19 @@ export function ActionForm({
    * drive). It must start with the visible label, so voice control still finds the button.
    */
   submitName?: string;
-  tone?: keyof typeof BUTTON;
+  tone?: "primary" | "secondary";
   fieldLabels: Record<string, string>;
+  /** True for a step that can be taken once: when it is done, its form is no longer on the page. */
+  vanishes?: boolean;
   /** True while the form can't be sent yet. `note` can say what it is waiting for. */
   blocked?: boolean;
   /** Shown beside the button until the server has saved something. */
   note?: string | null;
   children: ReactNode;
 }) {
-  const [state, formAction, pending] = useActionState(action, IDLE);
+  const button = useRef<HTMLButtonElement>(null);
+  const done = useFocusGoesOn(button);
+  const [state, formAction, pending] = useActionState(vanishes ? sendOnce : action, IDLE);
   const formId = useId();
   const problems = useRef<HTMLDivElement>(null);
   const answered = useRef<ActionState>(IDLE);
@@ -75,6 +81,14 @@ export function ActionForm({
     if (state.status === "error" && answered.current !== state) problems.current?.focus();
     answered.current = state;
   }, [state]);
+
+  async function sendOnce(previous: ActionState, data: FormData): Promise<ActionState> {
+    const answer = await action(previous, data);
+    if (answer.status !== "ok") return answer;
+    done();
+    say(answer.message);
+    return IDLE;
+  }
 
   function submitKeepingInput(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -118,7 +132,13 @@ export function ActionForm({
         )}
         {children}
         <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
-          <button type="submit" disabled={pending || blocked} aria-label={submitName} className={BUTTON[tone]}>
+          <button
+            ref={button}
+            type="submit"
+            disabled={pending || blocked}
+            aria-label={submitName}
+            className={BUTTON[tone]}
+          >
             {pending && <Icon name="spinner" className="size-5 animate-spin" />}
             {pending ? pendingLabel : submitLabel}
           </button>

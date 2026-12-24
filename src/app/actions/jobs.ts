@@ -11,6 +11,7 @@ import { getActor } from "@/lib/auth/actor";
 import { getPrisma } from "@/lib/db";
 import { createJob, deleteJob, requestDrives, updateJob } from "@/lib/demo/jobs";
 import { formToObject } from "@/lib/form-data";
+import { leaveMessage } from "@/lib/messages-next";
 import { DriveRequest, JobDelete, JobInput, JobUpdate } from "@/lib/validation";
 
 function refreshOnSuccess(state: ActionState): ActionState {
@@ -31,6 +32,7 @@ export async function createJobAction(_prev: ActionState, formData: FormData): P
     },
   });
   if (state.status !== "ok") return state;
+  await leaveMessage("posted");
   redirect(`/recruiter/jobs/${jobId}`);
 }
 
@@ -58,6 +60,7 @@ export async function deleteJobAction(_prev: ActionState, formData: FormData): P
     },
   });
   if (state.status !== "ok") return state;
+  await leaveMessage("deleted");
   redirect("/recruiter");
 }
 

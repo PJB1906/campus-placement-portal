@@ -1,12 +1,13 @@
 /**
- * One applicant to a recruiter's job, with the moves the state machine allows next: the next
- * stage, an offer (package and joining date) after the interview, or a rejection, which must be
- * ticked to confirm (the server checks the tick too). The server checks every move again.
+ * One applicant to a recruiter's job, with the moves the state machine allows next: the next stage, an offer (package
+ * and joining date) after the interview, or a rejection, which asks in a window first. The server checks every move
+ * again.
  */
 import { changeStageAction, makeOfferAction } from "@/app/actions/applications";
 import { ActionForm } from "@/components/action-form";
-import { Disclosure, Disclosures } from "@/components/disclosure";
-import { Confirm, DateField, NumberField } from "@/components/fields";
+import { QUIET_BUTTON } from "@/components/button-style";
+import { ConfirmForm } from "@/components/confirm-form";
+import { DateField, NumberField } from "@/components/fields";
 import { OfferLine } from "@/components/offer-line";
 import { CARD, CardTop, Facts, type Fact } from "@/components/page-parts";
 import { ApplicationBadge } from "@/components/status-badge";
@@ -19,7 +20,7 @@ const FORWARD_LABEL: Partial<Record<ApplicantView["status"], string>> = {
   INTERVIEWED: "Mark as interviewed",
 };
 
-const STAGE_LABELS = { applicationId: "Application", to: "Stage", confirm: "Confirmation" };
+const STAGE_LABELS = { applicationId: "Application", to: "Stage" };
 const OFFER_LABELS = { offerPackage: "Offered package", joiningDate: "Joining date", applicationId: "Application" };
 
 function profileFacts(a: ApplicantView): Fact[] {
@@ -64,6 +65,7 @@ export function ApplicantCard({
           submitLabel={FORWARD_LABEL[forward]!}
           submitName={`${FORWARD_LABEL[forward]!}: ${a.studentName}`}
           fieldLabels={STAGE_LABELS}
+          vanishes
         >
           <input type="hidden" name="applicationId" value={a.id} />
           <input type="hidden" name="to" value={forward} />
@@ -77,6 +79,7 @@ export function ApplicantCard({
           submitName={`Make offer to ${a.studentName}`}
           pendingLabel="Sending…"
           fieldLabels={OFFER_LABELS}
+          vanishes
         >
           <input type="hidden" name="applicationId" value={a.id} />
           <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
@@ -100,22 +103,20 @@ export function ApplicantCard({
       )}
 
       {a.next.includes("REJECTED") && (
-        <Disclosures>
-          <Disclosure key={a.status} label="Reject" about={a.studentName}>
-            <ActionForm
-              action={changeStageAction}
-              submitLabel="Reject"
-              submitName={`Reject ${a.studentName}`}
-              pendingLabel="Rejecting…"
-              tone="danger"
-              fieldLabels={STAGE_LABELS}
-            >
-              <input type="hidden" name="applicationId" value={a.id} />
-              <input type="hidden" name="to" value="REJECTED" />
-              <Confirm>Yes, reject this applicant. This can&apos;t be undone.</Confirm>
-            </ActionForm>
-          </Disclosure>
-        </Disclosures>
+        <div>
+          <ConfirmForm
+            action={changeStageAction}
+            fields={{ applicationId: a.id, to: "REJECTED" }}
+            label="Reject"
+            name={`Reject ${a.studentName}`}
+            className={QUIET_BUTTON}
+            question={`Reject ${a.studentName}?`}
+            answer="Reject"
+            pendingLabel="Rejecting…"
+          >
+            This can&apos;t be undone.
+          </ConfirmForm>
+        </div>
       )}
     </li>
   );
