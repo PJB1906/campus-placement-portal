@@ -94,21 +94,28 @@ test("a visitor is told when the check can't load", async ({ page }) => {
   await expect(button(page)).toBeDisabled();
 });
 
-test("a form sent without the check is refused, and the next try gets a new check", async ({ page, context }) => {
+test("a form sent without the check is refused, and each try after that gets a new check", async ({
+  page,
+  context,
+}) => {
   await openHome(page);
-  await page.waitForFunction(() => (window as WithCheck).check !== undefined);
-  // What a script would do: press the button although it is closed.
-  await button(page).evaluate((el: HTMLButtonElement) => {
-    el.disabled = false;
-    el.click();
-  });
-  await expect(page).toHaveURL(/\/\?error=captcha$/);
-  await expect(page.getByRole("main").getByRole("alert")).toContainText("no demo was started");
+  // Twice, because the second refusal leads to the address the visitor is already on, so nothing on the page is
+  // rebuilt by itself. A token works once: a try that was refused must not leave an old check behind.
+  for (const time of ["the first time", "the second time"]) {
+    await page.waitForFunction(() => (window as WithCheck).check !== undefined);
+    const shownBefore = await page.evaluate(() => (window as WithCheck).checksShown!);
+    // What a script would do: press the button although it is closed.
+    await button(page).evaluate((el: HTMLButtonElement) => {
+      el.disabled = false;
+      el.click();
+    });
+    await expect(page, time).toHaveURL(/\/\?error=captcha$/);
+    await expect(page.getByRole("main").getByRole("alert"), time).toContainText("no demo was started");
+    await page.waitForFunction((before) => (window as WithCheck).checksShown! > before, shownBefore);
+    await expect(button(page), time).toBeDisabled();
+  }
   expect((await context.cookies()).filter((c) => /^sb-/.test(c.name))).toEqual([]);
 
-  // A token works once, so a try that was refused must not leave an old check behind.
-  await page.waitForFunction(() => (window as WithCheck).checksShown! >= 2);
-  await expect(button(page)).toBeDisabled();
   await answer(page, "passes");
   await button(page).click();
   await expect(page).toHaveURL(/\/onboarding$/);
