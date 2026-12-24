@@ -201,10 +201,14 @@ describe("sslFor", () => {
     });
   });
 
-  it.each(["sslmode=no-verify", "sslmode=require", "uselibpqcompat=true&sslmode=require", "SSLROOTCERT=x", "ssl=0"])(
-    "refuses a remote URL that overrides TLS with %s",
-    (params) => {
-      expect(() => sslFor(`postgresql://u@db.remote.example.test:5432/db?${params}`)).toThrow(/TLS settings/);
-    },
-  );
+  it.each([
+    "sslnegotiation=direct",
+    "sslmode=no-verify",
+    "sslmode=require",
+    "uselibpqcompat=true&sslmode=require",
+    "SSLROOTCERT=x",
+    "ssl=0",
+  ])("refuses a remote URL that overrides TLS with %s", (params) => {
+    expect(() => sslFor(`postgresql://u@db.remote.example.test:5432/db?${params}`)).toThrow(/TLS settings/);
+  });
 });

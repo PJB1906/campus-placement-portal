@@ -22,9 +22,10 @@ async function check(name: string, url: string | undefined): Promise<boolean> {
     try {
       ssl = sslFor(url);
     } catch (err) {
-      // new URL() errors carry the full input (password included), so print only a label.
-      const code = err instanceof TypeError ? "invalid URL" : ((err as { code?: string }).code ?? "CA file unreadable");
-      console.log(`${name}: FAILED (${code})`);
+      // sslFor's own messages repeat no part of a URL or a certificate. A file error can name a path, so only its
+      // code is shown.
+      const { code, message } = err as { code?: string; message: string };
+      console.log(`${name}: FAILED (${code ? `can't read the certificate file: ${code}` : message})`);
       return false;
     }
     client = new Client({ connectionString: url, ssl });
