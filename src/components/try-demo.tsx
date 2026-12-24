@@ -3,7 +3,7 @@
  * "Try the demo" behind Cloudflare's check (src/lib/captcha.ts). The button works once the check has passed, and
  * the check's token goes to the server with the form.
  *
- * A token works once and only for a few minutes. After a refused try, Next rebuilds this part of the page, so a new
+ * A token is meant for one try and lasts a few minutes. After a refused try, Next rebuilds this part of the page, so a new
  * check comes by itself. Going to another page and back is different: Next keeps recent pages in the background, so
  * the check and its token are thrown away when the page goes out of sight.
  */
@@ -59,6 +59,7 @@ export function TryDemo({ siteKey }: { siteKey: string }) {
     });
     return () => {
       setToken(null);
+      setFailed(false);
       if (widget) turnstile.remove(widget);
     };
   }, [loaded, siteKey]);
@@ -67,7 +68,8 @@ export function TryDemo({ siteKey }: { siteKey: string }) {
     <form action={startDemo} className="flex flex-col gap-3">
       <Script
         src="https://challenges.cloudflare.com/turnstile/v0/api.js?render=explicit"
-        onReady={() => setLoaded(true)}
+        // A filter may answer with something else in the script's place: that loads, but brings no check.
+        onReady={() => (window.turnstile ? setLoaded(true) : setFailed(true))}
         onError={() => setFailed(true)}
       />
       <input type="hidden" name="captcha" value={token ?? ""} />
@@ -79,7 +81,6 @@ export function TryDemo({ siteKey }: { siteKey: string }) {
         </p>
       )}
       <StartButton ready={token !== null} failed={failed} />
-      <noscript>The demo needs JavaScript.</noscript>
     </form>
   );
 }

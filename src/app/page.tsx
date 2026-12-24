@@ -24,6 +24,10 @@ export default function Home({ searchParams }: PageProps<"/">) {
       <Suspense fallback={<p className="text-zinc-600 dark:text-zinc-400">Loading…</p>}>
         <DemoEntry searchParams={searchParams} />
       </Suspense>
+      {/* Outside the part that streams in: without JavaScript that part never appears. */}
+      <noscript>
+        <p>The demo needs JavaScript.</p>
+      </noscript>
     </main>
   );
 }

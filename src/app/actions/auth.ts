@@ -27,7 +27,8 @@ export async function startDemo(data: FormData): Promise<void> {
     : await supabase.auth.signInAnonymously();
   if (error) {
     log.warn("anonymous sign-in failed", { code: error.code ?? "unknown", status: error.status ?? 0 });
-    if (error.code === "captcha_failed") redirect("/?error=captcha");
+    // Only when a check was shown here: without one, trying it again is no help.
+    if (captcha && error.code === "captcha_failed") redirect("/?error=captcha");
     // All visitors share one hourly limit, because Supabase sees this server and not each visitor.
     if (error.code === "over_request_rate_limit") redirect("/?error=busy");
     redirect("/?error=signin");
