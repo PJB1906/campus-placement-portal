@@ -10,6 +10,9 @@ import { createLogger } from "@/lib/logger";
 const log = createLogger("cleanup");
 const MIN_SECRET_LENGTH = 16;
 
+/** Seconds the host lets this run: enough for all three tries, and the most the free plan allows. */
+export const maxDuration = 300;
+
 /** Without a proper secret on the server, every call is refused. */
 function isAllowed(request: Request): boolean {
   const secret = process.env.CRON_SECRET ?? "";

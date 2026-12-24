@@ -10,6 +10,7 @@ import { runReconciliation } from "../../scripts/lib/reconcile";
 import type { ThrowawayDatabase } from "../../scripts/lib/throwaway-db";
 import { migratedDatabase } from "./helpers/db";
 import { drive as makeDrive, visitor as makeVisitor, type Visitor } from "./helpers/demo-world";
+import { holdOpen, outcome, untilWaitingOrDone } from "./helpers/locks";
 
 const current = vi.hoisted(() => ({ prisma: null as unknown }));
 vi.mock("@/lib/db", async (importOriginal) => ({
@@ -198,6 +199,57 @@ describe("deleteOldDemos", () => {
     expect(await counts()).toEqual(before);
   });
 
+  it("waits for a visitor who is saving something, then deletes that too", async () => {
+    const before = await counts();
+    const v = await fullDemo();
+    await account(v.STUDENT.authUserId, daysAgo(31));
+    // Without waiting, the new job would appear after the old ones were deleted, and stop the whole run.
+    const saving = holdOpen(prisma, async (tx) => {
+      await tx.job.create({
+        data: {
+          companyId: v.RECRUITER.companyId!,
+          createdBy: v.RECRUITER.profileId,
+          title: "Late job",
+          description: "Saved while the daily run started.",
+          location: "Pune",
+          minPackage: 1,
+          maxPackage: 2,
+        },
+      });
+    });
+    await saving.isHeld;
+    // Trying again would hide the problem, so count the tries.
+    let tries = 0;
+    const counting = {
+      $transaction: (...args: Parameters<typeof prisma.$transaction>) => {
+        tries++;
+        return prisma.$transaction(...args);
+      },
+    } as unknown as PrismaClient;
+    const run = outcome(deleteOldDemos(counting, NOW));
+    await untilWaitingOrDone(db.client, run);
+    saving.release();
+    await saving.done;
+    expect(await run).toBe("done");
+    expect(tries).toBe(1);
+    expect(await counts()).toEqual(before);
+  });
+
+  it("tries again when a run is cut short", async () => {
+    await account("00000000-0000-4000-8000-000000000001", daysAgo(31));
+    // Fails twice, then works. A sequence keeps counting even when the transaction is undone.
+    await db.client.query(`
+      create sequence auth.tries;
+      create function auth.refuse() returns trigger language plpgsql as
+        $$ begin if nextval('auth.tries') < 3 then raise exception 'made-up failure'; end if; return old; end $$;
+      create trigger refuse before delete on auth.users for each row execute function auth.refuse()`);
+    try {
+      expect(await deleteOldDemos(prisma, NOW)).toEqual({ demos: 1, accounts: 1, usageEvents: 0 });
+    } finally {
+      await db.client.query("drop function auth.refuse() cascade; drop sequence auth.tries");
+    }
+  });
+
   it("stops, instead of deleting every demo, when the accounts are hidden from it", async () => {
     const v = await fullDemo();
     await account(v.STUDENT.authUserId, daysAgo(1));
@@ -237,9 +289,21 @@ describe("the daily call", () => {
   });
 
   it("deletes old demos and answers with counts only", async () => {
+    const lines: string[] = [];
+    const spy = vi.spyOn(console, "info").mockImplementation((line: string) => void lines.push(line));
     const response = await call(`Bearer ${SECRET}`);
+    spy.mockRestore();
     expect(response.status).toBe(200);
     expect(await response.json()).toEqual({ demos: 1, accounts: 1, usageEvents: 0 });
+    // The guide tells the owner to look for this line. It holds the counts and nothing else.
+    expect(lines).toHaveLength(1);
+    expect(JSON.parse(lines[0]!)).toEqual({
+      at: expect.any(String),
+      level: "info",
+      scope: "cleanup",
+      msg: "old demos deleted",
+      ctx: { demos: 1, accounts: 1, usageEvents: 0 },
+    });
     expect(response.headers.get("cache-control")).toBe("no-store");
   });
 
