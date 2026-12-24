@@ -3,8 +3,9 @@
  * "Try the demo" behind Cloudflare's check (src/lib/captcha.ts). The button works once the check has passed, and
  * the check's token goes to the server with the form.
  *
- * A token works once and only for a few minutes. So each try gets a new check, and so does coming back to the page:
- * Next keeps recent pages in the background, and a check from before would no longer count.
+ * A token works once and only for a few minutes. After a refused try, Next rebuilds this part of the page, so a new
+ * check comes by itself. Going to another page and back is different: Next keeps recent pages in the background, so
+ * the check and its token are thrown away when the page goes out of sight.
  */
 import Script from "next/script";
 import { useEffect, useRef, useState } from "react";
@@ -36,7 +37,6 @@ declare global {
 export function TryDemo({ siteKey }: { siteKey: string }) {
   const box = useRef<HTMLDivElement>(null);
   const [loaded, setLoaded] = useState(false);
-  const [tries, setTries] = useState(0);
   const [token, setToken] = useState<string | null>(null);
   const [failed, setFailed] = useState(false);
 
@@ -61,18 +61,10 @@ export function TryDemo({ siteKey }: { siteKey: string }) {
       setToken(null);
       if (widget) turnstile.remove(widget);
     };
-  }, [loaded, siteKey, tries]);
-
-  async function start(data: FormData) {
-    try {
-      await startDemo(data);
-    } finally {
-      setTries((n) => n + 1);
-    }
-  }
+  }, [loaded, siteKey]);
 
   return (
-    <form action={start} className="flex flex-col gap-3">
+    <form action={startDemo} className="flex flex-col gap-3">
       <Script
         src="https://challenges.cloudflare.com/turnstile/v0/api.js?render=explicit"
         onReady={() => setLoaded(true)}
