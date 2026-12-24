@@ -6,7 +6,7 @@
 import type { Prisma, PrismaClient } from "@/generated/prisma/client";
 import { DomainError, type ActionState, type Actor } from "@/lib/auth/action-core";
 import { ELIGIBILITY_REASONS, eligibilityReasons, type EligibilityReason } from "@/lib/eligibility";
-import { gradYearRange } from "@/lib/validation";
+import { dateOnly, gradYearRange } from "@/lib/validation";
 import { audit } from "./world";
 
 type Tx = Prisma.TransactionClient;
@@ -17,6 +17,7 @@ export type StudentDriveView = {
   driveId: string;
   title: string;
   companyName: string;
+  description: string;
   location: string;
   minPackage: number;
   maxPackage: number;
@@ -181,6 +182,7 @@ export async function listStudentDrives(
           job: {
             select: {
               title: true,
+              description: true,
               location: true,
               minPackage: true,
               maxPackage: true,
@@ -212,12 +214,13 @@ export async function listStudentDrives(
       driveId: d.id,
       title: d.job.title,
       companyName: d.job.company.name,
+      description: d.job.description,
       location: d.job.location,
       minPackage: d.job.minPackage.toNumber(),
       maxPackage: d.job.maxPackage.toNumber(),
       minCgpa: d.job.minCgpa.toNumber(),
       branches: d.job.allowedBranches,
-      driveDate: d.driveDate ? d.driveDate.toISOString().slice(0, 10) : null,
+      driveDate: d.driveDate ? dateOnly(d.driveDate) : null,
     });
   }
   // Without a profile, or once placed, the page says so instead of counting drives.

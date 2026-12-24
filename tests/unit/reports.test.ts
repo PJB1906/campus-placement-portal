@@ -1,7 +1,7 @@
 // The pure parts of the officer's reports (PR 6.1): package statistics, rates and CSV output.
 import { describe, expect, it } from "vitest";
 import { toCsv } from "@/lib/csv-out";
-import { packageStats, placementRate } from "@/lib/report-math";
+import { packageStats, placementRate, scaleTop } from "@/lib/report-math";
 import { groupStats } from "@/lib/reports";
 
 describe("packageStats", () => {
@@ -31,6 +31,22 @@ describe("packageStats", () => {
 
   it("is null when there are no offers, instead of dividing by zero", () => {
     expect(packageStats([])).toBeNull();
+  });
+});
+
+describe("scaleTop", () => {
+  it.each([
+    [0, 2],
+    [1, 2],
+    [2, 2],
+    [3, 4],
+    [10, 10],
+    [11, 20],
+    [100, 100],
+    [101, 200],
+    [4567, 6000],
+  ])("holds %i on a scale up to %i", (most, top) => {
+    expect(scaleTop(most)).toBe(top);
   });
 });
 

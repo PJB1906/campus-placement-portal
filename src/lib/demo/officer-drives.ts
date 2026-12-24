@@ -13,7 +13,7 @@ import type { Prisma, PrismaClient } from "@/generated/prisma/client";
 import type { DriveStatus } from "@/generated/prisma/enums";
 import { DomainError, type ActionState, type Actor } from "@/lib/auth/action-core";
 import { DRIVE_STATUS_LABEL } from "@/lib/format";
-import { dateInIndia } from "@/lib/validation";
+import { dateInIndia, dateOnly } from "@/lib/validation";
 import { audit } from "./world";
 
 type Tx = Prisma.TransactionClient;
@@ -24,6 +24,7 @@ export type CollegeDriveView = {
   id: string;
   title: string;
   companyName: string;
+  description: string;
   location: string;
   minPackage: number;
   maxPackage: number;
@@ -145,10 +146,14 @@ export async function setDriveDate(
   return { status: "ok", message: input.driveDate ? "Drive date saved." : "Drive date cleared." };
 }
 
-/** How many drive requests at the officer's college wait for an answer. */
-export async function countWaitingDrives(db: PrismaClient, actor: Actor): Promise<number> {
+/** How many drives the officer's college has in each status. All zero for any other role. */
+export async function countCollegeDrives(db: PrismaClient, actor: Actor): Promise<Record<DriveStatus, number>> {
+  const counts = { REQUESTED: 0, APPROVED: 0, REJECTED: 0, CLOSED: 0 };
   const where = collegeDrives(actor);
-  return where ? db.drive.count({ where: { ...where, status: "REQUESTED" } }) : 0;
+  if (!where) return counts;
+  const groups = await db.drive.groupBy({ by: ["status"], where, _count: true });
+  for (const { status, _count } of groups) counts[status] = _count;
+  return counts;
 }
 
 /** The drives at the officer's college, newest first. Empty for any other role. */
@@ -165,6 +170,7 @@ export async function listCollegeDrives(db: PrismaClient, actor: Actor): Promise
       job: {
         select: {
           title: true,
+          description: true,
           location: true,
           minPackage: true,
           maxPackage: true,
@@ -181,13 +187,14 @@ export async function listCollegeDrives(db: PrismaClient, actor: Actor): Promise
     id: d.id,
     title: d.job.title,
     companyName: d.job.company.name,
+    description: d.job.description,
     location: d.job.location,
     minPackage: d.job.minPackage.toNumber(),
     maxPackage: d.job.maxPackage.toNumber(),
     minCgpa: d.job.minCgpa.toNumber(),
     branches: d.job.allowedBranches,
     status: d.status,
-    driveDate: d.driveDate ? d.driveDate.toISOString().slice(0, 10) : null,
+    driveDate: d.driveDate ? dateOnly(d.driveDate) : null,
     applicants: d._count.applications,
     requestedOn: dateInIndia(d.createdAt),
   }));

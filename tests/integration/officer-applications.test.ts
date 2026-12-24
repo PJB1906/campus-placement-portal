@@ -10,7 +10,8 @@ import { migratedDatabase } from "./helpers/db";
 import { drive as makeDrive, JOB, visitor as makeVisitor, type Visitor } from "./helpers/demo-world";
 
 const { changeStage, makeOffer } = await import("@/lib/demo/applications");
-const { listCollegeApplications, APPLICATIONS_SHOWN } = await import("@/lib/demo/officer-applications");
+const { APPLICATIONS_SHOWN, countCollegeApplications, listCollegeApplications } =
+  await import("@/lib/demo/officer-applications");
 const { saveStudentDetail } = await import("@/lib/demo/students");
 const { acceptOffer, applyToDrive } = await import("@/lib/demo/student-applications");
 
@@ -107,6 +108,23 @@ describe("the college's applications", () => {
   it("is empty for an officer whose college has no applications", async () => {
     const v = await student();
     expect(await listCollegeApplications(prisma, v.OFFICER, {})).toEqual({ rows: [], total: 0 });
+  });
+});
+
+describe("the counts by status", () => {
+  it("cover every application at the officer's college", async () => {
+    const { v } = await busyWorld();
+    expect(await countCollegeApplications(prisma, v.OFFICER)).toEqual({ ACCEPTED: 1, SHORTLISTED: 1, APPLIED: 1 });
+    await applied(await student(), "Someone Else's Role");
+    expect(await countCollegeApplications(prisma, v.OFFICER)).toEqual({ ACCEPTED: 1, SHORTLISTED: 1, APPLIED: 1 });
+  });
+
+  it("are empty for a college with no applications, and for the same world's other roles", async () => {
+    expect(await countCollegeApplications(prisma, (await student()).OFFICER)).toEqual({});
+    const { v } = await busyWorld();
+    for (const role of ["STUDENT", "RECRUITER"] as const) {
+      expect(await countCollegeApplications(prisma, v[role]), role).toEqual({});
+    }
   });
 });
 

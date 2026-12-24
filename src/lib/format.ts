@@ -8,6 +8,13 @@ export function formatInr(amount: number): string {
   return INR.format(amount);
 }
 
+const COUNT = new Intl.NumberFormat("en-IN");
+
+/** A count with its thousands apart, as "14,617". */
+export function formatCount(n: number): string {
+  return COUNT.format(n);
+}
+
 export function formatPackageRange(min: number, max: number): string {
   return min === max ? `${formatInr(min)} a year` : `${formatInr(min)} to ${formatInr(max)} a year`;
 }

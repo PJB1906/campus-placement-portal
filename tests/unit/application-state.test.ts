@@ -6,6 +6,8 @@ import {
   assertTransition,
   canTransition,
   isTerminal,
+  totalOf,
+  totalsByStatus,
   type ActorRole,
   type ApplicationStatus,
 } from "@/lib/application-state";
@@ -196,5 +198,23 @@ describe("isTerminal", () => {
     ["WITHDRAWN", true],
   ])("%s -> %s", (status, expected) => {
     expect(isTerminal(status)).toBe(expected);
+  });
+});
+
+describe("adding up counts by status", () => {
+  it("adds rows of the same status and leaves out a status with none", () => {
+    expect(
+      totalsByStatus([
+        { status: "APPLIED", count: 2 },
+        { status: "OFFERED", count: 1 },
+        { status: "APPLIED", count: 3 },
+      ]),
+    ).toEqual({ APPLIED: 5, OFFERED: 1 });
+    expect(totalsByStatus([])).toEqual({});
+  });
+
+  it("adds up to all applications, and to none without any", () => {
+    expect(totalOf({ APPLIED: 5, OFFERED: 1, WITHDRAWN: 2 })).toBe(8);
+    expect(totalOf({})).toBe(0);
   });
 });

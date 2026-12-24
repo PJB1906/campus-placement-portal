@@ -122,7 +122,11 @@ function withPackageOrder<T extends z.ZodType<{ minPackage: number; maxPackage: 
 
 export const JobInput = withPackageOrder(JobFields);
 export const JobUpdate = withPackageOrder(JobFields.extend({ jobId: z.uuid("Unknown job.") }));
-export const JobDelete = z.object({ jobId: z.uuid("Unknown job.") });
+/** Deleting a job can't be undone, so it must be confirmed. */
+export const JobDelete = z.object({
+  jobId: z.uuid("Unknown job."),
+  confirm: z.literal("on", "Tick the box to confirm you delete this job."),
+});
 // Stage changes and offers (PR 3.2).
 
 /** A moment's date in India as YYYY-MM-DD: the demo's colleges and companies are Indian. */
@@ -135,10 +139,15 @@ export function todayInIndia(now = new Date()): string {
   return dateInIndia(now);
 }
 
+/** A date without a time, which the database gives as midnight UTC, as YYYY-MM-DD. */
+export function dateOnly(date: Date): string {
+  return date.toISOString().slice(0, 10);
+}
+
 /** The same date one year later; 29 February becomes 1 March. */
 export function addYear(date: string): string {
   const [y, m, d] = date.split("-").map(Number) as [number, number, number];
-  return new Date(Date.UTC(y + 1, m - 1, d)).toISOString().slice(0, 10);
+  return dateOnly(new Date(Date.UTC(y + 1, m - 1, d)));
 }
 
 /** A recruiter's stage moves; the move to "offered" goes through OfferInput, with the offer. */

@@ -13,7 +13,7 @@ import type { ApplicationStatus, OfferStatus } from "@/generated/prisma/enums";
 import { canTransition } from "@/lib/application-state";
 import { DomainError, type ActionState, type Actor } from "@/lib/auth/action-core";
 import { eligibilityReasons, type EligibilityReason } from "@/lib/eligibility";
-import { dateInIndia } from "@/lib/validation";
+import { dateInIndia, dateOnly } from "@/lib/validation";
 import { createApplication, transitionApplication } from "./applications";
 import { isPlaced, lockOwnStudent } from "./students";
 import { audit, isUniqueViolation } from "./world";
@@ -25,8 +25,10 @@ export type StudentApplicationView = {
   title: string;
   companyName: string;
   location: string;
+  description: string;
+  /** Once the officer sets it. Dates are YYYY-MM-DD in India's calendar. */
+  driveDate: string | null;
   status: ApplicationStatus;
-  /** Dates are YYYY-MM-DD in India's calendar. */
   appliedOn: string;
   /** Every status the application has had, oldest first. */
   history: { status: ApplicationStatus; on: string }[];
@@ -229,7 +231,12 @@ export async function listStudentApplications(db: PrismaClient, actor: Actor): P
       id: true,
       status: true,
       appliedAt: true,
-      drive: { select: { job: { select: { title: true, location: true, company: { select: { name: true } } } } } },
+      drive: {
+        select: {
+          driveDate: true,
+          job: { select: { title: true, location: true, description: true, company: { select: { name: true } } } },
+        },
+      },
       events: { select: { toStatus: true, at: true }, orderBy: { seq: "asc" } },
       offer: { select: { package: true, joiningDate: true, status: true } },
     },
@@ -242,6 +249,8 @@ export async function listStudentApplications(db: PrismaClient, actor: Actor): P
     title: a.drive.job.title,
     companyName: a.drive.job.company.name,
     location: a.drive.job.location,
+    description: a.drive.job.description,
+    driveDate: a.drive.driveDate ? dateOnly(a.drive.driveDate) : null,
     status: a.status,
     appliedOn: dateInIndia(a.appliedAt),
     history: a.events.map((e) => ({ status: e.toStatus, on: dateInIndia(e.at) })),
@@ -249,7 +258,7 @@ export async function listStudentApplications(db: PrismaClient, actor: Actor): P
     offer: a.offer
       ? {
           offerPackage: a.offer.package.toNumber(),
-          joiningDate: a.offer.joiningDate.toISOString().slice(0, 10),
+          joiningDate: dateOnly(a.offer.joiningDate),
           status: a.offer.status,
           canAccept: a.offer.status === "OPEN" && !placed && canTransition(a.status, "ACCEPTED", "STUDENT"),
         }

@@ -13,6 +13,7 @@ import type { ApplicationStatus, OfferStatus, Role } from "@/generated/prisma/en
 import { assertTransition, allowedNextStatuses, InvalidTransitionError } from "@/lib/application-state";
 import { DomainError, type ActionState, type Actor } from "@/lib/auth/action-core";
 import { APPLICATION_STATUS_LABEL, formatInr } from "@/lib/format";
+import { dateOnly } from "@/lib/validation";
 import { LOCKING_DRIVE, ownJobs } from "./jobs";
 import { audit, isUniqueViolation } from "./world";
 
@@ -22,9 +23,11 @@ export type ApplicantView = {
   id: string;
   studentName: string;
   collegeName: string;
-  /** Null until the student fills in their profile (Phase 4). */
+  /** Null, and no skills, until the student fills in their profile (Phase 4). */
   branch: string | null;
   cgpa: number | null;
+  gradYear: number | null;
+  skills: string[];
   status: ApplicationStatus;
   /** The moves the recruiter may make next, from the state machine. */
   next: ApplicationStatus[];
@@ -35,8 +38,6 @@ export type ApplicantView = {
 function ownApplications(actor: Actor): Prisma.ApplicationWhereInput {
   return { drive: { job: ownJobs(actor) } };
 }
-
-const dateOnly = (d: Date) => d.toISOString().slice(0, 10);
 
 /** Null when the job is not the recruiter's own, so another visitor's job looks like no job at all. */
 export async function listJobApplicants(
@@ -51,7 +52,12 @@ export async function listJobApplicants(
     select: {
       id: true,
       status: true,
-      student: { select: { fullName: true, studentDetail: { select: { branch: true, cgpa: true } } } },
+      student: {
+        select: {
+          fullName: true,
+          studentDetail: { select: { branch: true, cgpa: true, gradYear: true, skills: true } },
+        },
+      },
       drive: { select: { college: { select: { name: true } } } },
       offer: { select: { package: true, joiningDate: true, status: true } },
     },
@@ -63,12 +69,27 @@ export async function listJobApplicants(
     collegeName: a.drive.college.name,
     branch: a.student.studentDetail?.branch ?? null,
     cgpa: a.student.studentDetail?.cgpa.toNumber() ?? null,
+    gradYear: a.student.studentDetail?.gradYear ?? null,
+    skills: a.student.studentDetail?.skills ?? [],
     status: a.status,
     next: allowedNextStatuses(a.status, "RECRUITER"),
     offer: a.offer
       ? { offerPackage: a.offer.package.toNumber(), joiningDate: dateOnly(a.offer.joiningDate), status: a.offer.status }
       : null,
   }));
+}
+
+/** How many applicants each of the recruiter's drives has in each status. A status with none is left out. */
+export async function countApplicants(
+  db: PrismaClient,
+  actor: Actor,
+): Promise<{ driveId: string; status: ApplicationStatus; count: number }[]> {
+  const groups = await db.application.groupBy({
+    by: ["driveId", "status"],
+    where: ownApplications(actor),
+    _count: true,
+  });
+  return groups.map((g) => ({ driveId: g.driveId, status: g.status, count: g._count }));
 }
 
 /**

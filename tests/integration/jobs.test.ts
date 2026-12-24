@@ -201,8 +201,13 @@ describe("drive requests", () => {
     const drives = await prisma.drive.findMany({ where: { jobId: id } });
     expect(drives).toHaveLength(1);
     expect(drives[0]).toMatchObject({ collegeId: collegeOf.asha, status: "REQUESTED", approvedBy: null });
-    const job = await getCompanyJob(prisma, actor.asha.RECRUITER, id);
-    expect(job?.drives.map((d) => [d.collegeName, d.status])).toEqual([["Sunrise College", "REQUESTED"]]);
+    const seen = async () => (await getCompanyJob(prisma, actor.asha.RECRUITER, id))!.drives;
+    expect((await seen()).map((d) => [d.collegeName, d.status, d.driveDate])).toEqual([
+      ["Sunrise College", "REQUESTED", null],
+    ]);
+    // The recruiter also sees the date the officer sets.
+    await prisma.drive.update({ where: { id: drives[0]!.id }, data: { driveDate: new Date("2027-07-01T00:00:00Z") } });
+    expect((await seen()).map((d) => d.driveDate)).toEqual(["2027-07-01"]);
   });
 
   it("refuses another visitor's college and a real college", async () => {
@@ -271,7 +276,7 @@ describe("the real job actions", () => {
     const before = { jobs: await prisma.job.count(), drives: await prisma.drive.count() };
     expect(await actions.createJobAction(IDLE, form(jobFields))).toEqual(REFUSED);
     expect(await actions.updateJobAction(IDLE, form({ ...jobFields, jobId: target }))).toEqual(REFUSED);
-    expect(await actions.deleteJobAction(IDLE, form({ jobId: target }))).toEqual(REFUSED);
+    expect(await actions.deleteJobAction(IDLE, form({ jobId: target, confirm: "on" }))).toEqual(REFUSED);
     expect(await actions.requestDriveAction(IDLE, form({ jobId: target, collegeIds: [collegeOf.asha] }))).toEqual(
       REFUSED,
     );
@@ -295,11 +300,14 @@ describe("the real job actions", () => {
       form({ jobId: created!.id, collegeIds: [collegeOf.asha] }),
     );
     expect(requested.status).toBe("ok");
-    const refusedDelete = await actions.deleteJobAction(IDLE, form({ jobId: created!.id }));
-    expect(refusedDelete.status).toBe("error");
+    const refusedDelete = await actions.deleteJobAction(IDLE, form({ jobId: created!.id, confirm: "on" }));
+    expect(refusedDelete).toMatchObject({ status: "error", message: expect.stringMatching(/drive/) });
 
     const spare = await newJob("asha", { title: "Spare" });
-    await expect(actions.deleteJobAction(IDLE, form({ jobId: spare }))).rejects.toThrow(/NEXT_REDIRECT/);
+    const unconfirmed = await actions.deleteJobAction(IDLE, form({ jobId: spare }));
+    expect(unconfirmed).toMatchObject({ status: "error", fieldErrors: { confirm: [expect.any(String)] } });
+    expect(await prisma.job.count({ where: { id: spare } })).toBe(1);
+    await expect(actions.deleteJobAction(IDLE, form({ jobId: spare, confirm: "on" }))).rejects.toThrow(/NEXT_REDIRECT/);
     expect(await prisma.job.count({ where: { id: spare } })).toBe(0);
   });
 

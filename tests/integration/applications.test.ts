@@ -27,7 +27,8 @@ vi.mock("next/cache", () => ({ refresh: vi.fn() }));
 const { createOfficer, createRecruiter, createStudent, listWorldColleges, loadActor } =
   await import("@/lib/demo/world");
 const { createJob, requestDrives } = await import("@/lib/demo/jobs");
-const { changeStage, createApplication, listJobApplicants, makeOffer } = await import("@/lib/demo/applications");
+const { changeStage, countApplicants, createApplication, listJobApplicants, makeOffer } =
+  await import("@/lib/demo/applications");
 const { withdrawApplication } = await import("@/lib/demo/student-applications");
 const actions = await import("@/app/actions/applications");
 
@@ -141,10 +142,43 @@ describe("the applicant list", () => {
     ]);
   });
 
+  it("shows the profile a student has now, and nothing for a student without one", async () => {
+    const { jobId } = await applicationFor("bala");
+    const profile = async () => {
+      const [a] = (await listJobApplicants(prisma, actor.bala.RECRUITER, jobId))!;
+      return { branch: a!.branch, cgpa: a!.cgpa, gradYear: a!.gradYear, skills: a!.skills };
+    };
+    expect(await profile()).toEqual({ branch: null, cgpa: null, gradYear: null, skills: [] });
+    const detail = { branch: "CSE", cgpa: 8.25, gradYear: 2027, skills: ["Python", "SQL"] };
+    await prisma.studentDetail.create({ data: { profileId: actor.bala.STUDENT.profileId, ...detail } });
+    expect(await profile()).toEqual(detail);
+  });
+
   it("never shows another visitor's applicants", async () => {
     const { jobId } = await applicationFor("bala", "Private Role");
     expect(await listJobApplicants(prisma, actor.asha.RECRUITER, jobId)).toBeNull();
     expect(await listJobApplicants(prisma, actor.bala.RECRUITER, jobId)).toHaveLength(1);
+  });
+});
+
+describe("the applicant counts", () => {
+  it("count the applicants of each drive by status, for the recruiter's own jobs only", async () => {
+    const fresh = await applicationFor("asha");
+    const moved = await applicationFor("asha", "Data Analyst");
+    await moveTo("asha", moved.id, "INTERVIEWED");
+    const foreign = await applicationFor("bala", "Private Role");
+
+    const counts = await countApplicants(prisma, actor.asha.RECRUITER);
+    const of = (driveId: string) => counts.filter((c) => c.driveId === driveId);
+    expect(of(fresh.driveId)).toEqual([{ driveId: fresh.driveId, status: "APPLIED", count: 1 }]);
+    expect(of(moved.driveId)).toEqual([{ driveId: moved.driveId, status: "INTERVIEWED", count: 1 }]);
+    expect(of(foreign.driveId)).toEqual([]);
+  });
+
+  it("are refused to a role without a company", async () => {
+    for (const role of ["STUDENT", "OFFICER"] as const) {
+      await expectDomainError(countApplicants(prisma, actor.asha[role]), /has no company/);
+    }
   });
 });
 

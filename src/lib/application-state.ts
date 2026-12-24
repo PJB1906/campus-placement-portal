@@ -73,3 +73,17 @@ export function allowedNextStatuses(from: ApplicationStatus, actor: ActorRole): 
 export function isTerminal(status: ApplicationStatus): boolean {
   return TRANSITIONS[status].length === 0;
 }
+
+/** How many applications are in each status. A status with none is left out. */
+export type StatusCounts = Partial<Record<ApplicationStatus, number>>;
+
+export function totalsByStatus(rows: { status: ApplicationStatus; count: number }[]): StatusCounts {
+  const totals: StatusCounts = {};
+  for (const { status, count } of rows) totals[status] = (totals[status] ?? 0) + count;
+  return totals;
+}
+
+/** All applications together, whatever their status. */
+export function totalOf(counts: StatusCounts): number {
+  return Object.values(counts).reduce((sum, count) => sum + count, 0);
+}

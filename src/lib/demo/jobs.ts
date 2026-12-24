@@ -7,6 +7,7 @@
 import type { Prisma, PrismaClient } from "@/generated/prisma/client";
 import type { DriveStatus } from "@/generated/prisma/enums";
 import { DomainError, type ActionState, type Actor } from "@/lib/auth/action-core";
+import { dateOnly } from "@/lib/validation";
 import { audit } from "./world";
 
 type Tx = Prisma.TransactionClient;
@@ -38,7 +39,8 @@ export type JobView = {
     collegeName: string;
     collegeCity: string;
     status: DriveStatus;
-    driveDate: Date | null;
+    /** YYYY-MM-DD once the officer sets it. */
+    driveDate: string | null;
   }[];
 };
 
@@ -87,7 +89,7 @@ function toView(job: JobRow): JobView {
       collegeName: d.college.name,
       collegeCity: d.college.city,
       status: d.status,
-      driveDate: d.driveDate,
+      driveDate: d.driveDate ? dateOnly(d.driveDate) : null,
     })),
   };
 }

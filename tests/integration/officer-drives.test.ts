@@ -23,7 +23,7 @@ vi.mock("@/lib/db", async (importOriginal) => ({
 }));
 vi.mock("next/cache", () => ({ refresh: vi.fn() }));
 
-const { approveDrive, closeDrive, countWaitingDrives, listCollegeDrives, rejectDrive, setDriveDate } =
+const { approveDrive, closeDrive, countCollegeDrives, listCollegeDrives, rejectDrive, setDriveDate } =
   await import("@/lib/demo/officer-drives");
 const { changeStage } = await import("@/lib/demo/applications");
 const { requestDrives, updateJob } = await import("@/lib/demo/jobs");
@@ -288,6 +288,7 @@ describe("the officer's own college only", () => {
     ]);
     expect(list[0]).toMatchObject({
       companyName: "Example Labs",
+      description: JOB.description,
       location: "Pune",
       minPackage: 600000,
       maxPackage: 900000,
@@ -298,17 +299,20 @@ describe("the officer's own college only", () => {
     });
   });
 
-  it("counts only the requests at the officer's college that wait for an answer", async () => {
+  it("counts the drives at the officer's college in each status, and none for another role", async () => {
+    const none = { REQUESTED: 0, APPROVED: 0, REJECTED: 0, CLOSED: 0 };
     const v = await visitor();
     await strayRequests(prisma, v);
-    expect(await countWaitingDrives(prisma, v.OFFICER)).toBe(0);
+    expect(await countCollegeDrives(prisma, v.OFFICER)).toEqual(none);
     const id = await drive(v);
     await drive(v);
     for (const status of ["APPROVED", "REJECTED", "CLOSED"] as const) await drive(v, status);
-    expect(await countWaitingDrives(prisma, v.OFFICER)).toBe(2);
+    expect(await countCollegeDrives(prisma, v.OFFICER)).toEqual({ REQUESTED: 2, APPROVED: 1, REJECTED: 1, CLOSED: 1 });
     await approveDrive(prisma, v.OFFICER, { driveId: id });
-    expect(await countWaitingDrives(prisma, v.OFFICER)).toBe(1);
-    expect(await countWaitingDrives(prisma, v.STUDENT)).toBe(0);
+    expect(await countCollegeDrives(prisma, v.OFFICER)).toEqual({ REQUESTED: 1, APPROVED: 2, REJECTED: 1, CLOSED: 1 });
+    for (const role of ["STUDENT", "RECRUITER"] as const) {
+      expect(await countCollegeDrives(prisma, v[role]), role).toEqual(none);
+    }
   });
 
   it("is empty for another role's view of the same world, even the student at that college", async () => {

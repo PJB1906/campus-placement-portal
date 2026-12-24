@@ -5,6 +5,7 @@
  */
 import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
+import { cache } from "react";
 import type { Role } from "@/generated/prisma/enums";
 import { getPrisma } from "@/lib/db";
 import { loadActor } from "@/lib/demo/world";
@@ -27,14 +28,18 @@ export async function claimedRole(): Promise<Role | null> {
   return parseActiveRole((await cookies()).get(ACTIVE_ROLE_COOKIE)?.value);
 }
 
-/** The acting profile, or null when signed out, no role is active, or the visitor lacks that role. */
-export async function getActor(): Promise<Actor | null> {
+/**
+ * The acting profile, or null when signed out, no role is active, or the visitor lacks that role. A page and the
+ * frame around it both ask, so within one drawing of a page the answer is looked up once (React's `cache`). An
+ * action, and the page drawn after it, look it up again.
+ */
+export const getActor = cache(async (): Promise<Actor | null> => {
   const viewer = await getViewer();
   if (!viewer) return null;
   const role = await claimedRole();
   if (!role) return null;
   return loadActor(getPrisma(), viewer.authUserId, role);
-}
+});
 
 /** For pages in a role area: the actor with that role, or a redirect to where the visitor belongs. */
 export async function requireActor(role: Role): Promise<Actor> {
