@@ -71,6 +71,9 @@ test("a page-view report from another site, or without a usage cookie, is ignore
   await expect.poll(async () => (await rowsFor(hash)).length, { timeout: 15_000 }).toBe(1);
 
   const origin = new URL(page.url()).origin;
+  // Leave the page: it loads links in the background, and without the cookie such a request would be given a new
+  // one, which could replace the one put back below.
+  await page.goto("about:blank");
   const report = { data: { path: "/student" } };
   const other = await page.request.post("/usage/page-view", {
     ...report,
