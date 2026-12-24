@@ -43,7 +43,8 @@ test("one placement, from job to report", async ({ page }, info) => {
   await switchTo(page, "student");
   await page.goto("/student/drives");
   await expect(page.getByText("1 more drive at your college needs a higher CGPA.")).toBeVisible();
-  await showFrom(page.getByRole("heading", { name: "Drives you can apply to" }));
+  // On a phone the menu and the title take most of the first screen, so start with the filters.
+  if (info.project.name === "phone") await showFrom(page.getByRole("search"));
   await save("student-drives");
   await applyTo(page, "Graduate Engineer");
   await applyTo(page, "Data Analyst");
