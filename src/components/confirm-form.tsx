@@ -12,8 +12,8 @@ import { Notice } from "@/components/page-parts";
 import type { ActionState } from "@/lib/auth/action-core";
 import { say } from "@/lib/messages";
 
-/** How long the window's button waits after opening, in milliseconds: longer than between the clicks of a double click. */
-const WAITS = 400;
+/** How long an opened window waits before it takes a click, in milliseconds: until a double click must be over. */
+const WAITS = 500;
 
 export function ConfirmForm({
   action,
@@ -65,7 +65,8 @@ export function ConfirmForm({
     state !== forgotten &&
     (Object.values(state.fieldErrors ?? {}).flat()[0] ?? state.message);
 
-  // The second click of a double click on the page's button may land on the window's. It must not take the step.
+  // The second click of a double click on the page's button lands on the window or beside it. It must neither take the
+  // step nor close the window again.
   const [open, setOpen] = useState(false);
   const [ready, setReady] = useState(false);
   useEffect(() => {
@@ -108,6 +109,8 @@ export function ConfirmForm({
         role="alertdialog"
         aria-labelledby={`${id}-question`}
         aria-describedby={`${id}-text`}
+        // Without this a browser lets a second Escape through, whatever `onCancel` says.
+        closedby={pending ? "none" : "closerequest"}
         onCancel={(event) => {
           event.preventDefault();
           leave();
@@ -117,7 +120,7 @@ export function ConfirmForm({
           setForgotten(state);
         }}
         // The form covers the whole window, so a click on the window itself is one beside it.
-        onClick={(event) => event.target === event.currentTarget && leave()}
+        onClick={(event) => ready && event.target === event.currentTarget && leave()}
         className="window"
       >
         <form action={formAction} className="flex flex-col gap-6 p-5 sm:p-6">

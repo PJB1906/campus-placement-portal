@@ -32,7 +32,8 @@ test("the window can be left without taking the step, and the keyboard goes back
   ];
   for (const [how, go] of leave) {
     if (!(await window.isVisible())) await button.click();
-    await expect(window, how).toBeVisible();
+    // The window takes clicks only after a moment.
+    await expect(window.getByRole("button", { name: "End this demo" }), how).toBeEnabled();
     await go();
     await expect(window, how).toHaveCount(0);
     await expect(button, how).toBeFocused();
@@ -81,7 +82,9 @@ test("a double click on the page's button never takes the step", async ({ page }
   await page.goto("/account");
   const button = endDemo(page).getByRole("button", { name: "End this demo" });
   const window = page.getByRole("alertdialog");
-  await button.click();
+  // The second click lands beside the window. That must not close it again.
+  await button.dblclick();
+  await expect(window.getByRole("button", { name: "End this demo" })).toBeEnabled();
   const box = (await window.getByRole("button", { name: "End this demo" }).boundingBox())!;
   await page.keyboard.press("Escape");
   await expect(window).toHaveCount(0);
@@ -109,6 +112,7 @@ test("once the server is at it, the window stays until there is an answer", asyn
   await window.getByRole("button", { name: "End this demo" }).click();
   await expect(window.getByRole("button", { name: "Ending…" })).toBeVisible();
   await expect(window.getByRole("button", { name: "Cancel" })).toBeDisabled();
+  await page.keyboard.press("Escape");
   await page.keyboard.press("Escape");
   await page.mouse.click(5, 5);
   await expect(window).toBeVisible();
