@@ -160,6 +160,7 @@ model Job {
   drives  Drive[]
 
   @@index([companyId])
+  @@index([createdBy])
   @@map("job")
 }
 
@@ -179,6 +180,7 @@ model Drive {
 
   @@index([jobId])
   @@index([collegeId])
+  @@index([approvedBy])
   @@map("drive")
 }
 
@@ -217,6 +219,7 @@ model ApplicationEvent {
 
   @@index([applicationId, at])
   @@index([applicationId, seq])
+  @@index([actorId])
   @@map("application_event")
 }
 
@@ -261,6 +264,7 @@ model AuditLog {
   actor Profile? @relation(fields: [actorId], references: [id])
 
   @@index([entity, entityId])
+  @@index([actorId])
   @@map("audit_log")
 }
 
