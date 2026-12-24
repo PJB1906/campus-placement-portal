@@ -24,8 +24,13 @@ test("a keyboard user can jump over the menu to the page's own content", async (
   await page.keyboard.press("Tab");
   const skip = page.getByRole("link", { name: "Skip to main content" });
   await expect(skip).toBeFocused();
-  // Hidden until it has focus; then it can be seen.
+  // Hidden until it has focus; then it can be seen, with nothing lying over it.
   expect((await skip.boundingBox())!.height).toBeGreaterThan(20);
+  const onTop = await skip.evaluate((el) => {
+    const { x, y, width, height } = el.getBoundingClientRect();
+    return document.elementFromPoint(x + width / 2, y + height / 2) === el;
+  });
+  expect(onTop).toBe(true);
 
   await page.keyboard.press("Enter");
   await expect(page.getByRole("main")).toBeFocused();

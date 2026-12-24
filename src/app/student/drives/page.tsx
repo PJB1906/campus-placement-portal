@@ -10,6 +10,7 @@ import { INPUT } from "@/components/input-style";
 import { JobDescription, JobFacts } from "@/components/job-facts";
 import { AreaHeader, CARD, Empty, Loading, Section } from "@/components/page-parts";
 import { requireActor } from "@/lib/auth/actor";
+import { ROLE_SETTINGS } from "@/lib/auth/routes";
 import { getPrisma } from "@/lib/db";
 import { listStudentDrives, type DriveFilterValues, type StudentDrives } from "@/lib/demo/students";
 import { formatDate, formatNeeds } from "@/lib/format";
@@ -94,7 +95,7 @@ async function Drives({ searchParams }: { searchParams: PageProps<"/student/driv
         {!drives.profileComplete ? (
           <Empty icon="user">
             Complete your profile to see the drives you can apply to.{" "}
-            <Link href="/student" className={`inline ${TEXT_LINK}`}>
+            <Link href={ROLE_SETTINGS.STUDENT} className={`inline ${TEXT_LINK}`}>
               Go to your profile
             </Link>
           </Empty>

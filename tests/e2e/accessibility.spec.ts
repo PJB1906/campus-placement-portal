@@ -18,6 +18,7 @@ import {
   createStudent,
   fillProfile,
   postJob,
+  profileMenu,
   requestDrive,
   switchTo,
 } from "./demo-steps";
@@ -35,7 +36,7 @@ const LONG_COMPANY = `Company${"x".repeat(53)}`;
 const BEFORE_THE_DEMO = ["/", "/login", "/login/officer", "/login/recruiter", "/login/student"];
 
 type Role = "officer" | "recruiter" | "student";
-type Target = { path: string; role: Role | null; name: string; keepsPageTitle?: true };
+type Target = { path: string; role: Role | null; name: string; keepsPageTitle?: true; opensProfileMenu?: true };
 
 /** Builds a world with every page filled in; returns the pages to visit, grouped by the role to act as. */
 async function buildWorld(page: Page): Promise<Target[]> {
@@ -79,6 +80,13 @@ async function buildWorld(page: Page): Promise<Target[]> {
       keepsPageTitle: true,
     },
     { path: "/officer", role: "officer", name: "officer home" },
+    {
+      path: "/officer",
+      role: "officer",
+      name: "officer home with the profile menu open",
+      keepsPageTitle: true,
+      opensProfileMenu: true,
+    },
     { path: "/officer/settings", role: "officer", name: "officer settings" },
     { path: "/officer/drives", role: "officer", name: "officer drives" },
     { path: "/officer/applications", role: "officer", name: "officer applications" },
@@ -103,6 +111,7 @@ async function visitAll(page: Page, targets: Target[], check: (t: Target) => Pro
     await expect(page.getByText(/^(Loading…|Checking…)$/)).toHaveCount(0);
     // Parts that open on request are checked too: closed, their fields and buttons would be passed over.
     await page.evaluate(() => document.querySelectorAll("details").forEach((d) => (d.open = true)));
+    if (t.opensProfileMenu) await profileMenu(page);
     problems.push(...(await check(t)).map((p) => `${t.name} (${t.path}): ${p}`));
   }
   return problems;
@@ -369,6 +378,8 @@ test.describe("on a phone", () => {
       expect(look.lineHeights.length, `${name} on ${path}`).toBeGreaterThan(0);
       for (const h of look.lineHeights) expect(h, `${name} on ${path}`).toBeLessThan(30);
     }
+    await page.getByRole("link", { name: "Go to your profile" }).click();
+    await expect(page.getByRole("region", { name: "Your profile" })).toBeVisible();
   });
 
   test("every link, button, field, tick box and opener is at least 44px tall", async ({ page }) => {

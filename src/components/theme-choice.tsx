@@ -20,7 +20,7 @@ export function ThemeChoice() {
         {THEMES.map((t) => (
           <label
             key={t}
-            className="flex cursor-pointer flex-col items-center gap-0.5 rounded-md px-1 py-1.5 text-sm text-muted transition-colors duration-150 hover:text-foreground has-checked:bg-card has-checked:font-medium has-checked:text-foreground has-focus-visible:outline-2 has-focus-visible:outline-primary-strong"
+            className="flex cursor-pointer flex-col items-center gap-0.5 rounded-md px-1 py-1.5 text-sm text-muted transition-colors duration-150 hover:text-foreground has-checked:bg-card has-checked:font-medium has-checked:text-foreground has-checked:ring-1 has-checked:ring-control has-focus-visible:outline-2 has-focus-visible:outline-primary-strong"
           >
             <input
               type="radio"

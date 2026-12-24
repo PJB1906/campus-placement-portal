@@ -17,7 +17,10 @@ export const metadata: Metadata = {
   description: "Portfolio demo of a campus placement portal. No real users.",
 };
 
-/** The colour of the browser's own bar on a phone: the same as the bar at the top of the page. */
+/**
+ * The colour of the browser's own bar on a phone: that of the bar at the top of the page. It follows the device, also
+ * for a visitor who has chosen the other theme.
+ */
 export const viewport: Viewport = {
   themeColor: [
     { media: "(prefers-color-scheme: light)", color: "#435b76" },

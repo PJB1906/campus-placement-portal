@@ -236,12 +236,12 @@ export function studentNextStep({
       // No link to the recruiter's login: the recruiter can't see that the drive doesn't fit, and would send them back.
       return {
         title,
-        text: "Your branch and CGPA are fixed since you first applied. Switch role to the recruiter and post a job that fits them.",
+        text: "Your branch and CGPA are fixed since you first applied. Switch to recruiter and post a job that fits them.",
       };
     }
     return {
       title,
-      text: "In this demo you can still change your profile, or switch role to the recruiter and post a job that fits it.",
+      text: "In this demo you can still change your profile, or switch to recruiter and post a job that fits it.",
       link: { href: ROLE_SETTINGS.STUDENT, label: "Change your profile" },
     };
   }

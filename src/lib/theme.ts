@@ -9,10 +9,18 @@ const KEY = "theme";
 const isTheme = (value: unknown): value is Theme => THEMES.includes(value as Theme);
 
 /**
- * Runs in the page's head, before anything is drawn, so a dark page never flashes white first. It does the same as
- * `applyTheme` for a stored choice. A browser that refuses storage keeps following the device.
+ * Runs in every page's head, before anything is drawn, so a dark page never flashes white first. It applies the choice
+ * that is stored, and again whenever another tab changes it (the key is null when the whole storage was emptied). A
+ * browser that refuses storage keeps following the device.
  */
-export const THEME_SCRIPT = `try{var t=localStorage.getItem("${KEY}");if(t==="light"||t==="dark")document.documentElement.dataset.theme=t}catch(e){}`;
+export const THEME_SCRIPT = `(function () {
+  function apply(theme) {
+    if (theme === "light" || theme === "dark") document.documentElement.dataset.theme = theme;
+    else delete document.documentElement.dataset.theme;
+  }
+  try { apply(localStorage.getItem("${KEY}")); } catch (e) {}
+  addEventListener("storage", function (e) { if (e.key === "${KEY}" || e.key === null) apply(e.newValue); });
+})()`;
 
 /** What the page shows now. */
 export function currentTheme(): Theme {
@@ -20,13 +28,9 @@ export function currentTheme(): Theme {
   return isTheme(theme) ? theme : "auto";
 }
 
-function applyTheme(theme: Theme) {
+export function chooseTheme(theme: Theme) {
   if (theme === "auto") delete document.documentElement.dataset.theme;
   else document.documentElement.dataset.theme = theme;
-}
-
-export function chooseTheme(theme: Theme) {
-  applyTheme(theme);
   try {
     if (theme === "auto") localStorage.removeItem(KEY);
     else localStorage.setItem(KEY, theme);
@@ -35,17 +39,9 @@ export function chooseTheme(theme: Theme) {
   }
 }
 
-/** Calls back whenever the theme changes, here or in another tab. Returns how to stop. */
+/** Calls back whenever the theme changes. Returns how to stop. */
 export function watchTheme(onChange: () => void): () => void {
   const observer = new MutationObserver(onChange);
   observer.observe(document.documentElement, { attributeFilter: ["data-theme"] });
-  const fromOtherTab = (event: StorageEvent) => {
-    // The key is null when the whole storage was emptied.
-    if (event.key === KEY || event.key === null) applyTheme(isTheme(event.newValue) ? event.newValue : "auto");
-  };
-  window.addEventListener("storage", fromOtherTab);
-  return () => {
-    observer.disconnect();
-    window.removeEventListener("storage", fromOtherTab);
-  };
+  return () => observer.disconnect();
 }

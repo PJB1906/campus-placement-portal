@@ -99,7 +99,7 @@
 @layer base {
   /* What a keyboard user moves to never stops behind the bar that stays at the top (AreaShell). */
   html {
-    scroll-padding-top: 5rem;
+    scroll-padding-top: 7rem;
   }
 
   body {

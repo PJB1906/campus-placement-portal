@@ -2,7 +2,7 @@
 // logged in, the settings, straight to another role, light or dark, and out. All names are synthetic.
 import { expect, test, type Page } from "@playwright/test";
 import { axeProblems } from "./axe";
-import { at, createOfficer, createRecruiter, fillProfile, createStudent, postJob, profileMenu } from "./demo-steps";
+import { at, createOfficer, createRecruiter, postJob, profileMenu, requestDrive } from "./demo-steps";
 
 /** The page's own background, as the browser draws it. */
 const background = (page: Page) => page.evaluate(() => getComputedStyle(document.body).backgroundColor);
@@ -28,8 +28,14 @@ test("the sign opens a menu that says who is logged in, and closes without losin
   await page.keyboard.press("Escape");
   await expect(menu).toBeHidden();
   await expect(sign).toBeFocused();
+  // The same after a click on words in it, which take no focus.
+  await sign.click();
+  await menu.getByText("Appearance").click();
+  await page.keyboard.press("Escape");
+  await expect(menu).toBeHidden();
+  await expect(sign).toBeFocused();
 
-  // So does a click beside it, and moving on with the keyboard past its last entry.
+  // A click beside it closes it, and so does moving on with the keyboard past its last entry.
   await sign.click();
   await expect(menu).toBeVisible();
   // At the title's start: on a phone the menu lies over the rest of it.
@@ -55,6 +61,9 @@ test("the menu leads to the settings, straight to another role, to the account a
   await (await profileMenu(page)).getByRole("link", { name: "Profile and settings" }).click();
   await expect(page).toHaveURL(at("/officer/settings"));
   await expect(page.getByRole("group", { name: "Profile menu" })).toBeHidden();
+  // The settings are not a page of the role's own menu, so nothing is marked there.
+  await expect(page.getByRole("navigation", { name: "Placement officer pages" })).toBeVisible();
+  await expect(page.getByRole("navigation").locator("[aria-current]").filter({ visible: true })).toHaveCount(0);
   await expect(page.getByRole("region", { name: "Your college" })).toBeVisible();
   await expect(page.getByRole("region", { name: "Your display name" })).toBeVisible();
 
@@ -62,6 +71,29 @@ test("the menu leads to the settings, straight to another role, to the account a
   await expect(page).toHaveURL(at("/account"));
   await page.goto("/officer/reports");
   await (await profileMenu(page)).getByRole("button", { name: "Log out" }).click();
+  await expect(page).toHaveURL(at("/login"));
+});
+
+test("going back to the page before closes the menu", async ({ page }) => {
+  await createOfficer(page);
+  await page.getByRole("link", { name: "Reports" }).click();
+  await expect(page).toHaveURL(at("/officer/reports"));
+  const menu = await profileMenu(page);
+  await page.goBack();
+  await expect(page).toHaveURL(at("/officer"));
+  await expect(menu).toBeHidden();
+});
+
+test("in a low window every entry of the menu can still be reached", async ({ page }) => {
+  await createOfficer(page);
+  // A phone held sideways, or a laptop with the page made larger.
+  await page.setViewportSize({ width: page.viewportSize()!.width, height: 360 });
+  const menu = await profileMenu(page);
+  const box = (await menu.boundingBox())!;
+  expect(box.y + box.height).toBeLessThanOrEqual(360);
+  await menu.getByText("Dark", { exact: true }).click();
+  await expect(menu.getByRole("radio", { name: "Dark" })).toBeChecked();
+  await menu.getByRole("button", { name: "Log out" }).click();
   await expect(page).toHaveURL(at("/login"));
 });
 
@@ -77,10 +109,16 @@ test("light or dark can be chosen, stays chosen, and can follow the device again
   };
   await expect((await profileMenu(page)).getByRole("radio", { name: "Automatic" })).toBeChecked();
 
+  const otherTab = await page.context().newPage();
+  await otherTab.emulateMedia({ colorScheme: "light" });
+  await otherTab.goto("/");
   await choose("Dark");
   const dark = await background(page);
   expect(dark).not.toBe(light);
-  // Also after a reload, on another page and outside the role's area.
+  // At once in another tab,
+  await expect.poll(() => background(otherTab)).toBe(dark);
+  await otherTab.close();
+  // after a reload, on another page and outside the role's area.
   for (const path of ["/officer/reports", "/", "/officer"]) {
     await page.goto(path);
     expect(await background(page), path).toBe(dark);
@@ -99,18 +137,26 @@ test("light or dark can be chosen, stays chosen, and can follow the device again
 
 test("the title and the sign stay in sight on a long page", async ({ page, isMobile }) => {
   await createOfficer(page);
-  await createStudent(page);
-  await fillProfile(page);
   await createRecruiter(page);
   await postJob(page);
-  await page.setViewportSize({ width: page.viewportSize()!.width, height: 420 });
+  await requestDrive(page);
+  await page.setViewportSize({ width: page.viewportSize()!.width, height: 360 });
   await page.evaluate(() => window.scrollTo(0, document.documentElement.scrollHeight));
   await expect(page.getByRole("button", { name: /Logged in as recruiter/ })).toBeInViewport({ ratio: 1 });
   const title = page.getByRole("heading", { level: 1, name: "Graduate Engineer" });
   // Above the page there is room for one bar only: the one with the sign.
   if (!isMobile && page.viewportSize()!.width >= 1024) await expect(title).toBeInViewport({ ratio: 1 });
-  // What a keyboard user reaches is not hidden behind the bar.
-  await page.getByRole("link", { name: "Back to your jobs" }).focus();
-  const link = (await page.getByRole("link", { name: "Back to your jobs" }).boundingBox())!;
-  expect(link.y).toBeGreaterThanOrEqual(60);
+
+  // What a keyboard user moves to comes out from under the bar. Here it starts there.
+  const link = page.getByRole("main").getByRole("link", { name: "log in as officer" });
+  const top = () => link.evaluate((el) => el.getBoundingClientRect().top);
+  await link.evaluate((el) => window.scrollBy(0, el.getBoundingClientRect().top - 10));
+  expect(await top()).toBeLessThan(20);
+  await link.focus();
+  const bars = page.locator("header, main > :first-child").filter({ visible: true });
+  const bottom = await bars.evaluateAll((els) =>
+    Math.max(...els.map((el) => (getComputedStyle(el).position === "sticky" ? el.getBoundingClientRect().bottom : 0))),
+  );
+  expect(bottom).toBeGreaterThan(50);
+  expect(await top()).toBeGreaterThanOrEqual(bottom);
 });

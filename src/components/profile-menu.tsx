@@ -5,6 +5,7 @@
  * when the focus or the visitor moves on.
  */
 import Link from "next/link";
+import { usePathname } from "next/navigation";
 import { useEffect, useId, useRef, useState, type ReactNode } from "react";
 import { logIn, logOut } from "@/app/actions/login";
 import { Icon, ROLE_ICON, type IconName } from "@/components/icons";
@@ -37,24 +38,33 @@ export function ProfileMenu({
   const sign = useRef<HTMLButtonElement>(null);
   const close = () => setOpen(false);
 
+  // Another page closes it, however the visitor got there: the browser's Back button too.
+  const pathname = usePathname();
+  useEffect(() => () => setOpen(false), [pathname]);
+
   useEffect(() => {
     if (!open) return;
     const beside = (event: PointerEvent) => {
       if (!whole.current?.contains(event.target as Node)) setOpen(false);
     };
+    // Heard on the whole page: after a click on words in the menu, the focus is no longer in it.
+    const escape = (event: KeyboardEvent) => {
+      if (event.key !== "Escape") return;
+      setOpen(false);
+      sign.current?.focus();
+    };
     document.addEventListener("pointerdown", beside);
-    return () => document.removeEventListener("pointerdown", beside);
+    document.addEventListener("keydown", escape);
+    return () => {
+      document.removeEventListener("pointerdown", beside);
+      document.removeEventListener("keydown", escape);
+    };
   }, [open]);
 
   return (
     <div
       ref={whole}
       className="relative min-w-0"
-      onKeyDown={(event) => {
-        if (event.key !== "Escape" || !open) return;
-        close();
-        sign.current?.focus();
-      }}
       onBlur={(event) => {
         // Nothing takes the focus when the visitor clicks on plain text; that is not leaving.
         if (event.relatedTarget && !event.currentTarget.contains(event.relatedTarget)) close();
@@ -86,7 +96,7 @@ export function ProfileMenu({
         id={menuId}
         role="group"
         aria-label="Profile menu"
-        className={`absolute top-full right-0 mt-2 w-72 max-w-[calc(100vw-2rem)] origin-top-right rounded-xl border border-border bg-card p-1.5 text-foreground shadow-lg transition-[opacity,scale,translate,visibility] [--ring:var(--primary-strong)] ${open ? "visible scale-100 opacity-100 duration-200 ease-out" : "invisible -translate-y-1 scale-95 opacity-0 duration-150 ease-in"}`}
+        className={`absolute top-full right-0 mt-2 max-h-[calc(100dvh-6rem)] w-72 max-w-[calc(100vw-2rem)] origin-top-right overflow-y-auto rounded-xl border border-border bg-card p-1.5 text-foreground shadow-lg transition-[opacity,scale,translate,visibility] [--ring:var(--primary-strong)] ${open ? "visible scale-100 opacity-100 duration-200 ease-out" : "invisible -translate-y-1 scale-95 opacity-0 duration-150 ease-in"}`}
       >
         <div className="flex items-center gap-3 px-3 py-2.5">
           <Initials name={name} className="size-10 text-sm" />
@@ -127,7 +137,7 @@ export function ProfileMenu({
         <div className={PART}>
           <ThemeChoice />
         </div>
-        <form action={logOut} className={`${PART} pb-0`}>
+        <form action={logOut} className={PART}>
           <button type="submit" className={ENTRY}>
             <Icon name="logout" className="size-5 text-muted" />
             Log out
