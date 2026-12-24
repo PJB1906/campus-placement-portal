@@ -50,14 +50,13 @@ async function RecruiterHome() {
       ])
     : [null, [], []];
 
-  const cards = jobs.map((job) => ({
-    job,
-    applicants: totalsByStatus(applicants.filter((a) => job.drives.some((d) => d.id === a.driveId))),
-  }));
   const counts = totalsByStatus(applicants);
-  const drives = jobs.flatMap((job) => job.drives.map((d) => d.status));
-  // A job with a new applicant first, then one with an applicant between shortlist and offer.
-  const toReview = cards.find((c) => c.applicants.APPLIED) ?? cards.find((c) => underWay(c.applicants) > 0);
+  const step = recruiterNextStep(
+    jobs.map((job) => ({
+      href: jobPage(job),
+      drives: job.drives.map((d) => ({ status: d.status, applicants: applicants.filter((a) => a.driveId === d.id) })),
+    })),
+  );
 
   return (
     <>
@@ -69,19 +68,14 @@ async function RecruiterHome() {
           testId="company-name"
         />
       )}
-      <NextStepPanel
-        step={recruiterNextStep({
-          jobs: jobs.length,
-          drives,
-          applications: counts,
-          reviewHref: toReview ? jobPage(toReview.job) : null,
-          jobHref: jobs[0] ? jobPage(jobs[0]) : null,
-        })}
-      />
+      <NextStepPanel step={step} />
       <StatTiles
         tiles={[
           { label: "Jobs posted", value: jobs.length },
-          { label: "Open drives", value: drives.filter((s) => s === "APPROVED").length },
+          {
+            label: "Open drives",
+            value: jobs.flatMap((job) => job.drives).filter((d) => d.status === "APPROVED").length,
+          },
           { label: "Active applicants", value: underWay(counts) },
           { label: "Offers accepted", value: counts.ACCEPTED ?? 0 },
         ]}
@@ -89,19 +83,25 @@ async function RecruiterHome() {
       <Section
         title="Your jobs"
         action={
-          // The first job is the next step; later the panel above has its own button.
-          <Link href="/recruiter/jobs/new" className={jobs.length === 0 ? BUTTON.primary : BUTTON.secondary}>
+          // The page's main button only when posting a job is the next step: then the panel above has none.
+          <Link href="/recruiter/jobs/new" className={step.link ? BUTTON.secondary : BUTTON.primary}>
             <Icon name="plus" />
             Post a job
           </Link>
         }
       >
-        {cards.length === 0 ? (
+        {jobs.length === 0 ? (
           <Empty icon="briefcase">No jobs yet.</Empty>
         ) : (
           <ul className="flex flex-col gap-4">
-            {cards.map((c) => (
-              <JobCard key={c.job.id} job={c.job} applicants={totalOf(c.applicants)} />
+            {jobs.map((job) => (
+              <JobCard
+                key={job.id}
+                job={job}
+                applicants={totalOf(
+                  totalsByStatus(applicants.filter((a) => job.drives.some((d) => d.id === a.driveId))),
+                )}
+              />
             ))}
           </ul>
         )}

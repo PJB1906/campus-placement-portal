@@ -23,8 +23,15 @@ vi.mock("@/lib/db", async (importOriginal) => ({
 }));
 vi.mock("next/cache", () => ({ refresh: vi.fn() }));
 
-const { approveDrive, closeDrive, countCollegeDrives, listCollegeDrives, rejectDrive, setDriveDate } =
-  await import("@/lib/demo/officer-drives");
+const {
+  approveDrive,
+  closeDrive,
+  countCollegeDrives,
+  countDrivesWithoutApplicants,
+  listCollegeDrives,
+  rejectDrive,
+  setDriveDate,
+} = await import("@/lib/demo/officer-drives");
 const { changeStage } = await import("@/lib/demo/applications");
 const { requestDrives, updateJob } = await import("@/lib/demo/jobs");
 const { listStudentDrives, saveStudentDetail } = await import("@/lib/demo/students");
@@ -312,6 +319,20 @@ describe("the officer's own college only", () => {
     expect(await countCollegeDrives(prisma, v.OFFICER)).toEqual({ REQUESTED: 1, APPROVED: 2, REJECTED: 1, CLOSED: 1 });
     for (const role of ["STUDENT", "RECRUITER"] as const) {
       expect(await countCollegeDrives(prisma, v[role]), role).toEqual(none);
+    }
+  });
+
+  it("counts the approved drives nobody has applied to, at the officer's college only", async () => {
+    await drive(await visitor(), "APPROVED");
+    const v = await withStudent();
+    expect(await countDrivesWithoutApplicants(prisma, v.OFFICER)).toBe(0);
+    const applied = await drive(v, "APPROVED");
+    for (const status of ["APPROVED", "REQUESTED", "REJECTED", "CLOSED"] as const) await drive(v, status);
+    expect(await countDrivesWithoutApplicants(prisma, v.OFFICER)).toBe(2);
+    await applyToDrive(prisma, v.STUDENT, { driveId: applied });
+    expect(await countDrivesWithoutApplicants(prisma, v.OFFICER)).toBe(1);
+    for (const role of ["STUDENT", "RECRUITER"] as const) {
+      expect(await countDrivesWithoutApplicants(prisma, v[role]), role).toBe(0);
     }
   });
 

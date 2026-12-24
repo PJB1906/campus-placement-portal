@@ -5,10 +5,8 @@
  */
 import type { ReactNode } from "react";
 import { Icon, type IconName } from "@/components/icons";
-import type { ApplicationStatus } from "@/generated/prisma/enums";
+import { STAGES, type ApplicationStatus } from "@/lib/application-state";
 import { APPLICATION_STATUS_LABEL, formatDate } from "@/lib/format";
-
-const STAGES: ApplicationStatus[] = ["APPLIED", "SHORTLISTED", "INTERVIEWED", "OFFERED", "ACCEPTED"];
 
 /** How an application that ends early is marked; every other step it took gets a tick. */
 const ENDED: Partial<Record<ApplicationStatus, { icon: IconName; look: string }>> = {
@@ -17,9 +15,16 @@ const ENDED: Partial<Record<ApplicationStatus, { icon: IconName; look: string }>
   DECLINED: { icon: "undo", look: "bg-neutral-soft text-neutral" },
 };
 
-export function StageTrack({ history }: { history: { status: ApplicationStatus; on: string }[] }) {
+export function StageTrack({
+  status,
+  history,
+}: {
+  /** Where the application stands now. */
+  status: ApplicationStatus;
+  history: { status: ApplicationStatus; on: string }[];
+}) {
   // An ended application isn't among the stages, so nothing is ahead of it.
-  const reached = STAGES.indexOf(history.at(-1)!.status);
+  const reached = STAGES.indexOf(status);
   const ahead = reached === -1 ? [] : STAGES.slice(reached + 1);
   return (
     <div className="@container">

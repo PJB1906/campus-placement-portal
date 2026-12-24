@@ -156,6 +156,12 @@ export async function countCollegeDrives(db: PrismaClient, actor: Actor): Promis
   return counts;
 }
 
+/** How many approved drives at the officer's college nobody has applied to. Zero for any other role. */
+export async function countDrivesWithoutApplicants(db: PrismaClient, actor: Actor): Promise<number> {
+  const where = collegeDrives(actor);
+  return where ? db.drive.count({ where: { ...where, status: "APPROVED", applications: { none: {} } } }) : 0;
+}
+
 /** The drives at the officer's college, newest first. Empty for any other role. */
 export async function listCollegeDrives(db: PrismaClient, actor: Actor): Promise<CollegeDriveView[]> {
   const where = collegeDrives(actor);

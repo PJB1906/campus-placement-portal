@@ -86,6 +86,7 @@ function Example() {
         <p className="text-sm text-muted">Example Labs · Pune · ₹7,50,000 a year</p>
       </div>
       <StageTrack
+        status="OFFERED"
         history={[
           { status: "APPLIED", on: "2027-01-04" },
           { status: "SHORTLISTED", on: "2027-01-08" },

@@ -9,12 +9,11 @@ import { TextField } from "@/components/fields";
 import { BarList, StatTiles } from "@/components/figures";
 import { NextStepPanel } from "@/components/next-step-panel";
 import { CARD, Loading, PageHeader, Panel, Place, Section } from "@/components/page-parts";
-import type { ApplicationStatus } from "@/generated/prisma/enums";
-import { totalOf, type StatusCounts } from "@/lib/application-state";
+import { APPLICATION_STATUSES, STAGES, totalOf, type StatusCounts } from "@/lib/application-state";
 import { requireActor } from "@/lib/auth/actor";
 import { getPrisma } from "@/lib/db";
 import { countCollegeApplications } from "@/lib/demo/officer-applications";
-import { countCollegeDrives } from "@/lib/demo/officer-drives";
+import { countCollegeDrives, countDrivesWithoutApplicants } from "@/lib/demo/officer-drives";
 import { APPLICATION_STATUS_LABEL } from "@/lib/format";
 import { officerNextStep } from "@/lib/next-step";
 import { collegeReport } from "@/lib/reports";
@@ -35,7 +34,7 @@ export default function OfficerPage() {
 async function OfficerHome() {
   const actor = await requireActor("OFFICER");
   const db = getPrisma();
-  const [college, drives, applications, report] = await Promise.all([
+  const [college, drives, noApplicants, applications, report] = await Promise.all([
     // Limited to the visitor's own world, like every query (D16).
     actor.collegeId
       ? db.college.findFirst({
@@ -44,6 +43,7 @@ async function OfficerHome() {
         })
       : null,
     countCollegeDrives(db, actor),
+    countDrivesWithoutApplicants(db, actor),
     countCollegeApplications(db, actor),
     collegeReport(db, actor),
   ]);
@@ -59,7 +59,7 @@ async function OfficerHome() {
           testId="college-name"
         />
       )}
-      <NextStepPanel step={officerNextStep({ drives, applications })} />
+      <NextStepPanel step={officerNextStep({ drives, noApplicants, applications })} />
       <StatTiles
         tiles={[
           { label: "Requests to answer", value: drives.REQUESTED },
@@ -95,11 +95,8 @@ async function OfficerHome() {
 }
 
 /** The way to an accepted offer is always shown whole; the ways an application can end early, only once one has. */
-const STAGES: ApplicationStatus[] = ["APPLIED", "SHORTLISTED", "INTERVIEWED", "OFFERED", "ACCEPTED"];
-const ENDED: ApplicationStatus[] = ["DECLINED", "REJECTED", "WITHDRAWN"];
-
 function ByStatus({ applications }: { applications: StatusCounts }) {
-  const statuses = [...STAGES, ...ENDED.filter((s) => applications[s])];
+  const statuses = APPLICATION_STATUSES.filter((s) => STAGES.includes(s) || applications[s]);
   return (
     <Section title="Applications by status">
       <div className={`${CARD} p-4 sm:p-6`}>

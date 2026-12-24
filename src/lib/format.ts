@@ -1,6 +1,7 @@
 /** Display helpers shared by pages. */
 import type { ApplicationStatus, DriveStatus, OfferStatus } from "@/generated/prisma/enums";
 import { BRANCH_LABEL, type Branch } from "@/lib/branches";
+import type { EligibilityReason } from "@/lib/eligibility";
 
 const INR = new Intl.NumberFormat("en-IN", { style: "currency", currency: "INR", maximumFractionDigits: 0 });
 
@@ -22,6 +23,17 @@ export function formatPackageRange(min: number, max: number): string {
 export function formatBranches(codes: string[]): string {
   if (codes.length === 0) return "All branches";
   return codes.map((c) => BRANCH_LABEL[c as Branch] ?? c).join(", ");
+}
+
+/** What an open drive can need that a student's profile doesn't have. The other reasons are not about the profile. */
+const NEED: Partial<Record<EligibilityReason, string>> = {
+  CGPA_TOO_LOW: "a higher CGPA",
+  BRANCH_NOT_ALLOWED: "another branch",
+};
+
+/** "a higher CGPA or another branch" */
+export function formatNeeds(reasons: EligibilityReason[]): string {
+  return reasons.flatMap((r) => NEED[r] ?? []).join(" or ");
 }
 
 const DATE = new Intl.DateTimeFormat("en-IN", { day: "numeric", month: "short", year: "numeric", timeZone: "UTC" });

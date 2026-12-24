@@ -1,4 +1,4 @@
-/** What the visitor can do next (src/lib/next-step.ts), first on each role's overview. */
+/** What the visitor can do next (src/lib/next-step.ts), at the top of each role's overview. */
 import Link from "next/link";
 import { BUTTON } from "@/components/button-style";
 import { Icon } from "@/components/icons";

@@ -30,7 +30,7 @@ export function StudentApplicationCard({ application: a }: { application: Studen
         <Facts facts={facts} />
       </CardTop>
 
-      <StageTrack history={a.history} />
+      <StageTrack status={a.status} history={a.history} />
 
       {a.offer && (
         <div className="flex flex-col gap-4 rounded-lg bg-background p-4">

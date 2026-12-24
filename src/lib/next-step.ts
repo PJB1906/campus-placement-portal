@@ -1,11 +1,17 @@
 /**
  * What a visitor can do next, shown at the top of each role's overview. In a demo one person plays all three roles
- * (D16), so when the next move belongs to another role, the step leads to that role's login. Each function uses only
- * what its role can see on its own pages.
+ * (D16), so when the next move belongs to another role, the step leads to that role's login. That role must then have
+ * something to do itself: following the steps never leads round in a circle (a unit test tries every small demo).
+ * Each function uses only what its role can see on its own pages.
+ *
+ * A demo has one student, who can apply to a drive only once. So a drive that has had an application is used up, even
+ * while it is still approved.
  */
 import type { DriveStatus } from "@/generated/prisma/enums";
-import type { StatusCounts } from "@/lib/application-state";
+import { totalsByStatus, type ApplicationStatus, type StatusCounts } from "@/lib/application-state";
 import { ROLE_LOGIN } from "@/lib/auth/routes";
+import type { EligibilityReason } from "@/lib/eligibility";
+import { formatNeeds } from "@/lib/format";
 
 export type NextStep = { title: string; text: string; link?: { href: string; label: string } };
 
@@ -22,16 +28,19 @@ const isAre = (n: number, one: string, many: string) => (n === 1 ? `1 ${one} is`
 
 export function officerNextStep({
   drives,
+  noApplicants,
   applications,
 }: {
   drives: Record<DriveStatus, number>;
+  /** Approved drives that nobody has applied to. */
+  noApplicants: number;
   applications: StatusCounts;
 }): NextStep {
   if (drives.REQUESTED > 0) {
     return {
       title: `${isAre(drives.REQUESTED, "request", "requests")} waiting for your answer.`,
       text: "Students can't see a drive before you approve it.",
-      link: { href: "/officer/drives", label: "Answer the requests" },
+      link: { href: "/officer/drives", label: drives.REQUESTED === 1 ? "Answer the request" : "Answer the requests" },
     };
   }
   if (applications.OFFERED) {
@@ -55,11 +64,18 @@ export function officerNextStep({
       link: { href: "/officer/reports", label: "See the placement report" },
     };
   }
-  if (drives.APPROVED > 0) {
+  if (noApplicants > 0) {
     return {
       title: "Your college has an open drive.",
       text: "Students whose branch and CGPA fit can apply. In this demo you play the student too.",
       link: AS_STUDENT,
+    };
+  }
+  if (drives.APPROVED > 0) {
+    return {
+      title: "Every application at your college has ended.",
+      text: "A student can apply to a drive only once, so the recruiter has to request another one. In this demo you play the recruiter too.",
+      link: AS_RECRUITER,
     };
   }
   return {
@@ -69,39 +85,35 @@ export function officerNextStep({
   };
 }
 
-export function recruiterNextStep({
-  jobs,
-  drives,
-  applications,
-  reviewHref,
-  jobHref,
-}: {
-  jobs: number;
-  /** The status of every drive of every job. */
-  drives: DriveStatus[];
-  applications: StatusCounts;
-  /** The page of a job with an applicant who waits for the recruiter. */
-  reviewHref: string | null;
-  /** The page of the newest job. */
-  jobHref: string | null;
-}): NextStep {
-  if (jobs === 0 || !jobHref) {
+/** A job as its recruiter sees it: its page, and each of its drives with the number of applicants in each status. */
+export type JobProgress = {
+  href: string;
+  drives: { status: DriveStatus; applicants: { status: ApplicationStatus; count: number }[] }[];
+};
+
+const applicantsOf = (job: JobProgress) => totalsByStatus(job.drives.flatMap((d) => d.applicants));
+
+export function recruiterNextStep(jobs: JobProgress[]): NextStep {
+  if (jobs.length === 0) {
     return { title: "Post your first job.", text: "Then request a drive at a college, so its students can apply." };
   }
-  const review = { href: reviewHref ?? jobHref, label: "Open the applicants" };
-  if (applications.APPLIED) {
+  const drives = jobs.flatMap((job) => job.drives);
+  const applications = totalsByStatus(drives.flatMap((d) => d.applicants));
+
+  const toReview = jobs.find((job) => applicantsOf(job).APPLIED);
+  if (toReview) {
     return {
-      title: `${isAre(applications.APPLIED, "applicant", "applicants")} waiting for your review.`,
+      title: `${isAre(applications.APPLIED ?? 0, "applicant", "applicants")} waiting for your review.`,
       text: "Shortlist or reject them on the job's page.",
-      link: review,
+      link: { href: toReview.href, label: "Open the applicants" },
     };
   }
-  const further = underWay(applications);
-  if (further > 0) {
+  const toTakeFurther = jobs.find((job) => underWay(applicantsOf(job)) > 0);
+  if (toTakeFurther) {
     return {
-      title: `${isAre(further, "applicant", "applicants")} between shortlist and offer.`,
+      title: `${isAre(underWay(applications), "applicant", "applicants")} between shortlist and offer.`,
       text: "Mark them as interviewed, or make them an offer, on the job's page.",
-      link: review,
+      link: { href: toTakeFurther.href, label: "Open the applicants" },
     };
   }
   if (applications.OFFERED) {
@@ -111,7 +123,7 @@ export function recruiterNextStep({
       link: AS_STUDENT,
     };
   }
-  if (drives.includes("REQUESTED")) {
+  if (drives.some((d) => d.status === "REQUESTED")) {
     return {
       title: "Your drive request is waiting for the college.",
       text: "Students can't apply before the placement officer approves it. In this demo you play the officer too.",
@@ -125,32 +137,47 @@ export function recruiterNextStep({
       link: AS_OFFICER,
     };
   }
-  if (drives.includes("APPROVED")) {
+
+  const requestDrive = (job: JobProgress): NextStep => ({
+    title: jobs.length === 1 ? "Your job has no open drive." : "One of your jobs has no open drive.",
+    text: "Open the job and request a drive at a college, so its students can apply.",
+    link: { href: job.href, label: "Open the job" },
+  });
+  const neverRequested = jobs.find((job) => job.drives.length === 0);
+  if (neverRequested) return requestDrive(neverRequested);
+  if (drives.some((d) => d.status === "APPROVED" && d.applicants.length === 0)) {
     return {
       title: "Students can apply now.",
-      text: "A college has approved your drive. In this demo you play the student too.",
+      text: "A college has approved your drive. In this demo you play the student too. If their branch or CGPA doesn't fit, post another job.",
       link: AS_STUDENT,
     };
   }
+  const noneOpen = jobs.find((job) => job.drives.every((d) => d.status !== "APPROVED"));
+  if (noneOpen) return requestDrive(noneOpen);
   return {
-    title: "Your job has no open drive.",
-    text: "Open the job and request a drive at a college, so its students can apply.",
-    link: { href: jobHref, label: "Open the job" },
+    title: "Every application to your drives has ended.",
+    text: "A student can apply to a drive only once. Post another job and request a drive for it.",
   };
 }
 
 export function studentNextStep({
   profileComplete,
+  locked,
   placed,
   eligible,
+  ineligible,
   waiting,
   applications,
 }: {
   profileComplete: boolean;
+  /** Branch and CGPA are fixed, because the student has applied to a drive. */
+  locked: boolean;
   /** Has accepted an offer. */
   placed: boolean;
   /** Drives the student can apply to now. */
   eligible: number;
+  /** Open drives that need a branch or CGPA the student doesn't have. */
+  ineligible: { count: number; reasons: EligibilityReason[] };
   /** Drives at the college that the officer hasn't answered yet. */
   waiting: number;
   applications: StatusCounts;
@@ -164,8 +191,13 @@ export function studentNextStep({
   if (applications.OFFERED) {
     return {
       title: `${isAre(applications.OFFERED, "offer", "offers")} waiting for your answer.`,
-      text: "Accept or decline it. You can't change your answer afterwards.",
-      link: { href: "/student/applications", label: "Answer the offer" },
+      text: placed
+        ? "You have accepted another offer, so you can only decline."
+        : "Accept or decline. You can't change your answer afterwards.",
+      link: {
+        href: "/student/applications",
+        label: applications.OFFERED === 1 ? "Answer the offer" : "Answer the offers",
+      },
     };
   }
   if (placed) {
@@ -196,8 +228,18 @@ export function studentNextStep({
       link: AS_OFFICER,
     };
   }
+  if (ineligible.count > 0) {
+    // No link to the recruiter's login: the recruiter can't see that the drive doesn't fit, and would send them back.
+    const drives = ineligible.count === 1 ? "1 open drive needs" : `${ineligible.count} open drives need`;
+    return {
+      title: `${drives} ${formatNeeds(ineligible.reasons)}.`,
+      text: locked
+        ? "Your branch and CGPA are fixed since you first applied. Switch role to the recruiter and post a job that fits them."
+        : "In this demo you can still change your profile below, or switch role to the recruiter and post a job that fits it.",
+    };
+  }
   return {
-    title: "No drive is open to you yet.",
+    title: "No drive is open to you right now.",
     text: "A recruiter has to request one for your branch and CGPA. In this demo you play the recruiter too.",
     link: AS_RECRUITER,
   };

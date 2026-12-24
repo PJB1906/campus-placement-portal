@@ -50,8 +50,10 @@ async function StudentHome() {
       <NextStepPanel
         step={studentNextStep({
           profileComplete: drives.profileComplete,
+          locked: profile.locked,
           placed: drives.placed,
           eligible: drives.eligible.length,
+          ineligible: drives.ineligible,
           waiting: drives.waiting,
           applications: counts,
         })}

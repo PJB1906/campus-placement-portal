@@ -119,7 +119,7 @@ test("the next step on each overview leads from an empty demo to an accepted off
   await nextStep(page, "Your drive request is waiting for the college.", "Log in as officer");
   await logIn("officer");
 
-  await nextStep(page, "1 request is waiting for your answer.", "Answer the requests");
+  await nextStep(page, "1 request is waiting for your answer.", "Answer the request");
   await main.getByRole("button", { name: "Approve Graduate Engineer at Example Labs" }).click();
   await expect(main.getByTestId("drive-status")).toHaveText("Approved");
   await overview();
@@ -199,4 +199,18 @@ test("the officer's overview counts applications by status, and each count leads
   await byStatus.getByRole("link", { name: "Withdrawn" }).click();
   await expect(page).toHaveURL(/\/officer\/applications\?status=WITHDRAWN$/);
   await expect(page.getByRole("region", { name: "Applications at your college" }).getByRole("listitem")).toHaveCount(1);
+
+  // The drive is still approved, but this student can't apply to it again. So the steps lead on to another job, not
+  // back to a student who has nothing left to do.
+  await page.getByRole("link", { name: "Overview" }).click();
+  await nextStep(page, "Every application at your college has ended.", "Log in as recruiter");
+  await main.getByRole("button", { name: "Log in as recruiter" }).click();
+  await nextStep(page, "Every application to your drives has ended.");
+  await postJob(page, { title: "Data Analyst" });
+  await expect(page.getByRole("heading", { level: 1, name: "Data Analyst" })).toBeVisible();
+  await page.getByRole("link", { name: "Overview" }).click();
+  await nextStep(page, "One of your jobs has no open drive.", "Open the job");
+  await expect(page.getByRole("heading", { level: 1, name: "Data Analyst" })).toBeVisible();
+  await switchTo(page, "student");
+  await nextStep(page, "No drive is open to you right now.", "Log in as recruiter");
 });

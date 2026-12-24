@@ -22,6 +22,10 @@ export const APPLICATION_STATUSES = [
 ] as const;
 
 export type ApplicationStatus = (typeof APPLICATION_STATUSES)[number];
+
+/** The way from applying to an accepted offer. The other statuses end an application before that. */
+export const STAGES: readonly ApplicationStatus[] = ["APPLIED", "SHORTLISTED", "INTERVIEWED", "OFFERED", "ACCEPTED"];
+
 export type ActorRole = "STUDENT" | "RECRUITER" | "OFFICER";
 
 type Edge = { to: ApplicationStatus; actor: ActorRole };
