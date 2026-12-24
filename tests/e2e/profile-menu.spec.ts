@@ -4,6 +4,9 @@ import { expect, test, type Page } from "@playwright/test";
 import { axeProblems } from "./axe";
 import { at, createOfficer, createRecruiter, postJob, profileMenu, requestDrive } from "./demo-steps";
 
+// With the menu's movements, as most visitors see it. The other tests run without any (playwright.config.ts).
+test.use({ contextOptions: { reducedMotion: "no-preference" } });
+
 /** The page's own background, as the browser draws it. */
 const background = (page: Page) => page.evaluate(() => getComputedStyle(document.body).backgroundColor);
 

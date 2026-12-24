@@ -173,7 +173,7 @@ export async function updateDisplayName(
   input: { role: Role; fullName: string },
 ): Promise<ActionState> {
   if (input.role !== actor.role) {
-    throw new DomainError("You have switched to another role since you opened this page. Reload it and try again.");
+    throw new DomainError("You have switched to another role since you opened this page. Switch back and try again.");
   }
   await db.$transaction(async (tx) => {
     const { count } = await tx.profile.updateMany({

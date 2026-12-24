@@ -38,7 +38,8 @@ export function ProfileMenu({
   const sign = useRef<HTMLButtonElement>(null);
   const close = () => setOpen(false);
 
-  // Another page closes it, however the visitor got there: the browser's Back button too.
+  // Another page closes it, however the visitor got there: the browser's Back button too. This runs when the path has
+  // changed, and also when Next puts the page out of sight.
   const pathname = usePathname();
   useEffect(() => () => setOpen(false), [pathname]);
 

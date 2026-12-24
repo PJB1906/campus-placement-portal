@@ -174,9 +174,8 @@ test("a name saved from an old tab never lands on another role", async ({ page, 
   // In a second tab the visitor goes on as the officer.
   const other = await context.newPage();
   await switchTo(other, "officer");
-  const answer = page.waitForResponse((r) => r.request().method() === "POST" && r.status() === 200);
   await form.getByRole("button", { name: "Save name" }).click();
-  await answer;
+  await expect(form.getByRole("alert")).toContainText("Switch back and try again.");
   await other.reload();
   await expect(other.getByTestId("logged-in-as")).toContainText("Test Officer");
 });
