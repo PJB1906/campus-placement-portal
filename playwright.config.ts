@@ -9,8 +9,8 @@ export default defineConfig({
   fullyParallel: true,
   forbidOnly: !!process.env.CI,
   retries: process.env.CI ? 1 : 0,
-  // A test that passes only on its second try is flaky. On a pull request it shows as a warning; on main
-  // it fails the run, so it gets fixed rather than forgotten.
+  // A test that passes only on its second try is flaky. On a pull request GitHub marks its line and the run
+  // still passes; on main it fails the run, so it gets fixed rather than forgotten.
   failOnFlakyTests: process.env.GITHUB_REF === "refs/heads/main",
   // One at a time in CI: its machine has two cores and also runs the app and its database.
   workers: process.env.CI ? 1 : undefined,
