@@ -1,10 +1,9 @@
 // Recruiter jobs and drive requests (PR 3.1), against the local Supabase stack. Phase 3's "Done when":
 // a recruiter posts a job and requests a drive. All names are synthetic.
 import { expect, test } from "@playwright/test";
-import { createOfficer, createRecruiter, postJob, startDemo } from "./demo-steps";
+import { createOfficer, createRecruiter, postJob } from "./demo-steps";
 
 test("a recruiter posts a job and requests a drive", async ({ page }) => {
-  await startDemo(page);
   await createOfficer(page);
   await createRecruiter(page);
 
@@ -27,7 +26,6 @@ test("a recruiter posts a job and requests a drive", async ({ page }) => {
 });
 
 test("bad job input is explained and nothing is posted", async ({ page }) => {
-  await startDemo(page);
   await createRecruiter(page);
   await postJob(page, { minPackage: "900000", maxPackage: "600000" });
   await expect(page).toHaveURL(/\/recruiter\/jobs\/new$/);
@@ -44,7 +42,6 @@ test("bad job input is explained and nothing is posted", async ({ page }) => {
 test("a job without drives can be deleted, and a recruiter without a college is told how to get one", async ({
   page,
 }) => {
-  await startDemo(page);
   await createRecruiter(page);
   await postJob(page, { title: "Short-lived Role" });
   await expect(page.getByRole("region", { name: "Drives" })).toContainText("Create one as a placement officer first");
@@ -57,7 +54,6 @@ test("a job without drives can be deleted, and a recruiter without a college is 
 test("another visitor can't open a recruiter's job", async ({ browser }) => {
   const first = await browser.newContext();
   const a = await first.newPage();
-  await startDemo(a);
   await createRecruiter(a);
   await postJob(a, { title: "Private Role" });
   await expect(a).toHaveURL(/\/recruiter\/jobs\/[0-9a-f-]{36}$/);
@@ -66,7 +62,6 @@ test("another visitor can't open a recruiter's job", async ({ browser }) => {
 
   const second = await browser.newContext();
   const b = await second.newPage();
-  await startDemo(b);
   await createRecruiter(b);
   await b.goto(jobUrl);
   await expect(b.getByText(/could not be found/i)).toBeVisible();

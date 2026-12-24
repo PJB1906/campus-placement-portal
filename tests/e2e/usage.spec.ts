@@ -6,7 +6,7 @@ import { createHash } from "node:crypto";
 import { expect, test } from "@playwright/test";
 import { Client } from "pg";
 import { localSupabaseEnv } from "./local-supabase";
-import { createOfficer, createRecruiter, postJob, startDemo } from "./demo-steps";
+import { createOfficer, createRecruiter, postJob, openLogin } from "./demo-steps";
 
 async function rowsFor(hash: string): Promise<{ event_name: string; role: string | null; route: string }[]> {
   const client = new Client({ connectionString: localSupabaseEnv().databaseUrl });
@@ -26,7 +26,7 @@ test("page loads are recorded under the cookie's hash, as route patterns, with n
   page,
   context,
 }) => {
-  await startDemo(page);
+  await openLogin(page);
   await createOfficer(page);
   await createRecruiter(page);
   await postJob(page, { title: "Usage Engineer" });
@@ -52,7 +52,16 @@ test("page loads are recorded under the cookie's hash, as route patterns, with n
   const rows = await rowsFor(hash);
   expect(rows.every((r) => r.event_name === "page_view")).toBe(true);
   const routes = new Set(rows.map((r) => r.route));
-  for (const route of ["/", "/onboarding", "/officer", "/recruiter", "/recruiter/jobs/new", "/recruiter/jobs/[id]"]) {
+  // The officer area was only ever opened by the login itself, which is a redirect and not a page load.
+  for (const route of [
+    "/",
+    "/login",
+    "/login/officer",
+    "/officer",
+    "/recruiter",
+    "/recruiter/jobs/new",
+    "/recruiter/jobs/[id]",
+  ]) {
     expect(routes, route).toContain(route);
   }
   // The job page was loaded as a recruiter.
@@ -102,7 +111,6 @@ test("a page-view report from another site, or without a usage cookie, is ignore
 });
 
 test("a same-site report is recorded, with the role only if the visitor holds it", async ({ page, context }) => {
-  await startDemo(page);
   await createRecruiter(page);
   const cookie = (await context.cookies()).find((c) => c.name === "cpp_usage")!;
   const hash = createHash("sha256").update(cookie.value).digest("hex");

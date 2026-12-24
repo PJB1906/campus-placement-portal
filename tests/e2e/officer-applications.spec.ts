@@ -10,12 +10,10 @@ import {
   fillProfile,
   postJob,
   requestDrive,
-  startDemo,
   switchTo,
 } from "./demo-steps";
 
 test("an officer sees the college's applications and filters them by status", async ({ page }) => {
-  await startDemo(page);
   await createOfficer(page);
   await createStudent(page);
   await fillProfile(page, "8");
@@ -73,7 +71,6 @@ test("an officer sees the college's applications and filters them by status", as
 });
 
 test("an officer whose college has no applications is told so", async ({ page }) => {
-  await startDemo(page);
   await createOfficer(page);
   await page.getByRole("link", { name: "Applications" }).click();
   await expect(page.getByRole("region", { name: "Applications at your college" })).toContainText(

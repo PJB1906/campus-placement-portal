@@ -19,14 +19,14 @@ Set these in the Vercel project, for Production only.
 | `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY` | The key Supabase makes for browsers. Every table refuses it (D13)                                                                              | No      |
 | `DATABASE_URL`                         | The database connection, through Supabase's transaction pooler (port 6543)                                                                     | **Yes** |
 | `DB_CA_CERT`                           | Supabase's root certificate, as text. The host has no copy of the file, and the app refuses a connection it can't verify                       | No      |
-| `TURNSTILE_SITE_KEY`                   | Cloudflare Turnstile's site key. With it set, "Try the demo" asks for a check first                                                            | No      |
+| `TURNSTILE_SITE_KEY`                   | Cloudflare Turnstile's site key. With it set, the login that starts a demo asks for a check first                                              | No      |
 | `CRON_SECRET`                          | A long random value (at least 16 characters). Vercel sends it with the daily call that deletes old demos, and every call without it is refused | **Yes** |
 
 The other names in `.env.example` are for a developer's computer: `DIRECT_URL`, `SUPABASE_DB_PASSWORD`, `DB_CA_CERT_PATH` and `TEST_DATABASE_URL`. Don't set them on the host.
 
 ## Sign-in settings
 
-"Try the demo" opens an anonymous Supabase account. These settings are made by hand, once, by the owner.
+A visitor's first login opens an anonymous Supabase account. These settings are made by hand, once, by the owner.
 
 1. **Cloudflare, Turnstile:** add a widget for the site's address, in "Managed" mode. It gives two keys.
 2. **Supabase, Authentication:** turn on CAPTCHA protection, choose Turnstile, paste the **secret** key and save. Supabase is the only place that key goes. Then turn the Email provider off, and leave every other provider off.

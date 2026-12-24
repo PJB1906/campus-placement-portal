@@ -47,7 +47,7 @@ async function expectDomainError(promise: Promise<unknown>, message: RegExp) {
   await expect(promise).rejects.toThrow(message);
 }
 
-describe("onboarding", () => {
+describe("creating a role", () => {
   it("creates an officer with a demo college owned by the visitor, and audits it without the name", async () => {
     await createOfficer(prisma, alice, { fullName: "Test Officer", collegeName: "Sunrise College", city: "Pune" });
 

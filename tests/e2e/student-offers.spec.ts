@@ -11,7 +11,6 @@ import {
   fillProfile,
   postJob,
   requestDrive,
-  startDemo,
   switchTo,
 } from "./demo-steps";
 
@@ -22,7 +21,6 @@ function joiningDate(): string {
 }
 
 test.beforeEach(async ({ page }) => {
-  await startDemo(page);
   await createOfficer(page);
   await createStudent(page);
   await createRecruiter(page);

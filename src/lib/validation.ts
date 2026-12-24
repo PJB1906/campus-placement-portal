@@ -31,22 +31,29 @@ export const IndustryInput = z.preprocess(
 
 export const RoleInput = z.enum(["STUDENT", "RECRUITER", "OFFICER"]);
 
-// Forms.
-export const OfficerOnboarding = z.object({
+// The role logins (D25): a first login creates the role, a later one names it.
+export const OfficerFirstLogin = z.object({
   fullName: DisplayNameInput,
   collegeName: CollegeNameInput,
   city: CityInput,
 });
-export const RecruiterOnboarding = z.object({
+export const RecruiterFirstLogin = z.object({
   fullName: DisplayNameInput,
   companyName: CompanyNameInput,
   industry: IndustryInput,
 });
-export const StudentOnboarding = z.object({
+export const StudentFirstLogin = z.object({
   fullName: DisplayNameInput,
   collegeId: z.uuid("Choose a college."),
 });
-export const SwitchRole = z.object({ role: RoleInput });
+export const LoginInput = z.object({ role: RoleInput });
+
+/** Ending a demo can't be undone, so it must be confirmed. */
+export const EndDemoInput = z.object({
+  confirm: z.literal("on", "Tick the box to confirm you end this demo."),
+});
+
+// Settings.
 export const DisplayNameUpdate = z.object({ fullName: DisplayNameInput });
 export const CollegeUpdate = z.object({ name: CollegeNameInput, city: CityInput });
 export const CompanyUpdate = z.object({ name: CompanyNameInput, industry: IndustryInput });

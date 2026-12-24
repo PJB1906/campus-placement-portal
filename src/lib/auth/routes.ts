@@ -7,9 +7,17 @@ import type { Role } from "@/generated/prisma/enums";
 
 export const ROLE_HOME: Record<Role, string> = { STUDENT: "/student", RECRUITER: "/recruiter", OFFICER: "/officer" };
 
+/** The page where a visitor picks a role to log in to, and each role's own login page (D25). */
+export const LOGIN = "/login";
+export const ROLE_LOGIN: Record<Role, string> = {
+  STUDENT: "/login/student",
+  RECRUITER: "/login/recruiter",
+  OFFICER: "/login/officer",
+};
+
 export type Access = { kind: "public" } | { kind: "signed-in" } | { kind: "role"; role: Role };
 
-const SIGNED_IN_ONLY = ["/account", "/onboarding"];
+const SIGNED_IN_ONLY = ["/account"];
 
 function under(pathname: string, prefix: string): boolean {
   return pathname === prefix || pathname.startsWith(`${prefix}/`);
@@ -26,8 +34,9 @@ export function accessFor(pathname: string): Access {
 /** Where to send the visitor instead, or null to let the request through. */
 export function redirectFor(access: Access, visitor: { signedIn: boolean; activeRole: Role | null }): string | null {
   if (access.kind === "public") return null;
-  if (!visitor.signedIn) return "/";
-  if (access.kind === "signed-in") return null;
-  if (visitor.activeRole === access.role) return null;
-  return visitor.activeRole ? ROLE_HOME[visitor.activeRole] : "/onboarding";
+  if (access.kind === "signed-in") return visitor.signedIn ? null : LOGIN;
+  // Without a session the role cookie means nothing: it may be left over from a demo that has ended.
+  const activeRole = visitor.signedIn ? visitor.activeRole : null;
+  if (activeRole === access.role) return null;
+  return activeRole ? ROLE_HOME[activeRole] : ROLE_LOGIN[access.role];
 }

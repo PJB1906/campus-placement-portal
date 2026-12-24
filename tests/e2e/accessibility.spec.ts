@@ -18,7 +18,6 @@ import {
   fillProfile,
   postJob,
   requestDrive,
-  startDemo,
   switchTo,
 } from "./demo-steps";
 
@@ -34,7 +33,6 @@ type Target = { path: string; role: Role | null; name: string; keepsPageTitle?: 
 
 /** Builds a world with every page filled in; returns the pages to visit, grouped by the role to act as. */
 async function buildWorld(page: Page): Promise<Target[]> {
-  await startDemo(page);
   await createOfficer(page, LONG_COLLEGE, LONG_NAME);
   await createStudent(page, LONG_NAME);
   await fillProfile(page, "8");
@@ -52,7 +50,10 @@ async function buildWorld(page: Page): Promise<Target[]> {
   await switchTo(page, "student");
   await applyTo(page, LONG_TITLE);
   return [
-    { path: "/onboarding", role: null, name: "onboarding" },
+    { path: "/login", role: null, name: "login" },
+    { path: "/login/officer", role: null, name: "officer login" },
+    { path: "/login/recruiter", role: null, name: "recruiter login" },
+    { path: "/login/student", role: null, name: "student login" },
     { path: "/account", role: null, name: "account" },
     { path: "/benchmarks", role: null, name: "benchmarks" },
     { path: "/student", role: "student", name: "student home" },
@@ -156,15 +157,19 @@ test("every page passes the accessibility rules in light and dark, has its own t
   test.setTimeout(180_000);
   const problems: string[] = [];
 
-  // The home page, before a visitor starts the demo.
-  await page.goto("/");
-  await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
-  for (const scheme of ["light", "dark"] as const) {
-    await page.emulateMedia({ colorScheme: scheme });
-    problems.push(...(await axeProblems(page)).map((p) => `home (/) in ${scheme}: ${p}`));
+  // What a visitor sees before their demo starts: the home page, and the login pages with their first-login forms.
+  for (const path of ["/", "/login", "/login/officer", "/login/recruiter", "/login/student"]) {
+    await page.goto(path);
+    await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
+    await expect(page.getByText(/^(Loading…|Checking…)$/)).toHaveCount(0);
+    for (const scheme of ["light", "dark"] as const) {
+      await page.emulateMedia({ colorScheme: scheme });
+      const found = [...(await axeProblems(page)), ...(await borderContrastProblems(page))];
+      problems.push(...found.map((p) => `${path} before the demo in ${scheme}: ${p}`));
+    }
+    problems.push(...(await overflowProblems(page)).map((p) => `${path} before the demo: ${p}`));
+    await page.emulateMedia({ colorScheme: "light" });
   }
-  problems.push(...(await overflowProblems(page)).map((p) => `home (/): ${p}`));
-  await page.emulateMedia({ colorScheme: "light" });
 
   const targets = await buildWorld(page);
   const titles = new Map<string, string>();
@@ -193,7 +198,6 @@ test("every page passes the accessibility rules in light and dark, has its own t
 });
 
 test("an unknown job shows a friendly 404 page, not Next's default", async ({ page }) => {
-  await startDemo(page);
   await createOfficer(page);
   await createRecruiter(page);
   // The job page streams its content, so Next has already sent the status when it finds the job missing;
@@ -232,7 +236,6 @@ test.describe("on a phone", () => {
 
   test("a link set in a sentence stays in the line of text", async ({ page }) => {
     // The empty states: a student with no profile yet and no applications.
-    await startDemo(page);
     await createOfficer(page);
     await createStudent(page);
     for (const [path, name] of [

@@ -1,28 +1,35 @@
-// Shared e2e steps: start a demo and create roles through the real onboarding forms.
+// Shared e2e steps: the role logins and the main moves of each role, through the real forms.
 // All names are synthetic.
 import { expect, type Page } from "@playwright/test";
 
-export async function startDemo(page: Page) {
+/** Matches exactly this path: `/officer` alone would also be found at the end of `/login/officer`. */
+export function at(path: string): RegExp {
+  return new RegExp(`^https?://[^/]+${path}$`);
+}
+
+/** Goes from the home page to the login page, as a visitor does. A demo starts later, with the first login. */
+export async function openLogin(page: Page) {
   await page.goto("/");
-  await page.getByRole("button", { name: "Try the demo" }).click();
-  await expect(page).toHaveURL(/\/onboarding$/);
+  await page.getByRole("link", { name: "Log in to the demo" }).click();
+  await expect(page).toHaveURL(at("/login"));
 }
 
+/** A first login as the officer. Like the two below, it creates the role and ends in the role's area. */
 export async function createOfficer(page: Page, college = "Sunrise College", fullName = "Test Officer") {
-  const section = page.getByRole("region", { name: "Placement officer" });
-  await section.getByLabel("Your display name").fill(fullName);
-  await section.getByLabel("College name").fill(college);
-  await section.getByLabel("City").fill("Pune");
-  await section.getByRole("button", { name: "Create officer role" }).click();
-  await expect(page).toHaveURL(/\/officer$/);
+  await page.goto("/login/officer");
+  await page.getByLabel("Your display name").fill(fullName);
+  await page.getByLabel("College name").fill(college);
+  await page.getByLabel("City").fill("Pune");
+  await page.getByRole("button", { name: "Log in as officer" }).click();
+  await expect(page).toHaveURL(at("/officer"));
 }
 
+/** Needs an officer first: the student picks that officer's college. */
 export async function createStudent(page: Page, fullName = "Test Student") {
-  await page.goto("/onboarding");
-  const section = page.getByRole("region", { name: "Student" });
-  await section.getByLabel("Your display name").fill(fullName);
-  await section.getByRole("button", { name: "Create student role" }).click();
-  await expect(page).toHaveURL(/\/student$/);
+  await page.goto("/login/student");
+  await page.getByLabel("Your display name").fill(fullName);
+  await page.getByRole("button", { name: "Log in as student" }).click();
+  await expect(page).toHaveURL(at("/student"));
 }
 
 /** Posts a job through the real form; ends on the new job's page (or on the form, if refused). */
@@ -49,11 +56,11 @@ export async function postJob(
   await page.getByRole("button", { name: "Post job" }).click();
 }
 
-/** Switches to a role the visitor already holds. */
+/** Logs in to a role the visitor already has. */
 export async function switchTo(page: Page, role: "officer" | "recruiter" | "student") {
-  await page.goto("/onboarding");
-  await page.getByRole("button", { name: `Act as ${role}` }).click();
-  await expect(page).toHaveURL(new RegExp(`/${role}$`));
+  await page.goto("/login");
+  await page.getByRole("button", { name: `Log in as ${role}` }).click();
+  await expect(page).toHaveURL(at(`/${role}`));
 }
 
 /** On a job's page: requests a drive at the visitor's college. */
@@ -65,12 +72,11 @@ export async function requestDrive(page: Page, college = "Sunrise College, Pune"
 }
 
 export async function createRecruiter(page: Page, fullName = "Test Recruiter", company = "Example Labs") {
-  await page.goto("/onboarding");
-  const section = page.getByRole("region", { name: "Recruiter" });
-  await section.getByLabel("Your display name").fill(fullName);
-  await section.getByLabel("Company name").fill(company);
-  await section.getByRole("button", { name: "Create recruiter role" }).click();
-  await expect(page).toHaveURL(/\/recruiter$/);
+  await page.goto("/login/recruiter");
+  await page.getByLabel("Your display name").fill(fullName);
+  await page.getByLabel("Company name").fill(company);
+  await page.getByRole("button", { name: "Log in as recruiter" }).click();
+  await expect(page).toHaveURL(at("/recruiter"));
 }
 
 /** A graduation year inside the profile form's range whatever today is: next year. */

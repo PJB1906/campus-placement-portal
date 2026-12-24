@@ -23,6 +23,8 @@ const SECURITY_HEADERS = [
 
 const nextConfig: NextConfig = {
   headers: async () => [{ source: "/:path*", headers: SECURITY_HEADERS }],
+  // The page's address before each role had a login page of its own (D25).
+  redirects: async () => [{ source: "/onboarding", destination: "/login", permanent: false }],
   // Don't announce the framework in every response.
   poweredByHeader: false,
   cacheComponents: true,
