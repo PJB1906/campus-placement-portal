@@ -76,6 +76,12 @@ describe("checkLive", () => {
       "/officer is closed",
     ],
     [
+      "a closed page shows its content although it names the home page",
+      "/recruiter",
+      { status: 200, body: "<h1>Recruiter</h1>", headers: { location: "/" } },
+      "/recruiter is closed",
+    ],
+    [
       "a closed page sends visitors elsewhere",
       "/student",
       { status: 307, headers: { location: "/onboarding" } },
