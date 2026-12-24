@@ -7,7 +7,7 @@ Only `main` is deployed (`vercel.json`). Some settings outside the code belong t
 - In Vercel, leave Git Fork Protection on, and set the variables below for **Production** only. Then even a preview that was built by mistake couldn't reach the live database.
 - In GitHub, turn on branch protection for `main` once the repo is public. A private repo on the free plan can't have it, and until then a direct push to `main` would go live without waiting for the checks.
 
-Anonymous sign-ins stay off in Supabase until "Try the demo" asks for a CAPTCHA and a daily job deletes old demos (D15). Until both exist, the public pages can be online, but nobody can start a demo. Email sign-ups are switched off for good. Supabase has them on by default, and the app would accept such an account, so they would be a way around the CAPTCHA.
+Anonymous sign-ins stay off in Supabase until a daily job deletes old demos (D15). Until then, the public pages can be online, but nobody can start a demo. Email sign-ups are switched off for good. Supabase has them on by default, and the app would accept such an account, so they would be a way around the CAPTCHA.
 
 ## Settings on the host
 
@@ -19,8 +19,20 @@ Set these in the Vercel project, for Production only.
 | `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY` | The key Supabase makes for browsers. Every table refuses it (D13)                                                        | No      |
 | `DATABASE_URL`                         | The database connection, through Supabase's transaction pooler (port 6543)                                               | **Yes** |
 | `DB_CA_CERT`                           | Supabase's root certificate, as text. The host has no copy of the file, and the app refuses a connection it can't verify | No      |
+| `TURNSTILE_SITE_KEY`                   | Cloudflare Turnstile's site key. With it set, "Try the demo" asks for a check first                                      | No      |
 
 The other names in `.env.example` are for a developer's computer: `DIRECT_URL`, `SUPABASE_DB_PASSWORD`, `DB_CA_CERT_PATH` and `TEST_DATABASE_URL`. Don't set them on the host.
+
+## Sign-in settings
+
+"Try the demo" opens an anonymous Supabase account. These settings are made by hand, once, by the owner.
+
+1. **Cloudflare, Turnstile:** add a widget for the site's address, in "Managed" mode. It gives two keys.
+2. **Supabase, Authentication:**
+   - turn on CAPTCHA protection, choose Turnstile and paste the **secret** key. Supabase is the only place it goes;
+   - turn on anonymous sign-ins, after the CAPTCHA, so there is never a moment without it;
+   - raise the rate limit for anonymous sign-ins from 30 to 100 an hour. All visitors share it, because Supabase sees this site's server and not each visitor.
+3. **Vercel:** set `TURNSTILE_SITE_KEY` to the **site** key and deploy again. Without it the demo can't start, because Supabase refuses a sign-in that has no token.
 
 ## Releasing a change
 
