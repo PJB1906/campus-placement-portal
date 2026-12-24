@@ -29,6 +29,9 @@ const LONG_COLLEGE = `Sunrise${"x".repeat(93)}`;
 const LONG_NAME = `Person${"x".repeat(54)}`;
 const LONG_COMPANY = `Company${"x".repeat(53)}`;
 
+/** What a visitor sees before their demo starts: the home page, and the login pages with their first-login forms. */
+const BEFORE_THE_DEMO = ["/", "/login", "/login/officer", "/login/recruiter", "/login/student"];
+
 type Role = "officer" | "recruiter" | "student";
 type Target = { path: string; role: Role | null; name: string; keepsPageTitle?: true };
 
@@ -189,8 +192,7 @@ test("every page passes the accessibility rules in light and dark, has its own t
   test.setTimeout(180_000);
   const problems: string[] = [];
 
-  // What a visitor sees before their demo starts: the home page, and the login pages with their first-login forms.
-  for (const path of ["/", "/login", "/login/officer", "/login/recruiter", "/login/student"]) {
+  for (const path of BEFORE_THE_DEMO) {
     await page.goto(path);
     await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
     await expect(page.getByText(/^(Loading…|Checking…)$/)).toHaveCount(0);
@@ -232,9 +234,8 @@ test("every page passes the accessibility rules in light and dark, has its own t
 test("no page scrolls sideways or breaks a word in the middle, however wide the window is", async ({ page }, info) => {
   test.skip(info.project.name !== "laptop", "laptop only: the test sets every width itself");
   test.setTimeout(180_000);
-  const targets = await buildWorld(page);
   const usual = page.viewportSize()!;
-  const problems = await visitAll(page, targets, async () => {
+  const atEveryWidth = async () => {
     const widths = new Map<string, number[]>();
     for (let width = 320; width <= 1400; width += 40) {
       await page.setViewportSize({ width, height: usual.height });
@@ -244,7 +245,16 @@ test("no page scrolls sideways or breaks a word in the middle, however wide the 
     }
     await page.setViewportSize(usual);
     return [...widths].map(([problem, at]) => `${problem} at ${at.join(", ")}px`);
-  });
+  };
+
+  const problems: string[] = [];
+  for (const path of BEFORE_THE_DEMO) {
+    await page.goto(path);
+    await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
+    await expect(page.getByText(/^(Loading…|Checking…)$/)).toHaveCount(0);
+    problems.push(...(await atEveryWidth()).map((p) => `${path} before the demo: ${p}`));
+  }
+  problems.push(...(await visitAll(page, await buildWorld(page), atEveryWidth)));
   expect(problems).toEqual([]);
 });
 

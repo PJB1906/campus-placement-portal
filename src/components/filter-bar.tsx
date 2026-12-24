@@ -22,7 +22,7 @@ export function FilterBar({
 }) {
   return (
     // The page stays in place when only its filters change, and a field uses its default value once. The key makes new
-    // fields for new filters, so they never show others than the list does.
+    // fields when the address changes, so they match the list again.
     <form
       key={JSON.stringify(current)}
       role="search"

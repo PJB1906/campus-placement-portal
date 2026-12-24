@@ -172,6 +172,6 @@ test("a new display name shows at the top of the page at once", async ({ page })
   const form = page.getByRole("region", { name: "Your display name" });
   await form.getByLabel("Display name").fill("Another Officer");
   await form.getByRole("button", { name: "Save name" }).click();
-  await expect(form.getByRole("status")).toBeVisible();
+  await expect(form.getByRole("status")).toHaveText("Name saved.");
   await expect(who).toContainText("Another Officer");
 });
