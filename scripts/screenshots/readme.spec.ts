@@ -1,5 +1,5 @@
 // Walks through one placement and saves the README's pictures in docs/images. All names are made up.
-import { expect, test } from "@playwright/test";
+import { expect, test, type Locator } from "@playwright/test";
 import {
   applyTo,
   approveAsOfficer,
@@ -19,6 +19,9 @@ test("one placement, from job to report", async ({ page }, info) => {
     if (only && only !== info.project.name) return;
     await page.screenshot({ path: `docs/images/${info.project.name}-${name}.png` });
   };
+
+  /** Scrolls until this part starts right below the bar at the top, so nothing of the part before it peeks out. */
+  const showFrom = (part: Locator) => part.evaluate((el) => window.scrollBy(0, el.getBoundingClientRect().top - 84));
 
   await page.goto("/login");
   await expect(page.getByRole("link", { name: "Log in as officer" })).toBeVisible();
@@ -40,7 +43,7 @@ test("one placement, from job to report", async ({ page }, info) => {
   await switchTo(page, "student");
   await page.goto("/student/drives");
   await expect(page.getByText("1 more drive at your college needs a higher CGPA.")).toBeVisible();
-  await page.getByRole("heading", { name: "Drives you can apply to" }).evaluate((el) => el.scrollIntoView());
+  await showFrom(page.getByRole("heading", { name: "Drives you can apply to" }));
   await save("student-drives");
   await applyTo(page, "Graduate Engineer");
   await applyTo(page, "Data Analyst");
@@ -60,7 +63,7 @@ test("one placement, from job to report", async ({ page }, info) => {
   await card.getByLabel("Offered package").fill("750000");
   await card.getByLabel("Joining date").fill(new Date(Date.now() + 90 * 86_400_000).toISOString().slice(0, 10));
   await card.getByLabel("Joining date").blur();
-  await page.getByRole("heading", { name: "Applicants" }).evaluate((el) => el.scrollIntoView());
+  await showFrom(page.getByRole("heading", { name: "Applicants" }));
   await save("recruiter-applicant");
   await card.getByRole("button", { name: "Make offer" }).click();
   await expect(card.getByTestId("application-status")).toHaveText("Offered");
