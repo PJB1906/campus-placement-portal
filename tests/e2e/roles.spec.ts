@@ -52,6 +52,11 @@ test("each role is kept out of the other roles' areas by the server", async ({ p
       const response = await page.request.get(other, { maxRedirects: 0 });
       expect(response.status(), `${role} -> ${other}`).toBe(307);
       expect(new URL(response.headers().location ?? "", "http://x").pathname, `${role} -> ${other}`).toBe(home);
+
+      // In the browser they land on their own area, not on the other one or an error page.
+      await page.goto(other);
+      await expect(page).toHaveURL(new RegExp(`${home}$`));
+      await expect(page.getByTestId("acting-as").filter({ visible: true })).toContainText(`Acting as ${role}`);
     }
   }
 });

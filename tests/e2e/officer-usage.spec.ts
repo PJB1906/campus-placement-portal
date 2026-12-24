@@ -28,11 +28,11 @@ test("an officer sees the last 30 days of site usage, and what the counts do and
 
   await expect(page.getByRole("region", { name: "Events per day" }).getByRole("listitem")).toHaveCount(30);
   await expect(page.getByRole("region", { name: "Events per role" }).getByRole("listitem")).toHaveCount(4);
-  const routes = page.getByRole("region", { name: "Top routes" }).getByRole("listitem");
-  expect(await routes.count()).toBeGreaterThan(0);
-  expect(await routes.count()).toBeLessThanOrEqual(10);
-  // Routes are shown as the patterns that are stored, never as real addresses.
-  await expect(routes.filter({ hasText: "/officer" }).first()).toBeVisible();
+  const routes = await page.getByRole("region", { name: "Top routes" }).getByRole("listitem").allTextContents();
+  expect(routes.length).toBeGreaterThan(0);
+  expect(routes.length).toBeLessThanOrEqual(10);
+  // Each is a stored pattern, never a real address: an id in place of [id] would not match.
+  for (const route of routes) expect(route).toMatch(/^(other|\/|(\/([a-z]+|\[id\]))+): \d+ events?$/);
 });
 
 test("only an officer can open the usage page; the server turns every other role away", async ({ page }) => {

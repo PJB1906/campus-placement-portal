@@ -1,5 +1,6 @@
 // The officer's placement report and CSV export (PR 6.1), against the local Supabase stack. All
-// steps go through the real forms. All names are synthetic.
+// steps go through the real forms, and the reconciliation checks must still pass once an offer has been
+// accepted. All names are synthetic.
 import { readFile } from "node:fs/promises";
 import { expect, test } from "@playwright/test";
 import {
@@ -19,7 +20,7 @@ function joiningDate(): string {
   return new Date(Date.now() + 60 * 86_400_000).toISOString().slice(0, 10);
 }
 
-test("an accepted offer shows in the officer's report and its CSV", async ({ page }) => {
+test("an accepted offer shows in the officer's report and its CSV, and the records still agree", async ({ page }) => {
   await startDemo(page);
   await createOfficer(page);
   await createStudent(page);
@@ -54,7 +55,9 @@ test("an accepted offer shows in the officer's report and its CSV", async ({ pag
   await expect(applicant.getByTestId("application-status")).toHaveText("Offered");
   await switchTo(page, "student");
   await page.getByRole("link", { name: "Your applications" }).click();
-  const card = page.getByRole("region", { name: "Your applications" }).getByRole("listitem").first();
+  const card = page.getByRole("region", { name: "Your applications" }).getByRole("listitem").filter({
+    hasText: "Graduate Engineer",
+  });
   await card.getByLabel("Yes, accept this offer. You can't change your answer or apply to more drives.").check();
   await card.getByRole("button", { name: /^Accept offer/ }).click();
   await expect(card.getByTestId("application-status")).toHaveText("Accepted");
@@ -75,4 +78,12 @@ test("an accepted offer shows in the officer's report and its CSV", async ({ pag
   expect(download.suggestedFilename()).toBe("placement-report.csv");
   const csv = await readFile((await download.path())!, "utf8");
   expect(csv).toContain("Company,Example Labs,,,,1,750000,750000,750000,750000");
+
+  // Every reconciliation check still passes on records that now include an accepted offer.
+  await page.getByRole("link", { name: "Back to your college" }).click();
+  await page.getByRole("link", { name: "Reconciliation" }).click();
+  await expect(page).toHaveURL(/\/officer\/reconciliation$/);
+  await expect(page.getByTestId("reconciliation-result")).toHaveText(
+    "All 8 checks passed: your records agree with each other.",
+  );
 });

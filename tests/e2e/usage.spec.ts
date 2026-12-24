@@ -82,12 +82,18 @@ test("a page-view report from another site, or without a usage cookie, is ignore
   const noCookie = await page.request.post("/usage/page-view", { ...report, headers: { origin } });
   expect(noCookie.status()).toBe(204);
 
-  // Give any write time to land, then check nothing was added.
-  await page.waitForTimeout(1_000);
-  expect((await rowsFor(hash)).map((r) => r.route)).toEqual(["/benchmarks"]);
   // The proxy gave the cookie-less request a fresh cookie, but the report itself had none.
   const fresh = (await context.cookies()).find((c) => c.name === "cpp_usage")!;
   expect(fresh.value).not.toBe(cookie.value);
+
+  // Last, a report that is fine, from the first session. Once it is stored, the two sent before it have
+  // had their chance too, and neither was: only the page load and this one are there.
+  await context.addCookies([cookie]);
+  const fine = await page.request.post("/usage/page-view", { data: { path: "/account" }, headers: { origin } });
+  expect(fine.status()).toBe(204);
+  await expect
+    .poll(async () => (await rowsFor(hash)).map((r) => r.route), { timeout: 15_000 })
+    .toEqual(["/benchmarks", "/account"]);
   expect(await rowsFor(createHash("sha256").update(fresh.value).digest("hex"))).toEqual([]);
 });
 
