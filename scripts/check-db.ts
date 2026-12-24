@@ -1,7 +1,7 @@
 /**
- * Connects to each configured database URL, runs `select 1`, and prints ok or the error code.
- * Never prints the URLs, hosts, user names or error messages, since those can contain
- * the password or project identifiers. Usage: npm run db:check
+ * Connects to each configured database URL, asks for the server's version, and prints ok or what went wrong: the
+ * error's code, or one of sslFor's own messages. The URLs, hosts, user names and other error messages are never
+ * printed, since they can hold the password or name the project. Usage: npm run db:check
  */
 import { config } from "dotenv";
 import { Client } from "pg";
@@ -22,8 +22,8 @@ async function check(name: string, url: string | undefined): Promise<boolean> {
     try {
       ssl = sslFor(url);
     } catch (err) {
-      // sslFor's own messages repeat no part of a URL or a certificate. A file error can name a path, so only its
-      // code is shown.
+      // sslFor's own messages repeat nothing of a URL or certificate, except the name of a setting it refuses. A
+      // file error can name a path, so only its code is shown.
       const { code, message } = err as { code?: string; message: string };
       console.log(`${name}: FAILED (${code ? `can't read the certificate file: ${code}` : message})`);
       return false;

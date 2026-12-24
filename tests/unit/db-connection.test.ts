@@ -122,6 +122,10 @@ describe("a database URL that can't be read", () => {
     ["with # in the password", "postgresql://user:made-up#password@db.remote.example.test:5432/db"],
     ["with / in the password", "postgresql://user:made-up/password@db.remote.example.test:5432/db"],
     ["that is no URL at all", "made-up-password"],
+    // These can be read, but wrongly: part of the password becomes the host name, which connection errors show.
+    ["with @ and # in the password", "postgresql://user:p@made-up#password@db.remote.example.test:5432/db"],
+    ["with @ and / in the password", "postgresql://user:p@made-up/password@db.remote.example.test:5432/db"],
+    ["with @ and ? in the password", "postgresql://user:p@made-up?password@db.remote.example.test:5432/db"],
   ])("is refused without repeating any of it: one %s", (_what, url) => {
     for (const read of [isLocalUrl, sslFor]) {
       let error: unknown;
@@ -134,6 +138,15 @@ describe("a database URL that can't be read", () => {
       // Everything the log would show: the message, the stack and any extra properties.
       expect(inspect(error, { showHidden: true, depth: 5 })).not.toMatch(/made-up|remote\.example/);
     }
+  });
+});
+
+describe("a database URL that can be read", () => {
+  it.each([
+    ["with only @ in the password, which is read correctly", "postgresql://user:p@ss@db.remote.example.test:5432/db"],
+    ["with an encoded password", "postgresql://user:p%40%23%2F@db.remote.example.test:6543/db?pgbouncer=true"],
+  ])("is accepted: one %s", (_what, url) => {
+    expect(isLocalUrl(url)).toBe(false);
   });
 });
 
@@ -182,9 +195,18 @@ describe("sslFor", () => {
     expect(() => sslFor(REMOTE)).not.toThrow(/pasted-by-mistake|BEGIN|MII/);
   });
 
-  it("refuses a file that is not a certificate, and says it is the file", () => {
-    vi.stubEnv("DB_CA_CERT_PATH", "package.json");
-    expect(() => sslFor(REMOTE)).toThrow(/^The file in DB_CA_CERT_PATH is not a certificate/);
+  it("refuses a file that is not a certificate, even an empty one, and says it is the file", () => {
+    const dir = mkdtempSync(join(tmpdir(), "ca-"));
+    try {
+      const empty = join(dir, "empty.crt");
+      writeFileSync(empty, "");
+      for (const path of ["package.json", empty]) {
+        vi.stubEnv("DB_CA_CERT_PATH", path);
+        expect(() => sslFor(REMOTE), path).toThrow(/^The file in DB_CA_CERT_PATH is not a certificate/);
+      }
+    } finally {
+      rmSync(dir, { recursive: true });
+    }
   });
 
   it("still checks certificates when none is given", () => {

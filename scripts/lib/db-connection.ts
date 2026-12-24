@@ -11,11 +11,15 @@ const LOCAL_HOSTS = new Set(["localhost", "127.0.0.1", "[::1]"]);
 /**
  * Reads a database URL. The standard error for one that can't be read repeats it, password included, and a host
  * writes errors to its log. So this one says what to look for and nothing about the value.
+ *
+ * An @ after the host means that the password was cut in two: with a raw @ and then a #, / or ? in it, its second
+ * part would be taken for the host name, and connection errors show that name.
  */
 function parseDatabaseUrl(url: string): URL {
-  if (URL.canParse(url)) return new URL(url);
+  const parsed = URL.canParse(url) ? new URL(url) : null;
+  if (parsed && !(parsed.pathname + parsed.search + parsed.hash).includes("@")) return parsed;
   throw new Error(
-    "The database URL can't be read. Look for quotes around it, or for #, / or ? in the password (they must be percent-encoded).",
+    "The database URL can't be read. Look for quotes around it, or for @, #, / or ? in the password (they must be percent-encoded).",
   );
 }
 
@@ -49,7 +53,7 @@ function rootCertificate(): string | undefined {
   const path = process.env.DB_CA_CERT_PATH;
   if (text && path) throw new Error("Set DB_CA_CERT or DB_CA_CERT_PATH, not both.");
   const certificate = text || (path ? readFileSync(path, "utf8") : undefined);
-  if (certificate && !isCertificate(certificate)) {
+  if (certificate !== undefined && !isCertificate(certificate)) {
     const source = text ? "DB_CA_CERT" : "The file in DB_CA_CERT_PATH";
     throw new Error(`${source} is not a certificate. Copy all of it, line breaks included.`);
   }
