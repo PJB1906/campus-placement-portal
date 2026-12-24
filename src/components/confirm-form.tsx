@@ -12,11 +12,29 @@ import { Notice } from "@/components/page-parts";
 import type { ActionState } from "@/lib/auth/action-core";
 import { say } from "@/lib/messages";
 
-type Step = {
+/** How long the window's button waits after opening, in milliseconds: longer than between the clicks of a double click. */
+const WAITS = 400;
+
+export function ConfirmForm({
+  action,
+  fields = {},
+  label,
+  name,
+  className,
+  question,
+  children,
+  answer,
+  pendingLabel,
+  danger = true,
+}: {
   action: (state: ActionState, formData: FormData) => Promise<ActionState>;
   /** What the server needs to know: the id of the record, and what should become of it. */
   fields?: Record<string, string>;
-  /** The window's title, a question. Below it stands what will happen. */
+  /** The button on the page. `name` is for screen readers, where the same label repeats; it starts with the label. */
+  label: string;
+  name?: string;
+  className: string;
+  /** The window's title. Below it stands what will happen (`children`). */
   question: string;
   children: ReactNode;
   /** The window's button that takes the step, and what it says while the server works on it. */
@@ -24,30 +42,51 @@ type Step = {
   pendingLabel: string;
   /** False for a step that is good news, such as accepting an offer. */
   danger?: boolean;
-};
-
-export function ConfirmForm({
-  label,
-  name,
-  className,
-  ...step
-}: Step & {
-  /** The button on the page. `name` is for screen readers, where the same label repeats; it starts with the label. */
-  label: string;
-  name?: string;
-  className: string;
 }) {
   const button = useRef<HTMLButtonElement>(null);
   const dialog = useRef<HTMLDialogElement>(null);
   const done = useFocusGoesOn(button);
-  const [closed, setClosed] = useState(0);
   const id = useId();
+
+  async function send(previous: ActionState, data: FormData): Promise<ActionState> {
+    const result = await action(previous, data);
+    if (result.status === "ok") {
+      done();
+      dialog.current?.close();
+      say(result.message);
+    }
+    return result;
+  }
+  const [state, formAction, pending] = useActionState(send, { status: "idle" });
+  // A refusal belongs to the window as it was then. Opened again, it starts afresh.
+  const [forgotten, setForgotten] = useState(state);
+  const problem =
+    state.status === "error" &&
+    state !== forgotten &&
+    (Object.values(state.fieldErrors ?? {}).flat()[0] ?? state.message);
+
+  // The second click of a double click on the page's button may land on the window's. It must not take the step.
+  const [open, setOpen] = useState(false);
+  const [ready, setReady] = useState(false);
+  useEffect(() => {
+    if (!open) return;
+    const timer = setTimeout(() => setReady(true), WAITS);
+    return () => {
+      clearTimeout(timer);
+      setReady(false);
+    };
+  }, [open]);
 
   // Next keeps recent pages in the background. A window left open there would go on blocking the page in front.
   useEffect(() => {
     const el = dialog.current;
     return () => el?.close();
   }, []);
+
+  /** Leaves without taking the step, which is too late once the server is at it. */
+  function leave() {
+    if (!pending) dialog.current?.close();
+  }
 
   return (
     <>
@@ -56,7 +95,10 @@ export function ConfirmForm({
         type="button"
         aria-haspopup="dialog"
         aria-label={name}
-        onClick={() => dialog.current?.showModal()}
+        onClick={() => {
+          dialog.current?.showModal();
+          setOpen(true);
+        }}
         className={className}
       >
         {label}
@@ -66,84 +108,55 @@ export function ConfirmForm({
         role="alertdialog"
         aria-labelledby={`${id}-question`}
         aria-describedby={`${id}-text`}
-        onClose={() => setClosed(closed + 1)}
+        onCancel={(event) => {
+          event.preventDefault();
+          leave();
+        }}
+        onClose={() => {
+          setOpen(false);
+          setForgotten(state);
+        }}
         // The form covers the whole window, so a click on the window itself is one beside it.
-        onClick={(event) => event.target === event.currentTarget && event.currentTarget.close()}
+        onClick={(event) => event.target === event.currentTarget && leave()}
         className="window"
       >
-        {/* A new form each time: it has forgotten what the server said before. */}
-        <Question
-          key={closed}
-          id={id}
-          {...step}
-          onCancel={() => dialog.current?.close()}
-          onDone={(message) => {
-            done();
-            dialog.current?.close();
-            say(message);
-          }}
-        />
+        <form action={formAction} className="flex flex-col gap-6 p-5 sm:p-6">
+          <div className="flex flex-col gap-4 sm:flex-row">
+            <span
+              className={`flex size-11 shrink-0 items-center justify-center rounded-full ${danger ? "bg-danger-soft text-danger" : "bg-primary-soft text-primary-strong"}`}
+            >
+              <Icon name={danger ? "alert" : "check"} />
+            </span>
+            <div className="flex min-w-0 flex-col gap-1">
+              <h2 id={`${id}-question`} className="text-lg">
+                {question}
+              </h2>
+              <p id={`${id}-text`} className="text-muted">
+                {children}
+              </p>
+            </div>
+          </div>
+          {problem && (
+            <Notice tone="danger" role="alert">
+              {problem}
+            </Notice>
+          )}
+          <input type="hidden" name="confirm" value="on" />
+          {Object.entries(fields).map(([field, value]) => (
+            <input key={field} type="hidden" name={field} value={value} />
+          ))}
+          <div className="flex flex-wrap justify-end gap-3">
+            {/* It comes first, so the window opens on the answer that changes nothing. */}
+            <button type="button" onClick={leave} disabled={pending} className={BUTTON.secondary}>
+              Cancel
+            </button>
+            <button type="submit" disabled={pending || !ready} className={danger ? BUTTON.dangerNow : BUTTON.primary}>
+              {pending && <Icon name="spinner" className="size-5 animate-spin" />}
+              {pending ? pendingLabel : answer}
+            </button>
+          </div>
+        </form>
       </dialog>
     </>
-  );
-}
-
-function Question({
-  id,
-  action,
-  fields = {},
-  question,
-  children,
-  answer,
-  pendingLabel,
-  danger = true,
-  onCancel,
-  onDone,
-}: Step & { id: string; onCancel: () => void; onDone: (message: string) => void }) {
-  async function send(previous: ActionState, data: FormData): Promise<ActionState> {
-    const result = await action(previous, data);
-    if (result.status === "ok") onDone(result.message);
-    return result;
-  }
-  const [state, formAction, pending] = useActionState(send, { status: "idle" });
-  const problem = state.status === "error" && (Object.values(state.fieldErrors ?? {}).flat()[0] ?? state.message);
-
-  return (
-    <form action={formAction} className="flex flex-col gap-6 p-5 sm:p-6">
-      <div className="flex flex-col gap-4 sm:flex-row">
-        <span
-          className={`flex size-11 shrink-0 items-center justify-center rounded-full ${danger ? "bg-danger-soft text-danger" : "bg-primary-soft text-primary-strong"}`}
-        >
-          <Icon name={danger ? "alert" : "check"} />
-        </span>
-        <div className="flex min-w-0 flex-col gap-1">
-          <h2 id={`${id}-question`} className="text-lg">
-            {question}
-          </h2>
-          <p id={`${id}-text`} className="text-muted">
-            {children}
-          </p>
-        </div>
-      </div>
-      {problem && (
-        <Notice tone="danger" role="alert">
-          {problem}
-        </Notice>
-      )}
-      <input type="hidden" name="confirm" value="on" />
-      {Object.entries(fields).map(([field, value]) => (
-        <input key={field} type="hidden" name={field} value={value} />
-      ))}
-      <div className="flex flex-wrap justify-end gap-3">
-        {/* It comes first, so the window opens on the answer that changes nothing. */}
-        <button type="button" onClick={onCancel} className={BUTTON.secondary}>
-          Cancel
-        </button>
-        <button type="submit" disabled={pending} className={danger ? BUTTON.dangerNow : BUTTON.primary}>
-          {pending && <Icon name="spinner" className="size-5 animate-spin" />}
-          {pending ? pendingLabel : answer}
-        </button>
-      </div>
-    </form>
   );
 }

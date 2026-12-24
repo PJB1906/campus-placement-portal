@@ -76,6 +76,45 @@ test("the server refuses the step without the window's answer, and says so in th
   await expect(window.getByRole("alert")).toHaveCount(0);
 });
 
+test("a double click on the page's button never takes the step", async ({ page }) => {
+  await createOfficer(page);
+  await page.goto("/account");
+  const button = endDemo(page).getByRole("button", { name: "End this demo" });
+  const window = page.getByRole("alertdialog");
+  await button.click();
+  const box = (await window.getByRole("button", { name: "End this demo" }).boundingBox())!;
+  await page.keyboard.press("Escape");
+  await expect(window).toHaveCount(0);
+  // The worst case: the button on the page lies exactly where the window's button will be.
+  const [x, y] = [box.x + box.width / 2, box.y + box.height / 2];
+  await button.evaluate(
+    (el, [left, top]) => Object.assign(el.style, { position: "fixed", left: `${left! - 20}px`, top: `${top! - 20}px` }),
+    [x, y],
+  );
+  await page.mouse.dblclick(x, y);
+  await expect(window.getByRole("button", { name: "End this demo" })).toBeEnabled();
+  await page.reload();
+  await expect(page).toHaveURL(at("/account"));
+});
+
+test("once the server is at it, the window stays until there is an answer", async ({ page }) => {
+  await createOfficer(page);
+  await page.goto("/account");
+  await page.route("**/account", async (route) => {
+    if (route.request().method() === "POST") await new Promise((done) => setTimeout(done, 1500));
+    await route.continue();
+  });
+  await endDemo(page).getByRole("button", { name: "End this demo" }).click();
+  const window = page.getByRole("alertdialog");
+  await window.getByRole("button", { name: "End this demo" }).click();
+  await expect(window.getByRole("button", { name: "Ending…" })).toBeVisible();
+  await expect(window.getByRole("button", { name: "Cancel" })).toBeDisabled();
+  await page.keyboard.press("Escape");
+  await page.mouse.click(5, 5);
+  await expect(window).toBeVisible();
+  await expect(page).toHaveURL(at("/"));
+});
+
 test("a window that is left open doesn't block the page the visitor goes back to", async ({ page }) => {
   await createOfficer(page);
   await (await profileMenu(page)).getByRole("link", { name: "Account" }).click();
