@@ -143,6 +143,13 @@ test("the next step on each overview leads from an empty demo to an accepted off
   await main.getByRole("button", { name: "Shortlist" }).click();
   await expect(main.getByTestId("application-status")).toHaveText("Shortlisted");
   await overview();
+  await expect(page.getByRole("region", { name: "Applicants by status" }).getByRole("listitem")).toHaveText([
+    "Applied: 0",
+    "Shortlisted: 1",
+    "Interviewed: 0",
+    "Offered: 0",
+    "Accepted: 0",
+  ]);
   await nextStep(page, "1 applicant is between shortlist and offer.", "Open the applicants");
   await main.getByRole("button", { name: "Mark as interviewed" }).click();
   await main.getByLabel("Offered package").fill("750000");
@@ -180,6 +187,8 @@ test("the officer's overview counts applications by status, and each count leads
   await requestDrive(page);
   await approveAsOfficer(page, "Graduate Engineer");
   await switchTo(page, "student");
+  // By now the overview shows what can be applied to.
+  await expect(page.getByRole("region", { name: "Drives open to you" })).toContainText("Graduate Engineer");
   await applyTo(page, "Graduate Engineer");
   const main = page.getByRole("main");
   await open(main, "Withdraw");
@@ -187,7 +196,17 @@ test("the officer's overview counts applications by status, and each count leads
   await main.getByRole("button", { name: /^Withdraw from/ }).click();
   await expect(main.getByTestId("application-status")).toHaveText("Withdrawn");
 
+  // The student's own overview: what became of their applications. No drive is left that they could apply to.
+  await page.getByRole("link", { name: "Overview" }).click();
+  const recent = page.getByRole("region", { name: "Recent applications" });
+  await expect(recent.getByRole("row", { name: "Graduate Engineer Example Labs" })).toBeVisible();
+  await expect(recent.getByTestId("recent-status")).toHaveText("Withdrawn");
+  await expect(page.getByRole("region", { name: "Drives open to you" })).toHaveCount(0);
+  await recent.getByRole("link", { name: "View all applications" }).click();
+  await expect(page).toHaveURL(at("/student/applications"));
+
   await switchTo(page, "officer");
+  await expect(recent.getByRole("row", { name: "Graduate Engineer Example Labs" })).toContainText("Test Student");
   await expect(byStatus.getByRole("listitem")).toHaveText([
     "Applied: 0",
     "Shortlisted: 0",

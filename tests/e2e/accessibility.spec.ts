@@ -27,6 +27,8 @@ const SITE = "Campus Placement Portal";
 const LONG_TITLE = `Graduate${"x".repeat(92)}`;
 const LONG_COLLEGE = `Sunrise${"x".repeat(93)}`;
 const LONG_NAME = `Person${"x".repeat(54)}`;
+/** Of ordinary words, because the test for broken words passes over those that nobody could fit in. */
+const STUDENT_NAME = "Teststudent Longfamilyname";
 const LONG_COMPANY = `Company${"x".repeat(53)}`;
 
 /** What a visitor sees before their demo starts: the home page, and the login pages with their first-login forms. */
@@ -38,7 +40,7 @@ type Target = { path: string; role: Role | null; name: string; keepsPageTitle?: 
 /** Builds a world with every page filled in; returns the pages to visit, grouped by the role to act as. */
 async function buildWorld(page: Page): Promise<Target[]> {
   await createOfficer(page, LONG_COLLEGE, LONG_NAME);
-  await createStudent(page, LONG_NAME);
+  await createStudent(page, STUDENT_NAME);
   await fillProfile(page, "8");
   await createRecruiter(page, LONG_NAME, LONG_COMPANY);
   await postJob(page, { title: LONG_TITLE });
@@ -103,12 +105,23 @@ async function visitAll(page: Page, targets: Target[], check: (t: Target) => Pro
   return problems;
 }
 
+/** A page wider than the window, and parts that stick out of it unseen, because something around them is cut off. */
 async function overflowProblems(page: Page): Promise<string[]> {
-  const o = await page.evaluate(() => ({
-    scroll: document.documentElement.scrollWidth,
-    client: document.documentElement.clientWidth,
-  }));
-  return o.scroll > o.client ? [`scrolls sideways: content ${o.scroll}px wide in a ${o.client}px window`] : [];
+  return page.evaluate(() => {
+    const { scrollWidth, clientWidth } = document.documentElement;
+    const found =
+      scrollWidth > clientWidth ? [`scrolls sideways: ${scrollWidth}px wide in a ${clientWidth}px window`] : [];
+    // What is there for screen readers only sits in a box of one pixel.
+    const unseen = (el: Element | null): boolean =>
+      el !== null && (el.getBoundingClientRect().width <= 1 || unseen(el.parentElement));
+    for (const el of document.querySelectorAll<HTMLElement>("main *, header *")) {
+      const outside = Math.round(el.getBoundingClientRect().right - clientWidth);
+      if (outside <= 1 || !el.checkVisibility({ visibilityProperty: true }) || unseen(el)) continue;
+      const name = (el.textContent || el.tagName).trim().slice(0, 30);
+      found.push(`<${el.tagName.toLowerCase()}> "${name}" ends ${outside}px outside the window`);
+    }
+    return found;
+  });
 }
 
 /** Words drawn on more than one line, because what holds them has become too narrow. A very long one may break. */
@@ -272,17 +285,35 @@ test("an unknown job shows a friendly 404 page, not Next's default", async ({ pa
 
 test("a keyboard user sees where focus is", async ({ page }) => {
   await page.goto("/");
-  // The first stop is the skip link, the second is one of the page's own.
-  await page.keyboard.press("Tab");
-  await page.keyboard.press("Tab");
+  // The first stop is the skip link, the second is one of the page's own. Both lie on the dark bar at the top.
+  const skip = page.getByRole("link", { name: "Skip to main content" });
   const home = page.getByRole("banner").getByRole("link", { name: "Campus Placement Portal" });
-  await expect(home).toBeFocused();
-  const ring = await home.evaluate((el) => {
-    const s = getComputedStyle(el);
-    return { style: s.outlineStyle, width: Number.parseFloat(s.outlineWidth) };
-  });
-  expect(ring.style).not.toBe("none");
-  expect(ring.width).toBeGreaterThanOrEqual(2);
+  for (const link of [skip, home]) {
+    await page.keyboard.press("Tab");
+    await expect(link).toBeFocused();
+    const ring = await link.evaluate((el) => {
+      const s = getComputedStyle(el);
+      return { style: s.outlineStyle, width: Number.parseFloat(s.outlineWidth), colour: s.outlineColor };
+    });
+    expect(ring.style).not.toBe("none");
+    expect(ring.width).toBeGreaterThanOrEqual(2);
+    // White: the ring's usual dark blue would hardly show there.
+    expect(ring.colour).toBe("rgb(255, 255, 255)");
+  }
+});
+
+test("in a low window the menu beside the page scrolls, and nothing in it is squeezed", async ({ page }, info) => {
+  test.skip(info.project.name !== "laptop", "laptop only: the menu stands above the page on the others");
+  await createOfficer(page);
+  // What is left of a small laptop's screen once the browser has taken its share and the visitor has zoomed in.
+  await page.setViewportSize({ width: 1366, height: 480 });
+  const header = page.getByRole("banner");
+  const box = async (name: string) => (await header.getByRole("link", { name }).boundingBox())!;
+  const brand = await box("Campus Placement Portal");
+  expect(brand.y).toBeGreaterThanOrEqual(0);
+  expect(brand.y + brand.height, "the app's name ends above the menu").toBeLessThanOrEqual((await box("Overview")).y);
+  await header.getByRole("button", { name: "Log out" }).click();
+  await expect(page).toHaveURL(/\/login$/);
 });
 
 test.describe("on a phone", () => {

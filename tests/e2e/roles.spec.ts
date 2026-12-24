@@ -174,4 +174,5 @@ test("a new display name shows at the top of the page at once", async ({ page })
   await form.getByRole("button", { name: "Save name" }).click();
   await expect(form.getByRole("status")).toHaveText("Name saved.");
   await expect(who).toContainText("Another Officer");
+  await expect(page.getByRole("main")).toContainText(/Hello,\s*Another Officer/);
 });

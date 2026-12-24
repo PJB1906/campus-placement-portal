@@ -102,7 +102,7 @@ test("each visitor gets a separate account", async ({ browser }) => {
 test("a visitor stays logged in after a reload", async ({ page }) => {
   await createOfficer(page);
   await page.reload();
-  await expect(page.getByTestId("logged-in-as")).toContainText("Test Officer");
+  await expect(page.getByTestId("logged-in-as").filter({ visible: true })).toContainText("Test Officer");
 });
 
 test("the server sends visitors who aren't logged in to the right login page, before any page loads", async ({

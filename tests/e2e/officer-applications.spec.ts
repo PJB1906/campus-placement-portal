@@ -37,7 +37,7 @@ test("an officer sees the college's applications and filters them by status", as
   await expect(applicant.getByTestId("application-status")).toHaveText("Shortlisted");
 
   await switchTo(page, "officer");
-  await page.getByRole("link", { name: "Applications" }).click();
+  await page.getByRole("navigation").getByRole("link", { name: "Applications" }).click();
   await expect(page).toHaveURL(/\/officer\/applications$/);
   const list = page.getByRole("region", { name: "Applications at your college" });
   const rows = list.getByRole("listitem");
@@ -81,7 +81,7 @@ test("an officer sees the college's applications and filters them by status", as
 
 test("an officer whose college has no applications is told so", async ({ page }) => {
   await createOfficer(page);
-  await page.getByRole("link", { name: "Applications" }).click();
+  await page.getByRole("navigation").getByRole("link", { name: "Applications" }).click();
   await expect(page.getByRole("region", { name: "Applications at your college" })).toContainText(
     "No applications at your college yet.",
   );
