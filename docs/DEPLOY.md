@@ -7,7 +7,7 @@ Only `main` is deployed (`vercel.json`). Some settings outside the code belong t
 - In Vercel, leave Git Fork Protection on, and set the variables below for **Production** only. Then even a preview that was built by mistake couldn't reach the live database.
 - In GitHub, turn on branch protection for `main` once the repo is public. A private repo on the free plan can't have it, and until then a direct push to `main` would go live without waiting for the checks.
 
-Anonymous sign-ins stay off in Supabase until "Try the demo" asks for a CAPTCHA and a daily job deletes old demos (D15). Until both exist, the public pages can be online, but nobody can start a demo.
+Anonymous sign-ins stay off in Supabase until "Try the demo" asks for a CAPTCHA and a daily job deletes old demos (D15). Until both exist, the public pages can be online, but nobody can start a demo. Email sign-ups are switched off for good. Supabase has them on by default, and the app would accept such an account, so they would be a way around the CAPTCHA.
 
 ## Settings on the host
 
