@@ -111,7 +111,10 @@ jobs:
       - run: npx playwright install --with-deps chromium
       # Local Supabase stack (auth, API, database) in Docker; the e2e tests never use a real project.
       - run: npm run supabase:start
+      # Shorter than the job's own limit. A step that runs out of time counts as failed, so the upload below
+      # still runs; a job that runs out of time is cancelled, which skips it.
       - run: npm run test:e2e
+        timeout-minutes: 20
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: failure()
         with:
