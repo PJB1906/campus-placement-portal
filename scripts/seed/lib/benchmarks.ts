@@ -2,7 +2,7 @@
  * NIRF benchmark figures for real institutes (DECISIONS D3, D9).
  *
  * Every figure carries its source file, checksum, page and table. A figure is marked
- * verified_by "agent" only when a second, independent extraction agrees with it. The owner then
+ * verified_by "extraction" only when a second, independent extraction agrees with it. The owner then
  * spot-checks each source against the PDF; recordSpotCheck() records that result (run only on the
  * owner's explicit word) and may mark figures the owner confirmed as "human". A source may be
  * loaded only when every figure is verified AND a passed owner spot-check exists whose fingerprint
@@ -13,7 +13,7 @@ import { z } from "zod";
 
 export const METRICS = ["graduating", "placed", "median_salary_inr"] as const;
 export type Metric = (typeof METRICS)[number];
-export type VerifiedBy = null | "agent" | "human";
+export type VerifiedBy = null | "extraction" | "human";
 
 export type BenchmarkFigure = {
   institute: string;
@@ -52,8 +52,8 @@ export type VerifierFigure = z.infer<typeof VerifierFigureSchema>;
 const SpotCheckSchema = z.object({
   sha256_of_source: z.string().regex(HEX64),
   passed: z.boolean(),
-  // "agent, delegated by owner": the owner told the agent to do the spot-check (recorded in D9).
-  checked_by: z.enum(["owner", "agent, delegated by owner"]),
+  // "delegated by owner": the owner had the spot-check done by a separate machine check (D9).
+  checked_by: z.enum(["owner", "delegated by owner"]),
   date: z.string().regex(/^\d{4}-\d{2}-\d{2}$/),
   figures_checked: z.number().int().min(5),
   /** Fingerprint of the source's figures at the time of the check; editing them re-blocks the source. */
@@ -61,7 +61,7 @@ const SpotCheckSchema = z.object({
 });
 export type SpotCheck = z.infer<typeof SpotCheckSchema>;
 
-const DELEGATED_NOTE = "confirmed against the PDF by the agent on the owner's instruction";
+const DELEGATED_NOTE = "confirmed against the PDF by a delegated check, on the owner's instruction";
 
 const keyOf = (f: { institute: string; programme: string; year: string; metric: string; nirf_year?: number }) =>
   `${f.institute} | ${f.programme} | ${f.year} | ${f.metric}${f.nirf_year === undefined ? "" : ` | NIRF ${f.nirf_year}`}`;
@@ -88,8 +88,8 @@ function problemsWith(e: Record<string, unknown>, pinned?: PinnedFile[]): string
   }
   if (!Number.isInteger(e.page) || (e.page as number) < 1) p.push("page must be 1 or more");
   if (!str("table_ref")) p.push("table_ref is missing");
-  if (!("verified_by" in e) || ![null, "agent", "human"].includes(e.verified_by as string | null)) {
-    p.push('verified_by must be null, "agent" or "human"');
+  if (!("verified_by" in e) || ![null, "extraction", "human"].includes(e.verified_by as string | null)) {
+    p.push('verified_by must be null, "extraction" or "human"');
   }
   if (!Array.isArray(e.flags)) p.push("flags must be a list");
   if (pinned) {
@@ -153,7 +153,7 @@ export function figuresFingerprint(figures: BenchmarkFigure[]): string {
 }
 
 /**
- * Applies a second, independent extraction. Agreement marks a figure "agent"; any disagreement,
+ * Applies a second, independent extraction. Agreement marks a figure "extraction"; any disagreement,
  * missing value or verifier note leaves it unverified with a "verifier:" flag. A figure the owner
  * already marked "human" keeps that mark, but new verifier notes are still added so they are seen.
  */
@@ -167,7 +167,7 @@ export function compareExtractions(mine: BenchmarkFigure[], theirs: VerifierFigu
     else if (other.value !== f.value) notes = [`verifier: disagrees, found ${other.value}`];
     else notes = other.flags.map((x) => `verifier: ${x}`);
     if (f.verified_by === "human") return { ...f, flags: [...flags, ...notes] };
-    return { ...f, verified_by: notes.length > 0 ? null : "agent", flags: [...flags, ...notes] };
+    return { ...f, verified_by: notes.length > 0 ? null : "extraction", flags: [...flags, ...notes] };
   });
 }
 
@@ -200,8 +200,8 @@ export function recordSpotCheck(
       };
     }
     if (result.confirmFlagged && f.verified_by === null) {
-      // Only the owner's own check makes a figure "human"; a delegated check stays "agent", with a note.
-      if (delegated) return { ...f, verified_by: "agent" as const, flags: [...f.flags, DELEGATED_NOTE] };
+      // Only the owner's own check makes a figure "human"; a delegated check makes it "extraction", with a note.
+      if (delegated) return { ...f, verified_by: "extraction" as const, flags: [...f.flags, DELEGATED_NOTE] };
       return { ...f, verified_by: "human" as const };
     }
     return f;

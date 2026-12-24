@@ -68,9 +68,9 @@ describe("validateBenchmarks", () => {
 describe("compareExtractions", () => {
   const key = { institute: "Example Institute", programme: "UG 4-year", year: "2024-25", metric: "placed" as const };
 
-  it("marks figures that both extractions agree on as verified by agent", () => {
+  it("marks figures that both extractions agree on as verified by extraction", () => {
     const [result] = compareExtractions([figure()], [{ ...key, value: 100, page: 1, flags: [] }]);
-    expect(result).toMatchObject({ verified_by: "agent", flags: [] });
+    expect(result).toMatchObject({ verified_by: "extraction", flags: [] });
   });
 
   it("leaves a disagreement unverified and flags both values", () => {
@@ -111,25 +111,28 @@ describe("loadableFigures (D9 gate)", () => {
   });
 
   it("loads a source only when every figure is verified and the owner's spot-check passed", () => {
-    const figs = [figure({ verified_by: "agent" }), figure({ metric: "graduating", verified_by: "human" })];
+    const figs = [figure({ verified_by: "extraction" }), figure({ metric: "graduating", verified_by: "human" })];
     expect(loadableFigures(figs, [passedFor(figs)]).load).toHaveLength(2);
   });
 
   it("blocks a source with any unverified figure, even if spot-checked", () => {
-    const figs = [figure({ verified_by: "agent" }), figure({ metric: "graduating", verified_by: null })];
+    const figs = [figure({ verified_by: "extraction" }), figure({ metric: "graduating", verified_by: null })];
     const result = loadableFigures(figs, [passedFor(figs)]);
     expect(result.load).toEqual([]);
     expect(result.blocked[0]?.reason).toMatch(/1 figure/);
   });
 
   it("blocks a source without a passed spot-check", () => {
-    const figs = [figure({ verified_by: "agent" })];
+    const figs = [figure({ verified_by: "extraction" })];
     expect(loadableFigures(figs, []).blocked[0]?.reason).toMatch(/spot-check/);
     expect(loadableFigures(figs, [{ ...passedFor(figs), passed: false }]).load).toEqual([]);
   });
 
   it("judges each source separately", () => {
-    const figs = [figure({ verified_by: "agent" }), figure({ sha256_of_source: SHA_B, verified_by: "agent" })];
+    const figs = [
+      figure({ verified_by: "extraction" }),
+      figure({ sha256_of_source: SHA_B, verified_by: "extraction" }),
+    ];
     const result = loadableFigures(figs, [passedFor(figs)]);
     expect(result.load).toHaveLength(1);
     expect(result.blocked.map((b) => b.sha256_of_source)).toEqual([SHA_B]);

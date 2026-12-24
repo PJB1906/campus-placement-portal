@@ -11,19 +11,21 @@ import { applyMigration } from "./lib/migrate-safe-core";
 import { loadMigrations } from "./lib/migrations";
 
 /**
- * One made-up institute and one made-up dataset cohort. Neither exists, so no real college carries an
+ * Two made-up institutes and one made-up dataset cohort. None of them exists, so no real college carries an
  * invented number. The ids are fixed, so running this again adds nothing.
  */
 async function addMadeUpBenchmarks(client: Client): Promise<void> {
   const institute = "0e2e0000-0000-4000-8000-000000000001";
   const cohort = "0e2e0000-0000-4000-8000-000000000002";
+  const unchecked = "0e2e0000-0000-4000-8000-000000000003";
   const source = "https://example.test/nirf/2026.pdf";
   await client.query(
     `insert into college (id, name, city, kind, source_url)
      values ($1, 'Example Institute of Testing', 'Testville', 'BENCHMARK', $3),
-            ($2, 'Example dataset (made up)', 'Not stated', 'DATASET_COHORT', $3)
+            ($2, 'Example dataset (made up)', 'Not stated', 'DATASET_COHORT', $3),
+            ($4, 'Example College of Drafts', 'Testville', 'BENCHMARK', $3)
      on conflict do nothing`,
-    [institute, cohort, source],
+    [institute, cohort, source, unchecked],
   );
   await client.query(
     `insert into benchmark_figure (college_id, programme, year, metric, value, nirf_year, source_url,
@@ -33,6 +35,15 @@ async function addMadeUpBenchmarks(client: Client): Promise<void> {
      from (values ('GRADUATING', 400), ('PLACED', 300), ('MEDIAN_SALARY_INR', 1200000)) as f (metric, value)
      on conflict do nothing`,
     [institute, source],
+  );
+  // One figure that no person has checked, which the page must say.
+  await client.query(
+    `insert into benchmark_figure (college_id, programme, year, metric, value, nirf_year, source_url,
+                                   source_sha256, page, table_ref, verified_by)
+     values ($1, 'PG 2-year', '2023-24', 'PLACED', 90, 2026, $2, repeat('0', 64), 4, 'PG 2-year: placement table',
+             'extraction')
+     on conflict do nothing`,
+    [unchecked, source],
   );
   await client.query(
     `insert into cohort_record (college_id, source_row_no, gender, ssc_percent, ssc_board, hsc_percent, hsc_board,

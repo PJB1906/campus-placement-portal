@@ -1,5 +1,5 @@
 // The public Benchmarks page (PR 6.3), against the local Supabase stack. The e2e database holds one
-// made-up institute and one made-up cohort (scripts/e2e-db.ts), so this checks the page is public,
+// made-up institute that a person checked, one that nobody has, and one made-up cohort (scripts/e2e-db.ts), so this checks the page is public,
 // explains how figures are checked, and shows each figure with a link to its source that says it opens
 // in a new tab. How figures are grouped is covered by tests/integration/benchmarks-view.test.ts.
 import { expect, test } from "@playwright/test";
@@ -24,6 +24,14 @@ test("anyone can open the Benchmarks page from the home page, without signing in
   await expect(institute).toContainText("page 3, UG 4-year: placement table");
   // Every figure of this made-up institute is marked as checked by a person, so the page says so.
   await expect(institute).toContainText("Also checked against the sources by a person.");
+  // The other one's only figure comes from the extractions alone, and the page says that too.
+  const unchecked = page
+    .getByRole("region", { name: "NIRF placement figures" })
+    .locator("div")
+    .filter({ has: page.getByRole("heading", { level: 3, name: "Example College of Drafts" }) });
+  await expect(unchecked).toContainText("Not yet checked against the sources by a person.");
+  await expect(unchecked).not.toContainText("Also checked");
+  await expect(unchecked).toContainText("Graduating: not published · Placed: 90 · Median salary: not published");
 
   // The page shows a single cohort, and the made-up one is the only one in the e2e database.
   const cohort = page.getByRole("region", { name: "Anonymised dataset cohort" });

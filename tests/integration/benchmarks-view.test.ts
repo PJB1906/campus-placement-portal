@@ -15,7 +15,7 @@ let prisma: PrismaClient;
 
 const SOURCE = "https://example.test/nirf/2026.pdf";
 
-async function institute(name: string, verifiedBy = "agent"): Promise<string> {
+async function institute(name: string, verifiedBy = "extraction"): Promise<string> {
   const college = await prisma.college.create({
     data: { name, city: "Testville", kind: "BENCHMARK", sourceUrl: SOURCE },
   });
@@ -88,7 +88,7 @@ describe("listBenchmarks", () => {
         sourceSha256: "0".repeat(64),
         page: 1,
         tableRef: "made up",
-        verifiedBy: "agent",
+        verifiedBy: "extraction",
       },
     });
 
@@ -127,7 +127,7 @@ describe("checked by a person", () => {
     const mixed = await institute("Mixed Example Institute", "human");
     await prisma.benchmarkFigure.updateMany({
       where: { collegeId: mixed, year: "2022-23" },
-      data: { verifiedBy: "agent" },
+      data: { verifiedBy: "extraction" },
     });
     const list = await listBenchmarks(prisma);
     expect(list.find((i) => i.institute === "Mixed Example Institute")?.checkedByPerson).toBe(false);

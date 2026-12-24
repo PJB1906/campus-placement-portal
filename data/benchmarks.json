@@ -11,7 +11,7 @@
     "sha256_of_source": "2ff699c6b1491a8b8e3fa31786e1105000bd8406c146c00bdd9b51ab81e93e1c",
     "page": 1,
     "table_ref": "UG [4 Years Program(s)]: Placement & higher studies for previous 3 years",
-    "verified_by": "agent",
+    "verified_by": "extraction",
     "flags": []
   },
   {
@@ -26,7 +26,7 @@
     "sha256_of_source": "2ff699c6b1491a8b8e3fa31786e1105000bd8406c146c00bdd9b51ab81e93e1c",
     "page": 1,
     "table_ref": "UG [4 Years Program(s)]: Placement & higher studies for previous 3 years",
-    "verified_by": "agent",
+    "verified_by": "extraction",
     "flags": []
   },
   {
@@ -41,7 +41,7 @@
     "sha256_of_source": "2ff699c6b1491a8b8e3fa31786e1105000bd8406c146c00bdd9b51ab81e93e1c",
     "page": 1,
     "table_ref": "UG [4 Years Program(s)]: Placement & higher studies for previous 3 years",
-    "verified_by": "agent",
+    "verified_by": "extraction",
     "flags": []
   },
   {
@@ -56,7 +56,7 @@
     "sha256_of_source": "2ff699c6b1491a8b8e3fa31786e1105000bd8406c146c00bdd9b51ab81e93e1c",
     "page": 1,
     "table_ref": "UG [4 Years Program(s)]: Placement & higher studies for previous 3 years",
-    "verified_by": "agent",
+    "verified_by": "extraction",
     "flags": []
   },
   {
@@ -71,7 +71,7 @@
     "sha256_of_source": "2ff699c6b1491a8b8e3fa31786e1105000bd8406c146c00bdd9b51ab81e93e1c",
     "page": 1,
     "table_ref": "UG [4 Years Program(s)]: Placement & higher studies for previous 3 years",
-    "verified_by": "agent",
+    "verified_by": "extraction",
     "flags": []
   },
   {
@@ -86,7 +86,7 @@
     "sha256_of_source": "2ff699c6b1491a8b8e3fa31786e1105000bd8406c146c00bdd9b51ab81e93e1c",
     "page": 1,
     "table_ref": "UG [4 Years Program(s)]: Placement & higher studies for previous 3 years",
-    "verified_by": "agent",
+    "verified_by": "extraction",
     "flags": []
   },
   {
@@ -101,7 +101,7 @@
     "sha256_of_source": "2ff699c6b1491a8b8e3fa31786e1105000bd8406c146c00bdd9b51ab81e93e1c",
     "page": 1,
     "table_ref": "UG [4 Years Program(s)]: Placement & higher studies for previous 3 years",
-    "verified_by": "agent",
+    "verified_by": "extraction",
     "flags": []
   },
   {
@@ -116,7 +116,7 @@
     "sha256_of_source": "2ff699c6b1491a8b8e3fa31786e1105000bd8406c146c00bdd9b51ab81e93e1c",
     "page": 1,
     "table_ref": "UG [4 Years Program(s)]: Placement & higher studies for previous 3 years",
-    "verified_by": "agent",
+    "verified_by": "extraction",
     "flags": []
   },
   {
@@ -131,7 +131,7 @@
     "sha256_of_source": "2ff699c6b1491a8b8e3fa31786e1105000bd8406c146c00bdd9b51ab81e93e1c",
     "page": 1,
     "table_ref": "UG [4 Years Program(s)]: Placement & higher studies for previous 3 years",
-    "verified_by": "agent",
+    "verified_by": "extraction",
     "flags": []
   },
   {
@@ -146,7 +146,7 @@
     "sha256_of_source": "2ff699c6b1491a8b8e3fa31786e1105000bd8406c146c00bdd9b51ab81e93e1c",
     "page": 2,
     "table_ref": "PG [2 Years Program(s)]: Placement & higher studies for previous 3 years",
-    "verified_by": "agent",
+    "verified_by": "extraction",
     "flags": []
   },
   {
@@ -161,7 +161,7 @@
     "sha256_of_source": "2ff699c6b1491a8b8e3fa31786e1105000bd8406c146c00bdd9b51ab81e93e1c",
     "page": 2,
     "table_ref": "PG [2 Years Program(s)]: Placement & higher studies for previous 3 years",
-    "verified_by": "agent",
+    "verified_by": "extraction",
     "flags": []
   },
   {
@@ -176,10 +176,10 @@
     "sha256_of_source": "2ff699c6b1491a8b8e3fa31786e1105000bd8406c146c00bdd9b51ab81e93e1c",
     "page": 2,
     "table_ref": "PG [2 Years Program(s)]: Placement & higher studies for previous 3 years",
-    "verified_by": "agent",
+    "verified_by": "extraction",
     "flags": [
       "verifier: Words in brackets contain a typo ('Fifteem lakhs'); digits and intended words (fifteen lakhs) agree, so not a value disagreement",
-      "confirmed against the PDF by the agent on the owner's instruction"
+      "confirmed against the PDF by a delegated check, on the owner's instruction"
     ]
   },
   {
@@ -194,7 +194,7 @@
     "sha256_of_source": "2ff699c6b1491a8b8e3fa31786e1105000bd8406c146c00bdd9b51ab81e93e1c",
     "page": 2,
     "table_ref": "PG [2 Years Program(s)]: Placement & higher studies for previous 3 years",
-    "verified_by": "agent",
+    "verified_by": "extraction",
     "flags": []
   },
   {
@@ -209,7 +209,7 @@
     "sha256_of_source": "2ff699c6b1491a8b8e3fa31786e1105000bd8406c146c00bdd9b51ab81e93e1c",
     "page": 2,
     "table_ref": "PG [2 Years Program(s)]: Placement & higher studies for previous 3 years",
-    "verified_by": "agent",
+    "verified_by": "extraction",
     "flags": []
   },
   {
@@ -224,7 +224,7 @@
     "sha256_of_source": "2ff699c6b1491a8b8e3fa31786e1105000bd8406c146c00bdd9b51ab81e93e1c",
     "page": 2,
     "table_ref": "PG [2 Years Program(s)]: Placement & higher studies for previous 3 years",
-    "verified_by": "agent",
+    "verified_by": "extraction",
     "flags": []
   },
   {
@@ -239,7 +239,7 @@
     "sha256_of_source": "2ff699c6b1491a8b8e3fa31786e1105000bd8406c146c00bdd9b51ab81e93e1c",
     "page": 2,
     "table_ref": "PG [2 Years Program(s)]: Placement & higher studies for previous 3 years",
-    "verified_by": "agent",
+    "verified_by": "extraction",
     "flags": []
   },
   {
@@ -254,7 +254,7 @@
     "sha256_of_source": "2ff699c6b1491a8b8e3fa31786e1105000bd8406c146c00bdd9b51ab81e93e1c",
     "page": 2,
     "table_ref": "PG [2 Years Program(s)]: Placement & higher studies for previous 3 years",
-    "verified_by": "agent",
+    "verified_by": "extraction",
     "flags": []
   },
   {
@@ -269,7 +269,7 @@
     "sha256_of_source": "2ff699c6b1491a8b8e3fa31786e1105000bd8406c146c00bdd9b51ab81e93e1c",
     "page": 2,
     "table_ref": "PG [2 Years Program(s)]: Placement & higher studies for previous 3 years",
-    "verified_by": "agent",
+    "verified_by": "extraction",
     "flags": []
   },
   {
@@ -284,7 +284,7 @@
     "sha256_of_source": "d107c7620d29458493c19bdb3431d2f0bfe9d973176842d4b310ac52d1c6a4f5",
     "page": 1,
     "table_ref": "PG [2 Years Program(s)]: Placement & higher studies for previous 3 years",
-    "verified_by": "agent",
+    "verified_by": "extraction",
     "flags": []
   },
   {
@@ -299,7 +299,7 @@
     "sha256_of_source": "d107c7620d29458493c19bdb3431d2f0bfe9d973176842d4b310ac52d1c6a4f5",
     "page": 1,
     "table_ref": "PG [2 Years Program(s)]: Placement & higher studies for previous 3 years",
-    "verified_by": "agent",
+    "verified_by": "extraction",
     "flags": []
   },
   {
@@ -314,7 +314,7 @@
     "sha256_of_source": "d107c7620d29458493c19bdb3431d2f0bfe9d973176842d4b310ac52d1c6a4f5",
     "page": 1,
     "table_ref": "PG [2 Years Program(s)]: Placement & higher studies for previous 3 years",
-    "verified_by": "agent",
+    "verified_by": "extraction",
     "flags": []
   },
   {
@@ -329,7 +329,7 @@
     "sha256_of_source": "d107c7620d29458493c19bdb3431d2f0bfe9d973176842d4b310ac52d1c6a4f5",
     "page": 1,
     "table_ref": "PG [2 Years Program(s)]: Placement & higher studies for previous 3 years",
-    "verified_by": "agent",
+    "verified_by": "extraction",
     "flags": []
   },
   {
@@ -344,7 +344,7 @@
     "sha256_of_source": "d107c7620d29458493c19bdb3431d2f0bfe9d973176842d4b310ac52d1c6a4f5",
     "page": 1,
     "table_ref": "PG [2 Years Program(s)]: Placement & higher studies for previous 3 years",
-    "verified_by": "agent",
+    "verified_by": "extraction",
     "flags": []
   },
   {
@@ -359,7 +359,7 @@
     "sha256_of_source": "d107c7620d29458493c19bdb3431d2f0bfe9d973176842d4b310ac52d1c6a4f5",
     "page": 1,
     "table_ref": "PG [2 Years Program(s)]: Placement & higher studies for previous 3 years",
-    "verified_by": "agent",
+    "verified_by": "extraction",
     "flags": []
   },
   {
@@ -374,7 +374,7 @@
     "sha256_of_source": "d107c7620d29458493c19bdb3431d2f0bfe9d973176842d4b310ac52d1c6a4f5",
     "page": 1,
     "table_ref": "PG [2 Years Program(s)]: Placement & higher studies for previous 3 years",
-    "verified_by": "agent",
+    "verified_by": "extraction",
     "flags": []
   },
   {
@@ -389,7 +389,7 @@
     "sha256_of_source": "d107c7620d29458493c19bdb3431d2f0bfe9d973176842d4b310ac52d1c6a4f5",
     "page": 1,
     "table_ref": "PG [2 Years Program(s)]: Placement & higher studies for previous 3 years",
-    "verified_by": "agent",
+    "verified_by": "extraction",
     "flags": []
   },
   {
@@ -404,7 +404,7 @@
     "sha256_of_source": "d107c7620d29458493c19bdb3431d2f0bfe9d973176842d4b310ac52d1c6a4f5",
     "page": 1,
     "table_ref": "PG [2 Years Program(s)]: Placement & higher studies for previous 3 years",
-    "verified_by": "agent",
+    "verified_by": "extraction",
     "flags": []
   },
   {
@@ -419,7 +419,7 @@
     "sha256_of_source": "40dde8d09562b4a07a1cc7d0fac2bcf3bb19bf1f8d0e3667a2addde956dcfab4",
     "page": 1,
     "table_ref": "UG [4 Years Program(s)]: Placement & higher studies for previous 3 years",
-    "verified_by": "agent",
+    "verified_by": "extraction",
     "flags": []
   },
   {
@@ -434,7 +434,7 @@
     "sha256_of_source": "40dde8d09562b4a07a1cc7d0fac2bcf3bb19bf1f8d0e3667a2addde956dcfab4",
     "page": 1,
     "table_ref": "UG [4 Years Program(s)]: Placement & higher studies for previous 3 years",
-    "verified_by": "agent",
+    "verified_by": "extraction",
     "flags": []
   },
   {
@@ -449,7 +449,7 @@
     "sha256_of_source": "40dde8d09562b4a07a1cc7d0fac2bcf3bb19bf1f8d0e3667a2addde956dcfab4",
     "page": 1,
     "table_ref": "UG [4 Years Program(s)]: Placement & higher studies for previous 3 years",
-    "verified_by": "agent",
+    "verified_by": "extraction",
     "flags": []
   },
   {
@@ -464,7 +464,7 @@
     "sha256_of_source": "40dde8d09562b4a07a1cc7d0fac2bcf3bb19bf1f8d0e3667a2addde956dcfab4",
     "page": 1,
     "table_ref": "UG [4 Years Program(s)]: Placement & higher studies for previous 3 years",
-    "verified_by": "agent",
+    "verified_by": "extraction",
     "flags": []
   },
   {
@@ -479,7 +479,7 @@
     "sha256_of_source": "40dde8d09562b4a07a1cc7d0fac2bcf3bb19bf1f8d0e3667a2addde956dcfab4",
     "page": 1,
     "table_ref": "UG [4 Years Program(s)]: Placement & higher studies for previous 3 years",
-    "verified_by": "agent",
+    "verified_by": "extraction",
     "flags": []
   },
   {
@@ -494,7 +494,7 @@
     "sha256_of_source": "40dde8d09562b4a07a1cc7d0fac2bcf3bb19bf1f8d0e3667a2addde956dcfab4",
     "page": 1,
     "table_ref": "UG [4 Years Program(s)]: Placement & higher studies for previous 3 years",
-    "verified_by": "agent",
+    "verified_by": "extraction",
     "flags": []
   },
   {
@@ -509,7 +509,7 @@
     "sha256_of_source": "40dde8d09562b4a07a1cc7d0fac2bcf3bb19bf1f8d0e3667a2addde956dcfab4",
     "page": 1,
     "table_ref": "UG [4 Years Program(s)]: Placement & higher studies for previous 3 years",
-    "verified_by": "agent",
+    "verified_by": "extraction",
     "flags": []
   },
   {
@@ -524,7 +524,7 @@
     "sha256_of_source": "40dde8d09562b4a07a1cc7d0fac2bcf3bb19bf1f8d0e3667a2addde956dcfab4",
     "page": 1,
     "table_ref": "UG [4 Years Program(s)]: Placement & higher studies for previous 3 years",
-    "verified_by": "agent",
+    "verified_by": "extraction",
     "flags": []
   },
   {
@@ -539,7 +539,7 @@
     "sha256_of_source": "40dde8d09562b4a07a1cc7d0fac2bcf3bb19bf1f8d0e3667a2addde956dcfab4",
     "page": 1,
     "table_ref": "UG [4 Years Program(s)]: Placement & higher studies for previous 3 years",
-    "verified_by": "agent",
+    "verified_by": "extraction",
     "flags": []
   },
   {
@@ -554,7 +554,7 @@
     "sha256_of_source": "40dde8d09562b4a07a1cc7d0fac2bcf3bb19bf1f8d0e3667a2addde956dcfab4",
     "page": 1,
     "table_ref": "PG [2 Years Program(s)]: Placement & higher studies for previous 3 years",
-    "verified_by": "agent",
+    "verified_by": "extraction",
     "flags": []
   },
   {
@@ -569,7 +569,7 @@
     "sha256_of_source": "40dde8d09562b4a07a1cc7d0fac2bcf3bb19bf1f8d0e3667a2addde956dcfab4",
     "page": 1,
     "table_ref": "PG [2 Years Program(s)]: Placement & higher studies for previous 3 years",
-    "verified_by": "agent",
+    "verified_by": "extraction",
     "flags": []
   },
   {
@@ -584,7 +584,7 @@
     "sha256_of_source": "40dde8d09562b4a07a1cc7d0fac2bcf3bb19bf1f8d0e3667a2addde956dcfab4",
     "page": 1,
     "table_ref": "PG [2 Years Program(s)]: Placement & higher studies for previous 3 years",
-    "verified_by": "agent",
+    "verified_by": "extraction",
     "flags": []
   },
   {
@@ -599,7 +599,7 @@
     "sha256_of_source": "40dde8d09562b4a07a1cc7d0fac2bcf3bb19bf1f8d0e3667a2addde956dcfab4",
     "page": 1,
     "table_ref": "PG [2 Years Program(s)]: Placement & higher studies for previous 3 years",
-    "verified_by": "agent",
+    "verified_by": "extraction",
     "flags": []
   },
   {
@@ -614,7 +614,7 @@
     "sha256_of_source": "40dde8d09562b4a07a1cc7d0fac2bcf3bb19bf1f8d0e3667a2addde956dcfab4",
     "page": 1,
     "table_ref": "PG [2 Years Program(s)]: Placement & higher studies for previous 3 years",
-    "verified_by": "agent",
+    "verified_by": "extraction",
     "flags": []
   },
   {
@@ -629,7 +629,7 @@
     "sha256_of_source": "40dde8d09562b4a07a1cc7d0fac2bcf3bb19bf1f8d0e3667a2addde956dcfab4",
     "page": 1,
     "table_ref": "PG [2 Years Program(s)]: Placement & higher studies for previous 3 years",
-    "verified_by": "agent",
+    "verified_by": "extraction",
     "flags": []
   },
   {
@@ -644,10 +644,10 @@
     "sha256_of_source": "40dde8d09562b4a07a1cc7d0fac2bcf3bb19bf1f8d0e3667a2addde956dcfab4",
     "page": 2,
     "table_ref": "PG [2 Years Program(s)]: Placement & higher studies for previous 3 years",
-    "verified_by": "agent",
+    "verified_by": "extraction",
     "flags": [
       "verifier: Table header and first two rows are on page 1; this row continues at the top of page 2 without a repeated header",
-      "confirmed against the PDF by the agent on the owner's instruction"
+      "confirmed against the PDF by a delegated check, on the owner's instruction"
     ]
   },
   {
@@ -662,10 +662,10 @@
     "sha256_of_source": "40dde8d09562b4a07a1cc7d0fac2bcf3bb19bf1f8d0e3667a2addde956dcfab4",
     "page": 2,
     "table_ref": "PG [2 Years Program(s)]: Placement & higher studies for previous 3 years",
-    "verified_by": "agent",
+    "verified_by": "extraction",
     "flags": [
       "verifier: Table header and first two rows are on page 1; this row continues at the top of page 2 without a repeated header",
-      "confirmed against the PDF by the agent on the owner's instruction"
+      "confirmed against the PDF by a delegated check, on the owner's instruction"
     ]
   },
   {
@@ -680,10 +680,10 @@
     "sha256_of_source": "40dde8d09562b4a07a1cc7d0fac2bcf3bb19bf1f8d0e3667a2addde956dcfab4",
     "page": 2,
     "table_ref": "PG [2 Years Program(s)]: Placement & higher studies for previous 3 years",
-    "verified_by": "agent",
+    "verified_by": "extraction",
     "flags": [
       "verifier: Table header and first two rows are on page 1; this row continues at the top of page 2 without a repeated header",
-      "confirmed against the PDF by the agent on the owner's instruction"
+      "confirmed against the PDF by a delegated check, on the owner's instruction"
     ]
   }
 ]
