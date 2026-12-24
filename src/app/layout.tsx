@@ -4,18 +4,21 @@ import { Suspense } from "react";
 import "./globals.css";
 import { Messages } from "@/components/messages";
 import { SkipLink } from "@/components/skip-link";
+import { SITE_ABOUT, SITE_NAME, SITE_URL } from "@/lib/site";
 import { THEME_SCRIPT } from "@/lib/theme";
 import { UsageBeacon } from "./usage-beacon";
 
 // Next downloads the font when the app is built and serves it itself, so visitors never contact Google.
 const inter = Inter({ subsets: ["latin"], variable: "--font-inter" });
 
-const SITE = "Campus Placement Portal";
-
 export const metadata: Metadata = {
+  metadataBase: new URL(SITE_URL),
   // A page that sets its own title becomes "Reports | Campus Placement Portal".
-  title: { default: SITE, template: `%s | ${SITE}` },
-  description: "Portfolio demo of a campus placement portal. No real users.",
+  title: { default: SITE_NAME, template: `%s | ${SITE_NAME}` },
+  description: SITE_ABOUT,
+  // What a chat or a social network shows for a link to the site, beside the picture (opengraph-image.png).
+  openGraph: { type: "website", siteName: SITE_NAME, locale: "en_IN" },
+  twitter: { card: "summary_large_image" },
 };
 
 /**
