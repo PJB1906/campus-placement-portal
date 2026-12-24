@@ -60,7 +60,7 @@ const shows =
 
 /** Asks for each page once, then runs every check. `figures` is how many benchmark figures the live database holds. */
 export async function checkLive(site: string, figures: number, get: typeof fetch = fetch): Promise<CheckResult[]> {
-  const paths = ["/", "/benchmarks", "/no-such-page", ...CLOSED_PAGES];
+  const paths = ["/", "/benchmarks", "/no-such-page", "/cron/cleanup", ...CLOSED_PAGES];
   const overHttp = site.startsWith("https:") ? ask(`${site.replace("https:", "http:")}/`, get) : null;
   const answers = new Map(await Promise.all(paths.map(async (path) => [path, await ask(site + path, get)] as const)));
 
@@ -82,6 +82,9 @@ export async function checkLive(site: string, figures: number, get: typeof fetch
       return shown === figures ? null : `shows ${shown} figures, not ${figures}`;
     }),
     check("unknown page", answers.get("/no-such-page")!, shows(404, "Page not found")),
+    check("cleanup needs its secret", answers.get("/cron/cleanup")!, ({ status }) =>
+      status === 401 ? null : `answered ${status} to a call without the secret, not 401`,
+    ),
     ...CLOSED_PAGES.map((path) =>
       check(`${path} is closed`, answers.get(path)!, (answer) => {
         if (answer.status !== 307) return `answered ${answer.status} instead of sending visitors home`;

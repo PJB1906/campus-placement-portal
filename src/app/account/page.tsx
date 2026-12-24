@@ -29,7 +29,7 @@ async function AccountDetails() {
     <>
       <p>
         {viewer.isAnonymous
-          ? "You are using a private, anonymous demo account. Nothing you enter is shared with other visitors."
+          ? "You are using a private, anonymous demo account. Nothing you enter is shared with other visitors. The account and everything in it are deleted 30 days after you started it."
           : "You are signed in."}
       </p>
       <p className="text-sm text-zinc-600 dark:text-zinc-400">

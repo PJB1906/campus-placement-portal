@@ -197,6 +197,32 @@ describe("deleteOldDemos", () => {
     }
     expect(await counts()).toEqual(before);
   });
+
+  it("stops, instead of deleting every demo, when the accounts are hidden from it", async () => {
+    const v = await fullDemo();
+    await account(v.STUDENT.authUserId, daysAgo(1));
+    const before = await counts();
+    // Row security with no policy hides every row from an ordinary role, so each demo would look abandoned.
+    const role = `cleanup_test_${process.pid}`;
+    await db.client.query(`
+      alter table auth.users enable row level security;
+      create role ${role} login password 'made-up';
+      grant usage on schema auth, public to ${role};
+      grant all on all tables in schema auth, public to ${role}`);
+    const url = new URL(db.url);
+    url.username = role;
+    url.password = "made-up";
+    const limited = createPrismaClient(url.href);
+    try {
+      await expect(deleteOldDemos(limited, NOW)).rejects.toThrow(/row-level security policy for table "users"/);
+    } finally {
+      await limited.$disconnect();
+      await db.client.query(
+        `alter table auth.users disable row level security; drop owned by ${role}; drop role ${role}`,
+      );
+    }
+    expect(await counts()).toEqual(before);
+  });
 });
 
 describe("the daily call", () => {
