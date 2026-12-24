@@ -120,6 +120,17 @@ test("a role cookie for a role the visitor doesn't hold gets them nowhere", asyn
   await expect(page.getByRole("heading", { level: 1, name: "Student overview" })).toHaveCount(0);
 });
 
+test("a role cookie left behind by a deleted demo doesn't count as being logged in", async ({ page, context }) => {
+  await page.goto("/login");
+  await context.addCookies([
+    { name: "demo_role", value: "OFFICER", domain: new URL(page.url()).hostname, path: "/", httpOnly: true },
+  ]);
+  await page.reload();
+  const officer = page.getByRole("region", { name: "Placement officer" });
+  await expect(officer).toContainText("Start here");
+  await expect(officer).not.toContainText("You are logged in");
+});
+
 test("visitors never see each other's colleges", async ({ browser }) => {
   const first = await browser.newContext();
   const a = await first.newPage();

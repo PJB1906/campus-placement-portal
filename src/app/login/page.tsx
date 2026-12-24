@@ -37,7 +37,9 @@ export default function LoginPage() {
 async function Roles() {
   const viewer = await getViewer();
   const personas = viewer ? await listPersonas(getPrisma(), viewer.authUserId) : [];
-  const active = await claimedRole();
+  // The cookie only claims a role, and it stays behind when a demo is deleted.
+  const claimed = await claimedRole();
+  const active = personas.some((p) => p.role === claimed) ? claimed : null;
   // The role to set up next stands out, and says why. The roles a visitor has are equal choices.
   const next = ROLE_ORDER.find((role) => !personas.some((p) => p.role === role));
   const mark = (role: Role) => {
