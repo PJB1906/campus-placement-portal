@@ -22,9 +22,9 @@ const STEPS: { role: Role; title: string; text: string }[] = [
 export default function Home() {
   return (
     <SitePage>
-      <div className="grid items-center gap-10 lg:grid-cols-2">
+      <div className="grid items-center gap-10 rounded-2xl border border-border bg-linear-to-r from-band to-band-warm p-5 sm:p-10 lg:grid-cols-2">
         <div className="flex flex-col items-start gap-5">
-          <h1 className="text-3xl sm:text-5xl">Campus Placement Portal</h1>
+          <h1 className="text-3xl tracking-tight sm:text-5xl">Campus Placement Portal</h1>
           <p className="max-w-prose text-lg">
             From a posted job to an accepted offer, in one place for students, placement officers and recruiters.
           </p>
@@ -37,7 +37,7 @@ export default function Home() {
               See real placement figures
             </Link>
           </div>
-          <p className="max-w-prose text-muted">
+          <p className="max-w-prose text-sm">
             Portfolio demo. No real users. Each visitor&apos;s demo is private, and deleted after 30 days.
           </p>
           <NeedsJavaScript />
@@ -45,26 +45,39 @@ export default function Home() {
         <Example />
       </div>
 
-      <Section title="How a placement works" intro="Six moves, each by one role. In the demo you make all of them.">
+      <Section
+        title="How a placement works"
+        icon="checklist"
+        intro="Six moves, each by one role. In the demo you make all of them."
+      >
         <ol className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
           {STEPS.map((step, i) => (
-            <li key={step.title} className={`${CARD} flex flex-col gap-2 p-5`}>
-              <p className="flex items-center gap-2 text-sm font-medium text-primary-strong">
-                <Icon name={ROLE_ICON[step.role]} />
-                {i + 1}. {ROLE_TITLE[step.role]}
-              </p>
-              <h3 className="text-lg">{step.title}</h3>
-              <p className="text-muted">{step.text}</p>
+            <li key={step.title} className={`${CARD} flex items-start gap-4 p-5`}>
+              <span className="flex size-12 shrink-0 items-center justify-center rounded-xl bg-primary-soft text-primary-strong">
+                <Icon name={ROLE_ICON[step.role]} className="size-6" />
+              </span>
+              <div className="min-w-0">
+                <p className="text-sm font-medium text-primary-strong">
+                  {i + 1}. {ROLE_TITLE[step.role]}
+                </p>
+                <h3 className="text-lg">{step.title}</h3>
+                <p className="text-muted">{step.text}</p>
+              </div>
             </li>
           ))}
         </ol>
       </Section>
 
-      <Section title="A login for each role">
+      <Section title="A login for each role" icon="user">
         <ul className="grid gap-4 lg:grid-cols-3">
           {ROLE_ORDER.map((role) => (
             <li key={role} className={`${CARD} flex flex-col items-start gap-3 p-5`}>
-              <h3 className="text-lg">{ROLE_TITLE[role]}</h3>
+              <h3 className="flex items-center gap-3 text-lg">
+                <span className="flex size-12 shrink-0 items-center justify-center rounded-xl bg-primary-soft text-primary-strong">
+                  <Icon name={ROLE_ICON[role]} className="size-6" />
+                </span>
+                {ROLE_TITLE[role]}
+              </h3>
               <p className="flex-1 text-muted">{ROLE_ABOUT[role]}</p>
               <Link href={ROLE_LOGIN[role]} className={BUTTON.secondary}>
                 Log in as {ROLE_LABEL[role]}
@@ -82,7 +95,7 @@ function Example() {
   return (
     <div aria-hidden="true" className={`${CARD} flex flex-col gap-5 p-5 sm:p-6`}>
       <div>
-        <p className="font-heading text-lg font-semibold">Graduate Engineer</p>
+        <p className="text-lg font-semibold">Graduate Engineer</p>
         <p className="text-sm text-muted">Example Labs · Pune · ₹7,50,000 a year</p>
       </div>
       <StageTrack

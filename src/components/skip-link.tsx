@@ -1,5 +1,8 @@
 "use client";
-/** The first stop for a keyboard: jumps over the menu, straight to the page's own content. */
+/**
+ * The first stop for a keyboard: jumps over the menu, straight to the page's own content. It lies on the brand's
+ * colour, so its focus ring is white.
+ */
 import type { MouseEvent } from "react";
 
 export function SkipLink() {
@@ -14,7 +17,7 @@ export function SkipLink() {
     <a
       href="#content"
       onClick={skip}
-      className="sr-only rounded-lg bg-primary font-semibold text-on-primary focus:not-sr-only focus:fixed focus:top-3 focus:left-3 focus:z-10 focus:px-4 focus:py-2"
+      className="sr-only rounded-lg bg-card font-semibold text-primary-strong [--ring:var(--on-brand)] focus:not-sr-only focus:fixed focus:top-3 focus:left-3 focus:z-10 focus:px-4 focus:py-2"
     >
       Skip to main content
     </a>

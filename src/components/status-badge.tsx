@@ -52,8 +52,15 @@ function Badge({ look, label, testId }: { look: Look; label: string; testId?: st
   );
 }
 
-export function ApplicationBadge({ status }: { status: ApplicationStatus }) {
-  return <Badge look={APPLICATION[status]} label={APPLICATION_STATUS_LABEL[status]} testId="application-status" />;
+export function ApplicationBadge({
+  status,
+  testId = "application-status",
+}: {
+  status: ApplicationStatus;
+  /** Another name where a page shows a status that another page is about: Next can keep both in the document. */
+  testId?: string;
+}) {
+  return <Badge look={APPLICATION[status]} label={APPLICATION_STATUS_LABEL[status]} testId={testId} />;
 }
 
 export function DriveBadge({ status }: { status: DriveStatus }) {

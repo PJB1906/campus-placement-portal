@@ -1,56 +1,142 @@
 /** The parts every page is built from: its title, its sections, and what they show while loading or empty. */
 import type { ReactNode } from "react";
+import { Books } from "@/components/books";
 import { Icon, type IconName } from "@/components/icons";
 
 export const CARD = "rounded-xl border border-border bg-card";
 
+/** The title of a page outside the role areas. */
 export function PageHeader({ title, children }: { title: string; children?: ReactNode }) {
   return (
     <div className="flex flex-col gap-2">
-      <h1 className="text-2xl sm:text-3xl">{title}</h1>
+      <h1 className="text-2xl tracking-tight sm:text-3xl">{title}</h1>
       {children && <p className="max-w-prose text-muted">{children}</p>}
     </div>
   );
 }
 
 /**
- * A titled part of a page. It is named by `aria-label` and not by its heading's id: Next keeps recent pages in the
- * document, hidden, and two pages with the same id would name each other's sections.
+ * The title of a page in a role's area, and a line about the page below it. On a wide screen the title stands in a
+ * bar across the top, over all three columns of the area (AreaShell). The space at its end is for the visitor's name.
  */
-export function Section({
-  title,
-  intro,
-  action,
-  children,
-}: {
+export function AreaHeader({ title, children }: { title: string; children?: ReactNode }) {
+  return (
+    <>
+      <div className="col-span-full! grid grid-cols-subgrid lg:border-b lg:border-border lg:bg-card">
+        <h1 className="col-start-2 text-2xl tracking-tight lg:flex lg:min-h-16 lg:items-center lg:py-3 lg:pr-72 lg:text-xl">
+          {title}
+        </h1>
+      </div>
+      {children && <p className="max-w-prose text-muted max-lg:-mt-4">{children}</p>}
+    </>
+  );
+}
+
+type Titled = {
   title: string;
-  intro?: ReactNode;
-  /** A link or button beside the title. */
+  icon: IconName;
+  /** A link or button at the far end of the title's bar. */
   action?: ReactNode;
-  children: ReactNode;
-}) {
+};
+
+/** The coloured bar with the title of a part of the page. `warm` is for the part at the side. */
+export function TitleBar({
+  title,
+  icon,
+  action,
+  warm = false,
+  className,
+}: Titled & { warm?: boolean; className: string }) {
+  return (
+    <div
+      className={`flex min-h-11 flex-wrap items-center justify-between gap-x-6 gap-y-1 px-4 py-1.5 sm:px-6 ${warm ? "bg-band-warm" : "bg-band"} ${className}`}
+    >
+      <h2 className="flex min-w-0 items-center gap-2.5 text-sm tracking-wide uppercase sm:text-base">
+        <Icon name={icon} />
+        <span className="min-w-0">{title}</span>
+      </h2>
+      {action}
+    </div>
+  );
+}
+
+/**
+ * A titled part of a page, with its content below the bar. It is named by `aria-label` and not by its heading's id:
+ * Next keeps recent pages in the document, hidden, and two pages with the same id would name each other's sections.
+ */
+export function Section({ title, icon, intro, action, children }: Titled & { intro?: ReactNode; children: ReactNode }) {
   return (
     <section aria-label={title} className="flex flex-col gap-4">
-      <div className="flex flex-wrap items-center justify-between gap-x-6 gap-y-2">
-        <h2 className="text-xl">{title}</h2>
-        {action}
-      </div>
+      <TitleBar title={title} icon={icon} action={action} className="rounded-lg" />
       {intro && <p className="max-w-prose text-muted">{intro}</p>}
       {children}
     </section>
   );
 }
 
-/** A section on a card of its own, for a form or some settings. On a wide screen the title stands beside the content. */
-export function Panel({ title, intro, children }: { title: string; intro?: ReactNode; children: ReactNode }) {
+/** A titled part on a card of its own, with the bar as the top of the card. */
+export function Panel({
+  title,
+  icon,
+  intro,
+  action,
+  warm,
+  edgeToEdge = false,
+  children,
+}: Titled & {
+  /** Cream instead of blue-grey, for a part that belongs at the side. */
+  warm?: boolean;
+  children: ReactNode;
+} & (
+    | { intro?: ReactNode; edgeToEdge?: false }
+    // For a table or a list, whose lines reach the card's edges. It has no place for an introduction.
+    | { intro?: never; edgeToEdge: true }
+  )) {
   return (
-    <section aria-label={title} className={`${CARD} grid gap-4 p-4 sm:p-6 md:grid-cols-3 md:gap-8`}>
-      <div className="flex flex-col gap-1">
-        <h2 className="text-xl">{title}</h2>
-        {intro && <p className="text-sm text-muted">{intro}</p>}
-      </div>
-      <div className="flex min-w-0 flex-col gap-4 md:col-span-2">{children}</div>
+    <section aria-label={title} className={`${CARD} flex flex-col`}>
+      <TitleBar
+        title={title}
+        icon={icon}
+        action={action}
+        warm={warm}
+        className="rounded-t-[calc(var(--radius-xl)-1px)]"
+      />
+      {edgeToEdge ? (
+        children
+      ) : (
+        <div className="flex min-w-0 flex-col gap-4 p-4 sm:p-6">
+          {intro && <p className="text-sm text-muted">{intro}</p>}
+          {children}
+        </div>
+      )}
     </section>
+  );
+}
+
+/**
+ * Two parts side by side on a wide screen, the first one twice as wide. If only one is there, it takes the whole
+ * width. They are equally tall, unless one can be far longer than the other (`uneven`): that would leave a big empty
+ * card.
+ */
+export function Columns({ uneven = false, children }: { uneven?: boolean; children: ReactNode }) {
+  return (
+    <div
+      className={`grid gap-6 *:min-w-0 xl:grid-cols-[2fr_1fr] xl:*:only:col-span-full ${uneven ? "items-start" : ""}`}
+    >
+      {children}
+    </div>
+  );
+}
+
+/** A wide strip in the two colours of the title bars. A drawing stands at its end where there is room. */
+export function Banner({ children, className = "" }: { children: ReactNode; className?: string }) {
+  return (
+    <div
+      className={`flex items-end justify-between gap-8 bg-linear-to-r from-band to-band-warm px-4 sm:px-8 ${className}`}
+    >
+      <div className="min-w-0 self-center py-6">{children}</div>
+      <Books className="mt-4 h-32 w-auto shrink-0 max-md:hidden" />
+    </div>
   );
 }
 
@@ -78,19 +164,6 @@ export function Notice({ tone, role, children }: { tone: keyof typeof NOTICE; ro
       <Icon name={icon} className="mt-0.5 size-5" />
       <div className="min-w-0">{children}</div>
     </div>
-  );
-}
-
-/** The college or company the visitor acts for, first on each overview. */
-export function Place({ icon, name, note, testId }: { icon: IconName; name: string; note: string; testId: string }) {
-  return (
-    <p data-testid={testId} className="flex items-start gap-2 font-medium">
-      <Icon name={icon} className="mt-0.5 size-5 text-primary-strong" />
-      <span className="min-w-0">
-        {name}
-        <span className="font-normal text-muted"> ({note})</span>
-      </span>
-    </p>
   );
 }
 

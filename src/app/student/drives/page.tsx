@@ -8,7 +8,7 @@ import { Disclosures } from "@/components/disclosure";
 import { Filter, FilterBar } from "@/components/filter-bar";
 import { INPUT } from "@/components/input-style";
 import { JobDescription, JobFacts } from "@/components/job-facts";
-import { CARD, Empty, Loading, PageHeader, Section } from "@/components/page-parts";
+import { AreaHeader, CARD, Empty, Loading, Section } from "@/components/page-parts";
 import { requireActor } from "@/lib/auth/actor";
 import { getPrisma } from "@/lib/db";
 import { listStudentDrives, type DriveFilterValues, type StudentDrives } from "@/lib/demo/students";
@@ -20,9 +20,9 @@ export const metadata: Metadata = { title: "Find drives" };
 export default function StudentDrivesPage({ searchParams }: PageProps<"/student/drives">) {
   return (
     <>
-      <PageHeader title="Find drives">
+      <AreaHeader title="Find drives">
         Approved drives at your college. You see the ones your branch and CGPA fit.
-      </PageHeader>
+      </AreaHeader>
       <Suspense fallback={<Loading />}>
         <Drives searchParams={searchParams} />
       </Suspense>
@@ -90,7 +90,7 @@ async function Drives({ searchParams }: { searchParams: PageProps<"/student/driv
         </Filter>
       </FilterBar>
 
-      <Section title="Drives you can apply to">
+      <Section title="Drives you can apply to" icon="calendar">
         {!drives.profileComplete ? (
           <Empty icon="user">
             Complete your profile to see the drives you can apply to.{" "}

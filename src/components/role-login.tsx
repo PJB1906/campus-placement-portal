@@ -26,17 +26,19 @@ export function RoleLoginPage({ role }: { role: Role }) {
   return (
     <SitePage>
       <div className="mx-auto flex w-full max-w-lg flex-col gap-4">
-        <div className={`${CARD} flex flex-col gap-5 p-5 sm:p-8`}>
-          <div className="flex items-center gap-4">
-            <span className="flex size-12 shrink-0 items-center justify-center rounded-lg bg-primary-soft text-primary-strong">
+        <div className={CARD}>
+          <div className="flex items-center gap-4 rounded-t-[calc(var(--radius-xl)-1px)] bg-linear-to-r from-band to-band-warm px-5 py-5 sm:px-8">
+            <span className="flex size-12 shrink-0 items-center justify-center rounded-xl bg-card text-primary-strong">
               <Icon name={ROLE_ICON[role]} className="size-7" />
             </span>
-            <h1 className="text-2xl sm:text-3xl">{ROLE_TITLE[role]} login</h1>
+            <h1 className="text-2xl tracking-tight sm:text-3xl">{ROLE_TITLE[role]} login</h1>
           </div>
-          <NeedsJavaScript />
-          <Suspense fallback={<Loading />}>
-            <RoleLogin role={role} />
-          </Suspense>
+          <div className="flex flex-col gap-5 p-5 sm:p-8">
+            <NeedsJavaScript />
+            <Suspense fallback={<Loading />}>
+              <RoleLogin role={role} />
+            </Suspense>
+          </div>
         </div>
         <Link href={LOGIN} className={`inline-flex items-center gap-2 self-start ${TEXT_LINK}`}>
           <Icon name="back" />

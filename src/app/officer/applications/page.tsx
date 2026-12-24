@@ -3,7 +3,7 @@ import { Suspense } from "react";
 import { Filter, FilterBar } from "@/components/filter-bar";
 import { INPUT } from "@/components/input-style";
 import { OfferLine } from "@/components/offer-line";
-import { CARD, CardTop, Empty, Facts, Loading, PageHeader, Section, type Fact } from "@/components/page-parts";
+import { CARD, CardTop, Empty, Facts, Loading, AreaHeader, Section, type Fact } from "@/components/page-parts";
 import { Select } from "@/components/select";
 import { ApplicationBadge } from "@/components/status-badge";
 import { requireActor } from "@/lib/auth/actor";
@@ -18,9 +18,9 @@ export const metadata: Metadata = { title: "Applications" };
 export default function OfficerApplicationsPage({ searchParams }: PageProps<"/officer/applications">) {
   return (
     <>
-      <PageHeader title="Applications">
+      <AreaHeader title="Applications">
         Every application to a drive at your college. The recruiter moves them on; you can follow them here.
-      </PageHeader>
+      </AreaHeader>
       <Suspense fallback={<Loading />}>
         <Applications searchParams={searchParams} />
       </Suspense>
@@ -78,7 +78,7 @@ async function Applications({ searchParams }: { searchParams: PageProps<"/office
         </Filter>
       </FilterBar>
 
-      <Section title="Applications at your college">
+      <Section title="Applications at your college" icon="checklist">
         {total === 0 ? (
           <Empty icon="checklist">
             {filtering ? "No applications match your filters." : "No applications at your college yet."}

@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import { Suspense } from "react";
 import { createJobAction } from "@/app/actions/jobs";
 import { JobForm } from "@/components/job-form";
-import { CARD, Loading, PageHeader } from "@/components/page-parts";
+import { AreaHeader, CARD, Loading } from "@/components/page-parts";
 import { requireActor } from "@/lib/auth/actor";
 
 export const metadata: Metadata = { title: "Post a job" };
@@ -10,9 +10,9 @@ export const metadata: Metadata = { title: "Post a job" };
 export default function NewJobPage() {
   return (
     <>
-      <PageHeader title="Post a job">
+      <AreaHeader title="Post a job">
         Next, you can request a drive for it at a college. Its students can apply once the college approves.
-      </PageHeader>
+      </AreaHeader>
       <Suspense fallback={<Loading />}>
         <NewJob />
       </Suspense>

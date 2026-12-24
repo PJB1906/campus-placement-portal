@@ -1,7 +1,8 @@
 import type { Metadata } from "next";
 import { Suspense } from "react";
 import { OfficerDriveCard } from "@/components/officer-drive-card";
-import { Empty, Loading, PageHeader } from "@/components/page-parts";
+import type { IconName } from "@/components/icons";
+import { AreaHeader, Empty, Loading, TitleBar } from "@/components/page-parts";
 import type { DriveStatus } from "@/generated/prisma/enums";
 import { requireActor } from "@/lib/auth/actor";
 import { getPrisma } from "@/lib/db";
@@ -12,9 +13,9 @@ export const metadata: Metadata = { title: "Drive requests" };
 export default function OfficerDrivesPage() {
   return (
     <>
-      <PageHeader title="Drive requests">
+      <AreaHeader title="Drive requests">
         Recruiters ask to hold a drive at your college. Its students see the ones you approve.
-      </PageHeader>
+      </AreaHeader>
       <Suspense fallback={<Loading />}>
         <Drives />
       </Suspense>
@@ -22,10 +23,10 @@ export default function OfficerDrivesPage() {
   );
 }
 
-const GROUPS: { heading: string; statuses: DriveStatus[] }[] = [
-  { heading: "Waiting for approval", statuses: ["REQUESTED"] },
-  { heading: "Approved", statuses: ["APPROVED"] },
-  { heading: "Closed or rejected", statuses: ["CLOSED", "REJECTED"] },
+const GROUPS: { heading: string; icon: IconName; statuses: DriveStatus[] }[] = [
+  { heading: "Waiting for approval", icon: "clock", statuses: ["REQUESTED"] },
+  { heading: "Approved", icon: "check", statuses: ["APPROVED"] },
+  { heading: "Closed or rejected", icon: "lock", statuses: ["CLOSED", "REJECTED"] },
 ];
 
 async function Drives() {
@@ -40,6 +41,7 @@ async function Drives() {
           <DriveGroup
             key={group.heading}
             heading={group.heading}
+            icon={group.icon}
             drives={drives.filter((d) => group.statuses.includes(d.status))}
           />
         ))
@@ -48,11 +50,11 @@ async function Drives() {
   );
 }
 
-function DriveGroup({ heading, drives }: { heading: string; drives: CollegeDriveView[] }) {
+function DriveGroup({ heading, icon, drives }: { heading: string; icon: IconName; drives: CollegeDriveView[] }) {
   if (drives.length === 0) return null;
   return (
     <div className="flex flex-col gap-4">
-      <h2 className="text-xl">{heading}</h2>
+      <TitleBar title={heading} icon={icon} className="rounded-lg" />
       <ul className="flex flex-col gap-4">
         {drives.map((d) => (
           <OfficerDriveCard key={d.id} drive={d} />

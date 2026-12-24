@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import { Suspense } from "react";
 import { Icon } from "@/components/icons";
-import { CARD, Loading, Notice, PageHeader, Section } from "@/components/page-parts";
+import { AreaHeader, CARD, Loading, Notice, Panel, Section } from "@/components/page-parts";
 import { requireActor } from "@/lib/auth/actor";
 import { getPrisma } from "@/lib/db";
 import { worldReconciliation } from "@/lib/reconciliation";
@@ -12,10 +12,10 @@ export const metadata: Metadata = { title: "Reconciliation" };
 export default function OfficerReconciliationPage() {
   return (
     <>
-      <PageHeader title="Reconciliation">
+      <AreaHeader title="Reconciliation">
         These checks compare your college&apos;s records with each other each time you open this page. Problems show
         record ids only.
-      </PageHeader>
+      </AreaHeader>
       <Suspense fallback={<Loading label="Checking…" />}>
         <Reconciliation />
       </Suspense>
@@ -33,7 +33,7 @@ async function Reconciliation() {
 
   return (
     <>
-      <Section title="Result">
+      <Section title="Result" icon="shield">
         <Notice tone={problems.length === 0 ? "success" : "danger"}>
           <p data-testid="reconciliation-result" className="font-medium">
             {problems.length === 0
@@ -58,8 +58,8 @@ async function Reconciliation() {
         )}
       </Section>
 
-      <Section title="What is checked">
-        <ul className={`${CARD} divide-y divide-border`}>
+      <Panel title="What is checked" icon="checklist" edgeToEdge>
+        <ul className="divide-y divide-border">
           {CHECKS.map(([name, title]) => (
             <li key={name} className="flex items-start justify-between gap-4 p-4 sm:px-6">
               <span className="min-w-0">
@@ -80,7 +80,7 @@ async function Reconciliation() {
             </li>
           ))}
         </ul>
-      </Section>
+      </Panel>
     </>
   );
 }

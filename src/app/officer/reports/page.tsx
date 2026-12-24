@@ -1,9 +1,9 @@
 import type { Metadata } from "next";
 import { Suspense } from "react";
 import { BUTTON } from "@/components/button-style";
-import { Bar, BarList, HeroFigure } from "@/components/figures";
-import { Icon } from "@/components/icons";
-import { CARD, Empty, Loading, PageHeader, Section } from "@/components/page-parts";
+import { Bar, BarList, Ring } from "@/components/figures";
+import { Icon, type IconName } from "@/components/icons";
+import { AreaHeader, Loading, Panel } from "@/components/page-parts";
 import { requireActor } from "@/lib/auth/actor";
 import { BRANCH_LABEL, type Branch } from "@/lib/branches";
 import { getPrisma } from "@/lib/db";
@@ -15,10 +15,10 @@ export const metadata: Metadata = { title: "Reports" };
 export default function OfficerReportsPage() {
   return (
     <>
-      <PageHeader title="Reports">
+      <AreaHeader title="Reports">
         Worked out from your college&apos;s records each time you open this page. A student counts as placed once they
         accept an offer.
-      </PageHeader>
+      </AreaHeader>
       <Suspense fallback={<Loading />}>
         <Reports />
       </Suspense>
@@ -37,55 +37,57 @@ async function Reports() {
   return (
     <>
       {/* A plain link, not next/link: it downloads a file. */}
-      <a href="/officer/reports/export" download className={`self-start ${BUTTON.secondary}`}>
+      <a href="/officer/reports/export" download className={`justify-self-start ${BUTTON.secondary}`}>
         <Icon name="download" />
         Download as CSV
       </a>
 
-      <Section title="Placement rate">
-        {report.students === 0 ? (
-          <Empty icon="user">No students have registered at your college yet.</Empty>
+      <Panel title="Placement rate" icon="cap">
+        {report.rate === null ? (
+          <p className="text-muted">No students have registered at your college yet.</p>
         ) : (
-          <div className={`${CARD} flex flex-col gap-6 p-4 sm:p-6`}>
-            <HeroFigure value={`${report.rate}%`}>
+          <div className="flex flex-wrap items-center gap-x-12 gap-y-6">
+            <Ring percent={report.rate}>
               {report.placed} of {students(report.students)} placed
-            </HeroFigure>
-            <BarList
-              full={100}
-              rows={report.byYear.map((r) => ({
-                key: String(r.gradYear),
-                label: (
-                  <>
-                    {r.gradYear === null ? "Graduation year not given" : `Graduating ${r.gradYear}`}{" "}
-                    <span className="text-sm text-muted">
-                      ({r.placed} of {students(r.registered)})
-                    </span>
-                  </>
-                ),
-                amount: r.rate,
-                value: `${r.rate}%`,
-              }))}
-            />
+            </Ring>
+            <div className="min-w-[min(16rem,100%)] flex-1">
+              <BarList
+                full={100}
+                rows={report.byYear.map((r) => ({
+                  key: String(r.gradYear),
+                  label: (
+                    <>
+                      {r.gradYear === null ? "Graduation year not given" : `Graduating ${r.gradYear}`}{" "}
+                      <span className="text-sm text-muted">
+                        ({r.placed} of {students(r.registered)})
+                      </span>
+                    </>
+                  ),
+                  amount: r.rate,
+                  value: `${r.rate}%`,
+                }))}
+              />
+            </div>
           </div>
         )}
-      </Section>
+      </Panel>
 
-      <Packages title="Packages by branch" rows={byBranch} />
-      <Packages title="Packages by company" rows={report.byCompany} />
-      <Packages title="Packages by drive" rows={report.byDrive} />
+      <Packages title="Packages by branch" icon="cap" rows={byBranch} />
+      <Packages title="Packages by company" icon="building" rows={report.byCompany} />
+      <Packages title="Packages by drive" icon="calendar" rows={report.byDrive} />
     </>
   );
 }
 
 /** Accepted offers in groups. The bars compare the medians, so a single group has none. */
-function Packages({ title, rows }: { title: string; rows: PackageRow[] }) {
+function Packages({ title, icon, rows }: { title: string; icon: IconName; rows: PackageRow[] }) {
   const highest = Math.max(...rows.map((r) => r.median));
   return (
-    <Section title={title} intro={rows.length > 0 && "What the accepted offers pay a year."}>
+    <Panel title={title} icon={icon} edgeToEdge>
       {rows.length === 0 ? (
-        <Empty icon="rupee">No accepted offers yet.</Empty>
+        <p className="p-4 text-muted sm:p-6">No accepted offers yet.</p>
       ) : (
-        <ul className={`${CARD} divide-y divide-border`}>
+        <ul className="divide-y divide-border">
           {rows.map((r) => (
             <li key={r.key} className="flex flex-col gap-3 p-4 sm:p-6">
               <div className="flex flex-wrap items-baseline justify-between gap-x-6 gap-y-1">
@@ -104,7 +106,9 @@ function Packages({ title, rows }: { title: string; rows: PackageRow[] }) {
                 ].map((f) => (
                   <div key={f.name}>
                     <dt className="text-sm text-muted">{f.name}</dt>{" "}
-                    <dd className="font-semibold">{formatInr(f.amount)}</dd>
+                    <dd className="font-semibold">
+                      {formatInr(f.amount)} <span className="text-sm font-normal text-muted">a year</span>
+                    </dd>
                   </div>
                 ))}
               </dl>
@@ -112,6 +116,6 @@ function Packages({ title, rows }: { title: string; rows: PackageRow[] }) {
           ))}
         </ul>
       )}
-    </Section>
+    </Panel>
   );
 }

@@ -74,3 +74,14 @@ export const DRIVE_STATUS_LABEL: Record<DriveStatus, string> = {
   REJECTED: "Rejected",
   CLOSED: "Closed",
 };
+
+/** The first letters of a name's first and last word, for the round sign beside it: "MV". */
+export function initials(name: string): string {
+  const words = name.trim().split(/\s+/);
+  const picked = words.length > 1 ? [words[0]!, words.at(-1)!] : words;
+  // Array.from splits a text into whole letters; an index could cut one in half.
+  return picked
+    .map((word) => Array.from(word)[0] ?? "")
+    .join("")
+    .toUpperCase();
+}

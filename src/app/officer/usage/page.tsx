@@ -3,7 +3,7 @@ import { Fragment, Suspense } from "react";
 import { DayChart } from "@/components/day-chart";
 import { Disclosure, Disclosures } from "@/components/disclosure";
 import { BarList, HeroFigure } from "@/components/figures";
-import { CARD, Empty, Loading, PageHeader, Section } from "@/components/page-parts";
+import { AreaHeader, Columns, Loading, Panel } from "@/components/page-parts";
 import { requireActor } from "@/lib/auth/actor";
 import { getPrisma } from "@/lib/db";
 import { formatCount, formatDate } from "@/lib/format";
@@ -14,7 +14,7 @@ export const metadata: Metadata = { title: "Usage" };
 export default function OfficerUsagePage() {
   return (
     <>
-      <PageHeader title="Usage">How the whole site is used, every visitor&apos;s demo together.</PageHeader>
+      <AreaHeader title="Usage">How the whole site is used, every visitor&apos;s demo together.</AreaHeader>
       <Suspense fallback={<Loading />}>
         <Usage />
       </Suspense>
@@ -37,8 +37,8 @@ async function Usage() {
         {report.total === 1 ? "event" : "events"} in the last {USAGE_WINDOW_DAYS} days
       </HeroFigure>
 
-      <Section title="Events per day">
-        <div className={`${CARD} flex flex-col gap-6 p-4 sm:p-6`}>
+      <Columns>
+        <Panel title="Events per day" icon="calendar">
           <DayChart days={report.byDay.map((d) => ({ day: d.day, count: d.events })).reverse()} label={events} />
           <Disclosures>
             <Disclosure label="Show the days as a table">
@@ -64,11 +64,9 @@ async function Usage() {
               </table>
             </Disclosure>
           </Disclosures>
-        </div>
-      </Section>
+        </Panel>
 
-      <Section title="Events per role">
-        <div className={`${CARD} p-4 sm:p-6`}>
+        <Panel title="Events per role" icon="user" warm>
           <BarList
             full={report.total}
             rows={report.byRole.map((r) => ({
@@ -78,22 +76,23 @@ async function Usage() {
               value: events(r.events),
             }))}
           />
-        </div>
-      </Section>
+        </Panel>
+      </Columns>
 
-      <Section
-        title="Top routes"
-        intro={
-          <>
-            The {TOP_ROUTES} most visited pages. A page with an id in its address is shown as its pattern, for example{" "}
-            <code>/recruiter/jobs/[id]</code>; <code>other</code> is any page not on the list.
-          </>
-        }
-      >
-        {report.topRoutes.length === 0 ? (
-          <Empty icon="pulse">No events recorded in the last {USAGE_WINDOW_DAYS} days.</Empty>
-        ) : (
-          <div className={`${CARD} p-4 sm:p-6`}>
+      <Columns uneven>
+        <Panel
+          title="Top routes"
+          icon="pulse"
+          intro={
+            <>
+              The {TOP_ROUTES} most visited pages. A page with an id in its address is shown as its pattern, for example{" "}
+              <code>/recruiter/jobs/[id]</code>; <code>other</code> is any page not on the list.
+            </>
+          }
+        >
+          {report.topRoutes.length === 0 ? (
+            <p className="text-muted">No events recorded in the last {USAGE_WINDOW_DAYS} days.</p>
+          ) : (
             <BarList
               full={report.total}
               rows={report.topRoutes.map((r) => ({
@@ -103,12 +102,10 @@ async function Usage() {
                 value: events(r.events),
               }))}
             />
-          </div>
-        )}
-      </Section>
+          )}
+        </Panel>
 
-      <Section title="About these counts">
-        <div className="flex max-w-prose flex-col gap-3 text-muted">
+        <Panel title="About these counts" icon="info" warm>
           <p>
             These counts cover the whole site, every visitor&apos;s demo together, not just yours. An event holds only
             its name, the role in use, the page, the time and a one-way hash of a random visit cookie. It never holds a
@@ -118,8 +115,8 @@ async function Usage() {
             Anyone can send page views, so treat the numbers as a demo, not as audited figures. Days are India&apos;s
             calendar days. Worked out from the stored events each time you open this page.
           </p>
-        </div>
-      </Section>
+        </Panel>
+      </Columns>
     </>
   );
 }

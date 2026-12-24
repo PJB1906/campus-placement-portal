@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { Suspense } from "react";
 import { TEXT_LINK } from "@/components/button-style";
-import { Empty, Loading, PageHeader } from "@/components/page-parts";
+import { AreaHeader, Empty, Loading } from "@/components/page-parts";
 import { StudentApplicationCard } from "@/components/student-application-card";
 import { requireActor } from "@/lib/auth/actor";
 import { getPrisma } from "@/lib/db";
@@ -13,7 +13,7 @@ export const metadata: Metadata = { title: "Your applications" };
 export default function StudentApplicationsPage() {
   return (
     <>
-      <PageHeader title="Your applications" />
+      <AreaHeader title="Your applications" />
       <Suspense fallback={<Loading />}>
         <Applications />
       </Suspense>

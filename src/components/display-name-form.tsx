@@ -5,7 +5,12 @@ import { Panel } from "@/components/page-parts";
 
 export function DisplayNameForm({ fullName }: { fullName: string }) {
   return (
-    <Panel title="Your display name" intro="Shown at the top of your pages, and to the other roles in your demo.">
+    <Panel
+      title="Your display name"
+      icon="user"
+      warm
+      intro="Shown at the top of your pages, and to the other roles in your demo."
+    >
       <ActionForm
         action={saveDisplayName}
         submitLabel="Save name"

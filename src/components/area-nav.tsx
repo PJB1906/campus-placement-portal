@@ -1,7 +1,7 @@
 "use client";
 /**
- * The menu of a role area: above the page, or a list beside it from 1024px. On a phone it wraps onto a second line
- * instead of scrolling sideways, so every page is in sight, and has no icons, which leaves room for the names.
+ * The menu of a role area: above the page, or a list beside it from 1024px. Above the page it has no icons, which
+ * leaves room for the names, and wraps onto a second line instead of scrolling sideways, so every page is in sight.
  */
 import Link from "next/link";
 import { usePathname } from "next/navigation";
@@ -40,15 +40,15 @@ export function AreaMenu({ role, pathname }: { role: Role; pathname: string | nu
   const current = pathname === null ? undefined : (items.find((item) => item.href === pathname) ?? items[0]);
   return (
     <nav aria-label={`${ROLE_TITLE[role]} pages`}>
-      <ul className="flex flex-wrap gap-1 px-1 pb-2 sm:px-5 lg:flex-col lg:px-4 lg:pb-4">
+      <ul className="flex flex-wrap gap-1 lg:flex-col">
         {items.map((item) => (
           <li key={item.href}>
             <Link
               href={item.href}
               aria-current={item !== current ? undefined : item.href === pathname ? "page" : "true"}
-              className="flex items-center gap-2 rounded-lg px-3 py-2.5 font-medium whitespace-nowrap text-muted transition-colors duration-150 hover:bg-subtle hover:text-foreground aria-[current]:bg-primary-soft aria-[current]:text-primary-strong"
+              className="flex items-center gap-2 rounded-lg px-3 py-2.5 lg:py-2 font-medium whitespace-nowrap text-muted transition-colors duration-150 not-aria-[current]:hover:bg-subtle not-aria-[current]:hover:text-foreground aria-[current]:bg-brand aria-[current]:text-on-brand lg:gap-3"
             >
-              <Icon name={item.icon} className="size-5 max-sm:hidden" />
+              <Icon name={item.icon} className="size-5 max-lg:hidden" />
               {item.label}
             </Link>
           </li>

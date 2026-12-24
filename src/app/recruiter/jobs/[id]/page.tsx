@@ -12,7 +12,7 @@ import { CheckboxGroup, Confirm } from "@/components/fields";
 import { Icon } from "@/components/icons";
 import { JobFacts } from "@/components/job-facts";
 import { JobForm } from "@/components/job-form";
-import { CARD, Empty, Loading, Notice, PageHeader, Section } from "@/components/page-parts";
+import { AreaHeader, CARD, Empty, Loading, Notice, Section } from "@/components/page-parts";
 import { DriveBadge } from "@/components/status-badge";
 import { requireActor } from "@/lib/auth/actor";
 import { ROLE_LOGIN } from "@/lib/auth/routes";
@@ -27,7 +27,14 @@ export const metadata: Metadata = { title: "Job" };
 
 export default function JobPage({ params }: PageProps<"/recruiter/jobs/[id]">) {
   return (
-    <Suspense fallback={<Loading />}>
+    <Suspense
+      fallback={
+        <>
+          <AreaHeader title="Job" />
+          <Loading />
+        </>
+      }
+    >
       <Job params={params} />
     </Suspense>
   );
@@ -53,16 +60,16 @@ async function Job({ params }: { params: PageProps<"/recruiter/jobs/[id]">["para
 
   return (
     <>
+      <AreaHeader title={job.title} />
       <div className="flex flex-col gap-3">
         <Link href="/recruiter" className={`flex items-center gap-2 self-start ${TEXT_LINK}`}>
           <Icon name="back" className="size-4" />
           Back to your jobs
         </Link>
-        <PageHeader title={job.title} />
         <JobFacts job={job} />
       </div>
 
-      <Section title="Drives">
+      <Section title="Drives" icon="calendar">
         {job.drives.length === 0 ? (
           <Empty icon="calendar">No drives requested yet.</Empty>
         ) : (
@@ -122,7 +129,7 @@ async function Job({ params }: { params: PageProps<"/recruiter/jobs/[id]">["para
         )}
       </Section>
 
-      <Section title="Applicants">
+      <Section title="Applicants" icon="user">
         {!applicants || applicants.length === 0 ? (
           <Empty icon="user">No applicants yet. Students can apply once a college approves a drive for this job.</Empty>
         ) : (
@@ -139,7 +146,7 @@ async function Job({ params }: { params: PageProps<"/recruiter/jobs/[id]">["para
         )}
       </Section>
 
-      <Section title="Manage this job">
+      <Section title="Manage this job" icon="briefcase">
         <Disclosures>
           <Disclosure label="Edit job">
             <JobForm action={updateJobAction} submitLabel="Save job" tone="secondary" job={job} />

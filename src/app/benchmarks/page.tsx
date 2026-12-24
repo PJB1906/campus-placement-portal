@@ -19,8 +19,8 @@ export default function BenchmarksPage() {
         document it comes from. The demo&apos;s own colleges and records are made up and never appear here.
       </PageHeader>
 
-      <Panel title="How these figures were checked">
-        <p>
+      <Panel title="How these figures were checked" icon="shield">
+        <p className="max-w-prose">
           Each NIRF figure was extracted twice, independently, from the institute&apos;s published NIRF data, by
           automated extraction rather than by a person. Only figures where both extractions gave the same value are
           shown. A few that the second extraction flagged, for example a table row split across two pages, were then
@@ -90,7 +90,7 @@ async function Figures() {
   const [institutes, cohort] = await Promise.all([listBenchmarks(getPrisma()), cohortSummary(getPrisma())]);
   return (
     <>
-      <Section title="NIRF placement figures">
+      <Section title="NIRF placement figures" icon="bars">
         {institutes.length === 0 ? (
           <Empty icon="bars">No benchmark figures are loaded in this database.</Empty>
         ) : (
@@ -124,12 +124,12 @@ async function Figures() {
         )}
       </Section>
 
-      <Panel title="Anonymised dataset cohort">
+      <Panel title="Anonymised dataset cohort" icon="cap">
         {cohort === null ? (
           <p>The dataset cohort is not loaded in this database.</p>
         ) : (
           <>
-            <p>
+            <p className="max-w-prose">
               {cohort.name}: a public, anonymised dataset of MBA students. It does not say which college it comes from,
               so no college is named.
             </p>

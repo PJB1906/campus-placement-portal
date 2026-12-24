@@ -4,7 +4,7 @@ import { Suspense } from "react";
 import { BUTTON } from "@/components/button-style";
 import { Icon, ROLE_ICON } from "@/components/icons";
 import { NeedsJavaScript } from "@/components/needs-javascript";
-import { CARD, Loading, PageHeader } from "@/components/page-parts";
+import { Banner, CARD, Loading, PageHeader } from "@/components/page-parts";
 import { ExistingLogin } from "@/components/role-login";
 import { SitePage } from "@/components/site-page";
 import type { Role } from "@/generated/prisma/enums";
@@ -21,11 +21,13 @@ export const metadata: Metadata = { title: "Log in" };
 export default function LoginPage() {
   return (
     <SitePage>
-      <PageHeader title="Log in">
-        Choose a role. No email or password is needed: your first login starts a private demo in this browser, and you
-        play all three roles in it, one at a time. Other visitors never see it. It is deleted 30 days after you started
-        it.
-      </PageHeader>
+      <Banner className="rounded-2xl border border-border">
+        <PageHeader title="Log in">
+          Choose a role. No email or password is needed: your first login starts a private demo in this browser, and you
+          play all three roles in it, one at a time. Other visitors never see it. It is deleted 30 days after you
+          started it.
+        </PageHeader>
+      </Banner>
       <NeedsJavaScript />
       <Suspense fallback={<Loading />}>
         <Roles />
@@ -58,7 +60,7 @@ async function Roles() {
             className={`${CARD} flex flex-col items-start gap-3 p-5 sm:p-6`}
           >
             <div className="flex w-full items-center justify-between gap-3">
-              <span className="flex size-11 items-center justify-center rounded-lg bg-primary-soft text-primary-strong">
+              <span className="flex size-12 items-center justify-center rounded-xl bg-primary-soft text-primary-strong">
                 <Icon name={ROLE_ICON[role]} className="size-6" />
               </span>
               {mark(role) && (
