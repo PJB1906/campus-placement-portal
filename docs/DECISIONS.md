@@ -265,7 +265,7 @@ jobs, drives, applications or offers are seeded, so no invented figure can be mi
 - `npm run check:live` counts the benchmark figures by a mark that the page puts on each published value, not by the words around them. So it works only against a site that runs this version or a later one.
 - One test looks at every page in windows from 320px to 1400px wide, in steps of 40px, for sideways scrolling and for words broken in the middle. The checks at the usual widths had missed that the header squeezed the visitor's name into a column of single letters between 400px and 480px, the width of many phones.
 - The accessibility tests now open every closed part of a page first. One check had been passing for the wrong reason: a see-through edge counted as a black one.
-- Known limits: an error page has the site's header, not the role's menu. The header of the public pages always says "Log in", also to someone who is, because those pages are the same for everyone. An error message stays beside its field until the form is sent again. The visitor's sign in a role's area stays in place like the menu, so if the demo is ended and a new one started in another tab, this tab shows the old name until it is reloaded.
+- Known limits: an error page has the site's header, not the role's menu. The header of the public pages always says "Log in", also to someone who is, because those pages are the same for everyone (D29 replaces this). An error message stays beside its field until the form is sent again. The visitor's sign in a role's area stays in place like the menu, so if the demo is ended and a new one started in another tab, this tab shows the old name until it is reloaded.
 
 ## D27. The menu behind the visitor's sign, and settings of their own
 
@@ -289,3 +289,13 @@ jobs, drives, applications or offers are seeded, so no invented figure can be mi
 - Until a page's content arrives, grey shapes stand where it will. Each kind of page has shapes of its own, so little moves when it does. They show only after a third of a second, because most pages are there sooner and shapes that just flash up look worse than none.
 - The browser tests run as for a visitor who asks for less motion, so they never measure something that is still moving. `tests/e2e/motion.spec.ts` tests the motion, and runs one application from the job to its end with it.
 - Known limits: a browser that can't pin the menu's marker to an entry colours the entry instead, and one that can't animate a window's opening just shows it. With JavaScript switched off after logging in, the steps of this kind can't be taken.
+
+## D29. The pages in front of the demo, and the list of applications
+
+- The home page now shows the app itself: an officer's overview in the middle, and one real page for each role beside what that role does. The pictures are taken from the app by `npm run screenshots`, in light and in dark, and a visitor loads only the ones that fit their page. So a change to the look means taking them again.
+- Every public page has a footer: what the site is, the source code, and the choice of light or dark, which until now only the menu of a role had. Its header leads a visitor who is logged in back to their role. Only that one link reads the cookie, so the pages stay the same for everyone and can be sent out at once.
+- The three logins stand side by side: from each one, one click leads to the others. The form comes with a panel that says what the role does.
+- The officer's applications are a table with 20 to a page, sorted by any of its columns, where one page used to show up to 200. The order and the page are part of the address, like the filters, so a view can be linked and reloaded. An order or a page that doesn't exist is quietly the usual one, because old links shouldn't end in an error; a filter that can't be used is still pointed out. On a phone, where the headings are out of sight, the filters have a "Sort by" list instead.
+- Filtering no longer loads the whole page again. Without JavaScript it still would.
+- A link to the site, sent in a chat, comes with a title, a sentence and a picture. Phones get an icon for the home screen. Search engines are told which pages are public. For this the site's own address is written down in `src/lib/site.ts`; a move to another address has to change it there.
+- Known limits: on a browser that can't tie a movement to scrolling, the parts of the home page are simply there. The pictures show made-up names in English only.
