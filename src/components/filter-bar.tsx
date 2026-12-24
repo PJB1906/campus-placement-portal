@@ -36,8 +36,12 @@ export function FilterBar({
   const form = useRef<HTMLFormElement>(null);
 
   // The page stays in place when only its address changes, and a field uses its default value once. So after Back or
-  // "Clear filters" the fields are told what the address says.
+  // "Clear filters" the fields are told what the address says. Not before it has changed: on a slow connection a
+  // visitor may have typed something before this script ran.
+  const address = useRef(current);
   useEffect(() => {
+    if (address.current === current) return;
+    address.current = current;
     for (const field of form.current?.querySelectorAll("input, select") ?? []) {
       const { name } = field as HTMLInputElement | HTMLSelectElement;
       (field as HTMLInputElement | HTMLSelectElement).value = String(current[name] ?? "");
@@ -65,7 +69,8 @@ export function FilterBar({
         {filtered && <ClearFilters href={page} />}
       </div>
       <p role="status" className="sr-only">
-        {found}
+        {/* A new element for each address, so the same words twice are read out twice. */}
+        <span key={JSON.stringify(current)}>{found}</span>
       </p>
     </Form>
   );

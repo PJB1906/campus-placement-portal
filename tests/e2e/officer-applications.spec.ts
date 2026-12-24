@@ -69,7 +69,8 @@ test("an officer sees the college's applications and filters them by status", as
 
   await filters.getByRole("combobox", { name: "Status" }).selectOption("ACCEPTED");
   await filters.getByRole("button", { name: "Filter" }).click();
-  await expect(page.getByRole("main")).toContainText("No applications match your filters.");
+  // Once to be seen, and once to be read out.
+  await expect(page.getByText("No applications match your filters.")).toHaveCount(2);
 
   // The page stays in place when only its filters change, so the fields must follow the address too.
   await page.getByRole("link", { name: "Clear filters" }).click();
@@ -131,10 +132,31 @@ test("filtering leaves the keyboard where it is, says what was found, and can be
   await expect(page.getByRole("main")).toBeFocused();
 });
 
+test("what a visitor types before the page's script has come stays in its field", async ({ page }) => {
+  await createOfficer(page);
+  // As on a slow connection: the page is there, and its scripts are still on their way.
+  let arrive = () => {};
+  const later = new Promise<void>((done) => (arrive = done));
+  await page.route("**/_next/static/chunks/**", async (route) => {
+    if (route.request().resourceType() === "script") await later;
+    await route.continue();
+  });
+  await page.goto("/officer/applications", { waitUntil: "commit" });
+  const company = page.getByRole("search", { name: "Filter applications" }).getByLabel("Company");
+  await company.fill("Example");
+  arrive();
+  // The sign's menu opens only once the scripts are there.
+  await expect(async () => {
+    await page.getByRole("button", { name: /^Logged in as/ }).click();
+    await expect(page.getByRole("group", { name: "Profile menu" })).toBeVisible({ timeout: 500 });
+  }).toPass();
+  await expect(company).toHaveValue("Example");
+});
+
 test("an officer whose college has no applications is told so", async ({ page }) => {
   await createOfficer(page);
   await page.getByRole("navigation").getByRole("link", { name: "Applications" }).click();
-  await expect(page.getByRole("main")).toContainText("No applications at your college yet.");
+  await expect(page.getByText("No applications at your college yet.")).toHaveCount(2);
 });
 
 /**
@@ -203,6 +225,7 @@ test("a long list is split into pages and can be sorted", async ({ page, isMobil
   await pages.getByRole("link", { name: "Next" }).click();
   await expect(page).toHaveURL(/page=2$/);
   await expect(rows).toHaveCount(2);
+  await expect(page.getByRole("main").getByRole("status")).toHaveText("21 to 22 of 22 applications");
   await expect(rows.last()).toContainText("Graduate Engineer");
   await expect(pages.getByRole("link", { name: "Next" })).toHaveCount(0);
 

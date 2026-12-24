@@ -51,7 +51,8 @@ async function Applications({ searchParams }: { searchParams: PageProps<"/office
     page: asked,
   });
   const first = (page - 1) * APPLICATIONS_A_PAGE + 1;
-  const count = total === 1 ? "1 application" : `${total} applications`;
+  const shown = pages > 1 ? `${first} to ${first + rows.length - 1} of ` : "";
+  const count = shown + (total === 1 ? "1 application" : `${total} applications`);
   const nothing = filtering ? "No applications match your filters." : "No applications at your college yet.";
 
   return (
@@ -112,12 +113,7 @@ async function Applications({ searchParams }: { searchParams: PageProps<"/office
           title="Applications at your college"
           icon="checklist"
           edgeToEdge
-          action={
-            <p className="text-sm">
-              {pages > 1 && `${first} to ${first + rows.length - 1} of `}
-              {count}
-            </p>
-          }
+          action={<p className="text-sm">{count}</p>}
         >
           <ApplicationTable
             rows={rows}
