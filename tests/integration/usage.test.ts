@@ -17,6 +17,7 @@ const current = vi.hoisted(() => ({
   prisma: null as unknown,
   actor: null as unknown,
   cookie: undefined as string | undefined,
+  cookiesSet: [] as [name: string, value: string][],
   pending: [] as Promise<unknown>[],
 }));
 vi.mock("@/lib/auth/actor", () => ({ getActor: async () => current.actor }));
@@ -34,6 +35,7 @@ vi.mock("next/navigation", () => ({
 vi.mock("next/headers", () => ({
   cookies: async () => ({
     get: (name: string) => (name === "cpp_usage" && current.cookie ? { name, value: current.cookie } : undefined),
+    set: (name: string, value: string) => void current.cookiesSet.push([name, value]),
   }),
 }));
 vi.mock("next/server", async (importOriginal) => ({
@@ -259,6 +261,8 @@ describe("Phase 7 done when: the recorded flows leave no personal data in usage_
       await expect(studentActions.applyAction(IDLE, form({ driveId }))).rejects.toMatchObject({
         to: "/student/applications",
       });
+      // It leaves a message for the next page, by a fixed name that says nothing about anyone.
+      expect(current.cookiesSet).toEqual([["message", "applied"]]);
       const app = await prisma.application.findFirstOrThrow({ where: { driveId } });
       applicationId = app.id;
 
