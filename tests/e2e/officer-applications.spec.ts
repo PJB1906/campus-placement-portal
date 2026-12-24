@@ -21,6 +21,7 @@ const rowsOf = (page: Page) =>
   page.getByRole("region", { name: "Applications at your college" }).getByRole("row").filter({ hasNotText: "Sort by" });
 
 test("an officer sees the college's applications and filters them by status", async ({ page }) => {
+  test.setTimeout(120_000); // two placements from the start
   await createOfficer(page);
   await createStudent(page);
   await fillProfile(page, "8");

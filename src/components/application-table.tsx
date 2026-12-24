@@ -70,7 +70,7 @@ export function ApplicationTable({
             <th
               role="rowheader"
               scope="row"
-              className="font-normal max-md:flex-1 max-md:basis-32 md:py-3 md:pr-3 md:pl-6"
+              className="font-normal max-md:flex-1 max-md:basis-40 md:py-3 md:pr-3 md:pl-6"
             >
               <span className="block font-semibold">{a.title}</span>{" "}
               <span className="block text-sm text-muted">{a.companyName}</span>
