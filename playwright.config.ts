@@ -12,8 +12,8 @@ export default defineConfig({
   // A test that passes only on its second try is flaky. On a pull request GitHub marks its line and the run
   // still passes; on main it fails the run, so it gets fixed rather than forgotten.
   failOnFlakyTests: process.env.GITHUB_REF === "refs/heads/main",
-  // In CI, stop after 10 failed tests. When nearly everything is broken, the run then ends as a failure and
-  // keeps its traces, instead of going on until the job's time limit cancels it.
+  // In CI, stop after 10 failed tests. When nearly everything is broken, the run then ends by itself and
+  // writes its report, instead of being cut off by the time limit of its CI step.
   maxFailures: process.env.CI ? 10 : undefined,
   // One at a time in CI: its machine has two cores and also runs the app and its database.
   workers: process.env.CI ? 1 : undefined,
