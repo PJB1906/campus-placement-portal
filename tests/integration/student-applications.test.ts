@@ -357,7 +357,9 @@ describe("the student's applications", () => {
     await changeStage(prisma, v.RECRUITER, { applicationId: first, to: "SHORTLISTED" });
     await changeStage(prisma, v.RECRUITER, { applicationId: first, to: "INTERVIEWED" });
     await makeOffer(prisma, v.RECRUITER, { applicationId: first, offerPackage: 750000, joiningDate: JOINING });
-    const second = await applied(v, await drive(v, { title: "Second Role" }));
+    const dated = await drive(v, { title: "Second Role" });
+    await prisma.drive.update({ where: { id: dated }, data: { driveDate: new Date(`${JOINING}T00:00:00Z`) } });
+    const second = await applied(v, dated);
     const other = await student();
     await applied(other, await drive(other, { title: "Someone Else's Role" }));
 
@@ -370,6 +372,8 @@ describe("the student's applications", () => {
       title: "Second Role",
       companyName: "Example Labs",
       location: "Pune",
+      description: JOB.description,
+      driveDate: JOINING,
       status: "APPLIED",
       appliedOn: today,
       history: [{ status: "APPLIED", on: today }],
@@ -379,6 +383,7 @@ describe("the student's applications", () => {
     expect(list[1]).toMatchObject({
       id: first,
       location: "Chennai",
+      driveDate: null,
       status: "OFFERED",
       history: ["APPLIED", "SHORTLISTED", "INTERVIEWED", "OFFERED"].map((status) => ({ status, on: today })),
       canWithdraw: false,

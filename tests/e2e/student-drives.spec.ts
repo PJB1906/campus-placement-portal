@@ -8,6 +8,7 @@ import {
   createRecruiter,
   createStudent,
   fillProfile,
+  open,
   postJob,
   requestDrive,
   switchTo,
@@ -46,6 +47,9 @@ test("a student completes their profile and sees the drives they can apply to", 
   await expect(list.getByRole("listitem")).toContainText("Graduate Engineer");
   await expect(list.getByRole("listitem")).toContainText("Example Labs");
   await expect(list).toContainText("1 more drive at your college needs another branch.");
+  // What the recruiter wrote about the job, before the student decides to apply.
+  await open(list, "Job description");
+  await expect(list.getByText("Build and test backend services with a small team.")).toBeVisible();
 
   // Filters live in the address bar.
   const filters = page.getByRole("search", { name: "Filter drives" });
@@ -56,6 +60,11 @@ test("a student completes their profile and sees the drives they can apply to", 
   await filters.getByLabel("Job title").fill("engineer");
   await filters.getByRole("button", { name: "Filter" }).click();
   await expect(list.getByRole("listitem")).toHaveCount(1);
+  // Also what was typed but never sent.
+  await filters.getByLabel("Job title").fill("analyst");
+  await filters.getByRole("link", { name: "Clear filters" }).click();
+  await expect(page).toHaveURL(/\/student\/drives$/);
+  await expect(filters.getByLabel("Job title")).toHaveValue("");
 });
 
 test("a student below a job's minimum CGPA is told what the other drives need", async ({ page }) => {
@@ -64,6 +73,12 @@ test("a student below a job's minimum CGPA is told what the other drives need", 
   const list = page.getByRole("region", { name: "Drives you can apply to" });
   await expect(list).toContainText("No drives you can apply to yet.");
   await expect(list).toContainText("2 more drives at your college need a higher CGPA or another branch.");
+
+  // The overview says so too, instead of sending them to a recruiter whose drives are open already.
+  await page.getByRole("link", { name: "Overview" }).click();
+  await expect(page.getByTestId("next-step").filter({ visible: true })).toHaveText(
+    "2 open drives need a higher CGPA or another branch.",
+  );
 });
 
 test("after applying, branch and CGPA are fixed but the rest of the profile can still be saved", async ({ page }) => {

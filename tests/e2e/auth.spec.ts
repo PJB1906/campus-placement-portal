@@ -58,6 +58,8 @@ test("a demo started after another one ended shows only its own records", async 
 
   // Only links from here on: Next keeps recent pages until the browser loads one afresh.
   await page.getByRole("link", { name: "Log in to the demo" }).click();
+  // The home page has a link of the same name, so wait until the browser has left it.
+  await expect(page).toHaveURL(at("/login"));
   await page.getByRole("link", { name: "Log in as officer" }).click();
   await expect(page).toHaveURL(at("/login/officer"));
   await expect(page.getByLabel("College name")).toHaveValue("");
@@ -100,7 +102,7 @@ test("each visitor gets a separate account", async ({ browser }) => {
 test("a visitor stays logged in after a reload", async ({ page }) => {
   await createOfficer(page);
   await page.reload();
-  await expect(page.getByTestId("logged-in-as")).toContainText("Test Officer");
+  await expect(page.getByTestId("logged-in-as").filter({ visible: true })).toContainText("Test Officer");
 });
 
 test("the server sends visitors who aren't logged in to the right login page, before any page loads", async ({

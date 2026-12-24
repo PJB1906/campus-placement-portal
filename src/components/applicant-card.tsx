@@ -5,17 +5,36 @@
  */
 import { changeStageAction, makeOfferAction } from "@/app/actions/applications";
 import { ActionForm } from "@/components/action-form";
-import { DateField, NumberField } from "@/components/fields";
+import { Disclosure, Disclosures } from "@/components/disclosure";
+import { Confirm, DateField, NumberField } from "@/components/fields";
+import { OfferLine } from "@/components/offer-line";
+import { CARD, CardTop, Facts, type Fact } from "@/components/page-parts";
+import { ApplicationBadge } from "@/components/status-badge";
 import { BRANCH_LABEL, type Branch } from "@/lib/branches";
 import type { ApplicantView } from "@/lib/demo/applications";
-import { APPLICATION_STATUS_LABEL, formatDate, formatInr, formatPackageRange, OFFER_STATUS_LABEL } from "@/lib/format";
+import { formatPackageRange, OFFER_STATUS_LABEL } from "@/lib/format";
 
 const FORWARD_LABEL: Partial<Record<ApplicantView["status"], string>> = {
   SHORTLISTED: "Shortlist",
   INTERVIEWED: "Mark as interviewed",
 };
 
+const STAGE_LABELS = { applicationId: "Application", to: "Stage", confirm: "Confirmation" };
 const OFFER_LABELS = { offerPackage: "Offered package", joiningDate: "Joining date", applicationId: "Application" };
+
+function profileFacts(a: ApplicantView): Fact[] {
+  const facts: Fact[] = [{ icon: "building", name: "College", value: a.collegeName }];
+  if (a.branch === null) return [...facts, { icon: "user", name: "Profile", value: "No profile details yet" }];
+  facts.push(
+    { icon: "cap", name: "Branch", value: BRANCH_LABEL[a.branch as Branch] ?? a.branch },
+    { icon: "star", name: "CGPA", value: `CGPA ${a.cgpa}` },
+  );
+  if (a.gradYear !== null) {
+    facts.push({ icon: "calendar", name: "Graduation year", value: `Graduating ${a.gradYear}` });
+  }
+  if (a.skills.length > 0) facts.push({ icon: "checklist", name: "Skills", value: `Skills: ${a.skills.join(", ")}` });
+  return facts;
+}
 
 export function ApplicantCard({
   applicant: a,
@@ -28,27 +47,14 @@ export function ApplicantCard({
   joiningWindow: { from: string; to: string };
 }) {
   const forward = a.next.find((s) => s in FORWARD_LABEL);
-  const profile =
-    a.branch === null ? "No profile details yet" : `${BRANCH_LABEL[a.branch as Branch] ?? a.branch} · CGPA ${a.cgpa}`;
 
   return (
-    <li className="flex flex-col gap-3 rounded border border-zinc-300 p-3 dark:border-zinc-700">
-      <div>
-        <p className="font-medium">{a.studentName}</p>
-        <p className="text-sm text-zinc-700 dark:text-zinc-300">
-          {a.collegeName} · {profile}
-        </p>
-        {/* Announced when it changes: after a move the form that made it is gone or replaced. */}
-        <p aria-live="polite">
-          Status: <strong data-testid="application-status">{APPLICATION_STATUS_LABEL[a.status]}</strong>
-        </p>
-        {a.offer && (
-          <p className="text-sm">
-            Offer: {formatInr(a.offer.offerPackage)} a year, joining {formatDate(a.offer.joiningDate)} ·{" "}
-            {OFFER_STATUS_LABEL[a.offer.status]}
-          </p>
-        )}
-      </div>
+    <li className={`${CARD} flex flex-col gap-4 p-4 sm:p-6`}>
+      <CardTop title={a.studentName} status={<ApplicationBadge status={a.status} />}>
+        <Facts facts={profileFacts(a)} />
+      </CardTop>
+
+      {a.offer && <OfferLine offer={a.offer} label={OFFER_STATUS_LABEL[a.offer.status]} />}
 
       {forward && (
         // Keyed by stage, so the form starts fresh once the applicant has moved on.
@@ -56,7 +62,8 @@ export function ApplicantCard({
           key={forward}
           action={changeStageAction}
           submitLabel={FORWARD_LABEL[forward]!}
-          fieldLabels={{ applicationId: "Application", to: "Stage" }}
+          submitName={`${FORWARD_LABEL[forward]!}: ${a.studentName}`}
+          fieldLabels={STAGE_LABELS}
         >
           <input type="hidden" name="applicationId" value={a.id} />
           <input type="hidden" name="to" value={forward} />
@@ -64,9 +71,15 @@ export function ApplicantCard({
       )}
 
       {a.next.includes("OFFERED") && (
-        <ActionForm action={makeOfferAction} submitLabel="Make offer" fieldLabels={OFFER_LABELS}>
+        <ActionForm
+          action={makeOfferAction}
+          submitLabel="Make offer"
+          submitName={`Make offer to ${a.studentName}`}
+          pendingLabel="Sending…"
+          fieldLabels={OFFER_LABELS}
+        >
           <input type="hidden" name="applicationId" value={a.id} />
-          <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+          <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
             <NumberField
               name="offerPackage"
               label={`${OFFER_LABELS.offerPackage} (₹ a year)`}
@@ -87,19 +100,22 @@ export function ApplicantCard({
       )}
 
       {a.next.includes("REJECTED") && (
-        <ActionForm
-          key={`reject-${a.status}`}
-          action={changeStageAction}
-          submitLabel="Reject"
-          fieldLabels={{ applicationId: "Application", to: "Stage" }}
-        >
-          <input type="hidden" name="applicationId" value={a.id} />
-          <input type="hidden" name="to" value="REJECTED" />
-          <label className="flex items-center gap-2 text-sm">
-            <input type="checkbox" name="confirm" required className="size-5" />
-            <span>Yes, reject this applicant. This can&apos;t be undone.</span>
-          </label>
-        </ActionForm>
+        <Disclosures>
+          <Disclosure key={a.status} label="Reject" about={a.studentName}>
+            <ActionForm
+              action={changeStageAction}
+              submitLabel="Reject"
+              submitName={`Reject ${a.studentName}`}
+              pendingLabel="Rejecting…"
+              tone="danger"
+              fieldLabels={STAGE_LABELS}
+            >
+              <input type="hidden" name="applicationId" value={a.id} />
+              <input type="hidden" name="to" value="REJECTED" />
+              <Confirm>Yes, reject this applicant. This can&apos;t be undone.</Confirm>
+            </ActionForm>
+          </Disclosure>
+        </Disclosures>
       )}
     </li>
   );

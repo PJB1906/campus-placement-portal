@@ -23,7 +23,7 @@ test("one visitor can log in as officer, recruiter and student, and switch betwe
 
   await page.getByRole("link", { name: "Switch role" }).click();
   await expect(page).toHaveURL(at("/login"));
-  await expect(page.getByRole("region", { name: "Placement officer" })).toContainText("You are logged in.");
+  await expect(page.getByRole("region", { name: "Placement officer" })).toContainText("You are logged in");
   await page.getByRole("link", { name: "Log in as recruiter" }).click();
   await expect(page.getByRole("heading", { level: 1, name: "Recruiter login" })).toBeVisible();
   // Found by its role, so never one of the hidden pages.
@@ -117,7 +117,18 @@ test("a role cookie for a role the visitor doesn't hold gets them nowhere", asyn
   ]);
   await page.goto("/student");
   await expect(page).toHaveURL(at("/login/student"));
-  await expect(page.getByRole("heading", { level: 1, name: "Student", exact: true })).toHaveCount(0);
+  await expect(page.getByRole("heading", { level: 1, name: "Student overview" })).toHaveCount(0);
+});
+
+test("a role cookie left behind by a deleted demo doesn't count as being logged in", async ({ page, context }) => {
+  await page.goto("/login");
+  await context.addCookies([
+    { name: "demo_role", value: "OFFICER", domain: new URL(page.url()).hostname, path: "/", httpOnly: true },
+  ]);
+  await page.reload();
+  const officer = page.getByRole("region", { name: "Placement officer" });
+  await expect(officer).toContainText("Start here");
+  await expect(officer).not.toContainText("You are logged in");
 });
 
 test("visitors never see each other's colleges", async ({ browser }) => {
@@ -152,4 +163,16 @@ test("the officer can rename their college, and bad input is explained", async (
   await expect(page.getByTestId("college-name").filter({ visible: true })).toContainText(
     "Sunrise College of Engineering, Pune",
   );
+});
+
+test("a new display name shows at the top of the page at once", async ({ page }) => {
+  await createOfficer(page);
+  const who = page.getByTestId("logged-in-as").filter({ visible: true });
+  await expect(who).toContainText("Test Officer");
+  const form = page.getByRole("region", { name: "Your display name" });
+  await form.getByLabel("Display name").fill("Another Officer");
+  await form.getByRole("button", { name: "Save name" }).click();
+  await expect(form.getByRole("status")).toHaveText("Name saved.");
+  await expect(who).toContainText("Another Officer");
+  await expect(page.getByRole("main")).toContainText(/Hello,\s*Another Officer/);
 });

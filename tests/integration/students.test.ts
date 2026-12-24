@@ -169,6 +169,7 @@ describe("the drives list", () => {
     expect(list.ineligible).toEqual({ count: 2, reasons: ["CGPA_TOO_LOW", "BRANCH_NOT_ALLOWED"] });
     expect(list.eligible.find((d) => d.title === "Open To All")).toMatchObject({
       companyName: "Example Labs",
+      description: JOB.description,
       location: "Pune",
       minPackage: 600000,
       maxPackage: 900000,

@@ -1,10 +1,15 @@
 // Shared e2e steps: the role logins and the main moves of each role, through the real forms.
 // All names are synthetic.
-import { expect, type Page } from "@playwright/test";
+import { expect, type Locator, type Page } from "@playwright/test";
 
 /** Matches exactly this path: `/officer` alone would also be found at the end of `/login/officer`. */
 export function at(path: string): RegExp {
   return new RegExp(`^https?://[^/]+${path}$`);
+}
+
+/** Opens a part of a page that stays closed until asked for, such as the step that rejects an applicant. */
+export async function open(scope: Locator, label: string) {
+  await scope.locator("summary").filter({ hasText: label }).click();
 }
 
 /** Goes from the home page to the login page, as a visitor does. A demo starts later, with the first login. */
@@ -44,7 +49,8 @@ export async function postJob(
   } = {},
 ) {
   await page.goto("/recruiter");
-  await page.getByRole("link", { name: "Post a job" }).click();
+  // The menu has a link of the same name.
+  await page.getByRole("main").getByRole("link", { name: "Post a job" }).click();
   await expect(page).toHaveURL(/\/recruiter\/jobs\/new$/);
   await page.getByLabel("Job title").fill(title);
   await page.getByLabel("Description").fill("Build and test backend services with a small team.");
@@ -81,6 +87,11 @@ export async function createRecruiter(page: Page, fullName = "Test Recruiter", c
 
 /** A graduation year inside the profile form's range whatever today is: next year. */
 export const GRAD_YEAR = String(new Date().getUTCFullYear() + 1);
+
+/** A date about a month ahead, as a date field expects it. */
+export function soon(): string {
+  return new Date(Date.now() + 30 * 86_400_000).toISOString().slice(0, 10);
+}
 
 /** As the student: fills in and saves the profile (Computer Science, the given CGPA). */
 export async function fillProfile(page: Page, cgpa = "8") {

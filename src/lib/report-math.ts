@@ -21,6 +21,13 @@ export function packageStats(packages: number[]): PackageStats | null {
   };
 }
 
+/** The top of a chart's scale: the first of 2, 4, 6, 8, 10, 20, 40… that holds `most`, so half of it is whole too. */
+export function scaleTop(most: number): number {
+  for (let unit = 1; ; unit *= 10) {
+    for (const step of [2, 4, 6, 8, 10]) if (step * unit >= most) return step * unit;
+  }
+}
+
 /** Placed as a percentage of registered, to one decimal; null when nobody is registered. */
 export function placementRate(placed: number, registered: number): number | null {
   if (registered === 0) return null;

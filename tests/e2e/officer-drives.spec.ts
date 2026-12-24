@@ -8,15 +8,12 @@ import {
   createStudent,
   fillProfile,
   officerDriveCard,
+  open,
   postJob,
   requestDrive,
+  soon,
   switchTo,
 } from "./demo-steps";
-
-/** A date about a month ahead, as the date input expects it. */
-function soon(): string {
-  return new Date(Date.now() + 30 * 86_400_000).toISOString().slice(0, 10);
-}
 
 test.beforeEach(async ({ page }) => {
   await createOfficer(page);
@@ -37,6 +34,9 @@ test("an officer approves drives and they become visible to eligible students", 
     const card = officerDriveCard(page, title);
     await expect(card.getByTestId("drive-status")).toHaveText("Requested");
     await expect(card).toContainText("Approving fixes this job's package range, minimum CGPA and branches.");
+    // What the officer decides on.
+    await open(card, "Job description");
+    await expect(card.getByText("Build and test backend services with a small team.")).toBeVisible();
     await card.getByRole("button", { name: `Approve ${title} at Example Labs` }).click();
     await expect(card.getByTestId("drive-status")).toHaveText("Approved");
   }
@@ -69,14 +69,15 @@ test("every role is told that a requested drive waits for the officer", async ({
   await expect(drives).toContainText("Students can't see a requested drive until the college's placement officer");
 
   await switchTo(page, "officer");
-  await expect(page.getByTestId("waiting-drives")).toHaveText("2 requests are waiting for your answer.");
+  const next = page.getByRole("region", { name: "Next step" });
+  await expect(next).toContainText("2 requests are waiting for your answer.");
   await page.getByRole("link", { name: "Drive requests" }).click();
   await officerDriveCard(page, "Graduate Engineer")
     .getByRole("button", { name: "Approve Graduate Engineer at Example Labs" })
     .click();
   await expect(officerDriveCard(page, "Graduate Engineer").getByTestId("drive-status")).toHaveText("Approved");
-  await page.getByRole("link", { name: "Back to your college" }).click();
-  await expect(page.getByTestId("waiting-drives")).toHaveText("1 request is waiting for your answer.");
+  await page.getByRole("link", { name: "Overview" }).click();
+  await expect(next).toContainText("1 request is waiting for your answer.");
 
   // Once approved, the recruiter's note goes away, and the student sees one drive and hears about the other.
   await switchTo(page, "recruiter");
@@ -91,6 +92,7 @@ test("every role is told that a requested drive waits for the officer", async ({
 
 test("an officer rejects a drive request only after confirming", async ({ page }) => {
   const card = officerDriveCard(page, "Graduate Engineer");
+  await open(card, "Reject");
   const reject = card.getByRole("button", { name: "Reject Graduate Engineer at Example Labs" });
   const confirm = card.getByLabel("Yes, reject this drive request. The recruiter can request it again.");
   await reject.click();
@@ -113,6 +115,7 @@ test("an officer dates a drive, then closes it, and students stop seeing it", as
   await expect(card.getByTestId("drive-status")).toHaveText("Approved");
 
   const date = soon();
+  await open(card, "Set a drive date");
   await card.getByLabel("Drive date").fill(date);
   await card.getByRole("button", { name: "Save date for Graduate Engineer at Example Labs" }).click();
   // Each form on the card has its own place for messages; the date form's shows this one.
@@ -122,9 +125,13 @@ test("an officer dates a drive, then closes it, and students stop seeing it", as
   await page.getByRole("link", { name: "Find drives" }).click();
   const list = page.getByRole("region", { name: "Drives you can apply to" });
   await expect(list.getByRole("listitem").filter({ hasText: "Graduate Engineer" })).toContainText("Drive on");
+  await switchTo(page, "recruiter");
+  await page.getByRole("link", { name: "Graduate Engineer" }).click();
+  await expect(page.getByRole("region", { name: "Drives" }).getByTestId("drive-list")).toContainText("Drive on");
 
   await switchTo(page, "officer");
   await page.getByRole("link", { name: "Drive requests" }).click();
+  await open(card, "Close");
   const close = card.getByRole("button", { name: "Close Graduate Engineer at Example Labs" });
   const confirm = card.getByLabel("Yes, close this drive. Students can't apply any more; its applicants carry on.");
   await close.click();

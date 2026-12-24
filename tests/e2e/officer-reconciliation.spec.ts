@@ -34,5 +34,5 @@ test("an officer runs the reconciliation checks on their college's records", asy
   );
   const checks = page.getByRole("region", { name: "What is checked" }).getByRole("listitem");
   await expect(checks).toHaveCount(8);
-  await expect(checks.first()).toContainText("Every accepted offer belongs to an accepted application");
+  await expect(checks.first()).toHaveText("Every accepted offer belongs to an accepted application: Passed");
 });

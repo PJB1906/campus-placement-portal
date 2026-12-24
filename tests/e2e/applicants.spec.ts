@@ -9,6 +9,8 @@ import {
   createRecruiter,
   createStudent,
   fillProfile,
+  GRAD_YEAR,
+  open,
   postJob,
   switchTo,
 } from "./demo-steps";
@@ -46,6 +48,10 @@ function joiningDate(): string {
 
 test("a recruiter shortlists an applicant, interviews them and makes an offer", async ({ page }) => {
   const card = await jobWithApplicant(page);
+  // What the student filled in, for the recruiter to judge by.
+  for (const fact of ["Computer Science", "CGPA 8", `Graduating ${GRAD_YEAR}`, "Skills: Python, SQL"]) {
+    await expect(card).toContainText(fact);
+  }
 
   await card.getByRole("button", { name: "Shortlist" }).click();
   await expect(card.getByTestId("application-status")).toHaveText("Shortlisted");
@@ -72,6 +78,7 @@ test("a recruiter shortlists an applicant, interviews them and makes an offer", 
 
 test("a recruiter rejects an applicant only after confirming", async ({ page }) => {
   const card = await jobWithApplicant(page);
+  await open(card, "Reject");
   const reject = card.getByRole("button", { name: "Reject" });
   const confirm = card.getByLabel("Yes, reject this applicant");
   await reject.click();

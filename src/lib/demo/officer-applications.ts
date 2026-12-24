@@ -4,6 +4,7 @@
  */
 import type { Prisma, PrismaClient } from "@/generated/prisma/client";
 import type { ApplicationStatus, OfferStatus } from "@/generated/prisma/enums";
+import type { StatusCounts } from "@/lib/application-state";
 import type { Actor } from "@/lib/auth/action-core";
 import { dateInIndia, type ApplicationFilterValues } from "@/lib/validation";
 
@@ -37,6 +38,14 @@ function collegeApplications(actor: Actor): Prisma.ApplicationWhereInput | null 
       job: { company: { ownerAuthUserId: actor.authUserId } },
     },
   };
+}
+
+/** How many applications the officer's college has in each status. Empty for any other role. */
+export async function countCollegeApplications(db: PrismaClient, actor: Actor): Promise<StatusCounts> {
+  const where = collegeApplications(actor);
+  if (!where) return {};
+  const groups = await db.application.groupBy({ by: ["status"], where, _count: true });
+  return Object.fromEntries(groups.map((g) => [g.status, g._count]));
 }
 
 export async function listCollegeApplications(

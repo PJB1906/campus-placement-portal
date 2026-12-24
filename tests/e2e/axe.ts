@@ -4,6 +4,13 @@ import type { Page } from "@playwright/test";
 
 /** One line per rule the page breaks as it stands now, naming up to three of the places. */
 export async function axeProblems(page: Page): Promise<string[]> {
+  // Buttons and links fade to their new colour, for example when light turns into dark. The rules are about the colours
+  // a visitor reads, not the ones a fade passes through, so let it end first. Only what is drawn counts: a browser never
+  // finishes the fade of a button inside a closed part of the page.
+  await page.evaluate(async () => {
+    const drawn = document.getAnimations().filter((a) => (a.effect as KeyframeEffect).target?.checkVisibility());
+    await Promise.allSettled(drawn.map((a) => a.finished));
+  });
   const result = await new AxeBuilder({ page })
     .withTags(["wcag2a", "wcag2aa", "wcag21a", "wcag21aa", "wcag22aa"])
     .analyze();

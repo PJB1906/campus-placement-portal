@@ -105,7 +105,14 @@ describe("job update, delete and drive request", () => {
     expect(JobUpdate.safeParse({ ...GOOD, jobId: UUID }).success).toBe(true);
     expect(JobUpdate.safeParse({ ...GOOD, jobId: "1" }).success).toBe(false);
     expect(JobUpdate.safeParse({ ...GOOD, jobId: UUID, maxPackage: "1" }).success).toBe(false);
-    expect(JobDelete.safeParse({ jobId: UUID }).success).toBe(true);
+    expect(JobDelete.safeParse({ jobId: UUID, confirm: "on" }).success).toBe(true);
+    expect(JobDelete.safeParse({ jobId: "1", confirm: "on" }).success).toBe(false);
+  });
+
+  it("deletes a job only with the confirmation ticked", () => {
+    expect(JobDelete.safeParse({ jobId: UUID }).error?.issues.map((i) => i.message)).toEqual([
+      "Tick the box to confirm you delete this job.",
+    ]);
   });
 
   it("needs at least one college, each a UUID, without duplicates", () => {

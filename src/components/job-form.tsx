@@ -4,6 +4,7 @@
  */
 import { ActionForm } from "@/components/action-form";
 import { CheckboxGroup, NumberField, TextArea, TextField } from "@/components/fields";
+import { Fixed } from "@/components/page-parts";
 import type { ActionState } from "@/lib/auth/action-core";
 import { BRANCH_LABEL, BRANCHES } from "@/lib/branches";
 import type { JobView } from "@/lib/demo/jobs";
@@ -23,21 +24,22 @@ const LABELS = {
 export function JobForm({
   action,
   submitLabel,
+  tone,
   job,
 }: {
   action: (state: ActionState, formData: FormData) => Promise<ActionState>;
   submitLabel: string;
+  tone?: "primary" | "secondary";
   job?: JobView;
 }) {
   return (
-    <ActionForm action={action} submitLabel={submitLabel} fieldLabels={LABELS}>
+    <ActionForm action={action} submitLabel={submitLabel} tone={tone} fieldLabels={LABELS}>
       {job && <input type="hidden" name="jobId" value={job.id} />}
       <TextField name="title" label={LABELS.title} defaultValue={job?.title} maxLength={100} />
       <TextArea name="description" label={LABELS.description} defaultValue={job?.description} maxLength={2000} />
       <TextField name="location" label={LABELS.location} defaultValue={job?.location} maxLength={100} />
       {job?.locked ? (
-        <div className="flex flex-col gap-1 rounded border border-zinc-300 p-3 text-sm dark:border-zinc-700">
-          <p className="font-medium">Fixed because a drive for this job is approved:</p>
+        <Fixed reason="Fixed because a drive for this job is approved:">
           <p>Package: {formatPackageRange(job.minPackage, job.maxPackage)}</p>
           <p>Minimum CGPA: {job.minCgpa > 0 ? job.minCgpa : "none"}</p>
           <p>Branches: {formatBranches(job.branches)}</p>
@@ -47,10 +49,10 @@ export function JobForm({
           {job.branches.map((b) => (
             <input key={b} type="hidden" name="branches" value={b} />
           ))}
-        </div>
+        </Fixed>
       ) : (
         <>
-          <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+          <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
             <NumberField
               name="minPackage"
               label={`${LABELS.minPackage} (₹ a year)`}

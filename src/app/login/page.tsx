@@ -1,68 +1,86 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { Suspense } from "react";
+import { BUTTON } from "@/components/button-style";
+import { Icon, ROLE_ICON } from "@/components/icons";
 import { NeedsJavaScript } from "@/components/needs-javascript";
+import { Banner, CARD, Loading, PageHeader } from "@/components/page-parts";
 import { ExistingLogin } from "@/components/role-login";
+import { SitePage } from "@/components/site-page";
 import type { Role } from "@/generated/prisma/enums";
 import { claimedRole } from "@/lib/auth/actor";
 import { ROLE_LOGIN } from "@/lib/auth/routes";
 import { getViewer } from "@/lib/auth/viewer";
 import { getPrisma } from "@/lib/db";
 import { listPersonas } from "@/lib/demo/world";
-import { ROLE_LABEL, ROLE_ORDER, ROLE_TITLE } from "@/lib/roles";
-
-const ABOUT: Record<Role, string> = {
-  OFFICER: "Runs placements at a college: approves drives, follows applications and reads the reports.",
-  RECRUITER: "Hires for a company: posts jobs, asks colleges for a drive and makes offers.",
-  STUDENT: "Looks for a job: fills in a profile, applies to drives and answers offers.",
-};
+import { ROLE_ABOUT, ROLE_LABEL, ROLE_ORDER, ROLE_TITLE } from "@/lib/roles";
 
 export const metadata: Metadata = { title: "Log in" };
 
 /** Choosing a role to log in to (D25). A visitor who is logged in switches roles here. */
 export default function LoginPage() {
   return (
-    <main className="mx-auto flex w-full max-w-3xl flex-1 flex-col gap-6 px-4 py-8 sm:px-8 sm:py-12">
-      <div className="flex flex-col gap-2">
-        <h1 className="text-2xl font-semibold sm:text-3xl">Log in</h1>
-        <p className="text-zinc-700 dark:text-zinc-300">
+    <SitePage>
+      <Banner className="rounded-2xl border border-border">
+        <PageHeader title="Log in">
           Choose a role. No email or password is needed: your first login starts a private demo in this browser, and you
           play all three roles in it, one at a time. Other visitors never see it. It is deleted 30 days after you
           started it.
-        </p>
-      </div>
+        </PageHeader>
+      </Banner>
       <NeedsJavaScript />
-      <Suspense fallback={<p className="text-zinc-600 dark:text-zinc-400">Loading…</p>}>
+      <Suspense fallback={<Loading />}>
         <Roles />
       </Suspense>
-    </main>
+    </SitePage>
   );
 }
 
 async function Roles() {
   const viewer = await getViewer();
   const personas = viewer ? await listPersonas(getPrisma(), viewer.authUserId) : [];
-  const active = await claimedRole();
-  return ROLE_ORDER.map((role) => {
-    const persona = personas.find((p) => p.role === role);
-    return (
-      <section
-        key={role}
-        aria-labelledby={`role-${role}`}
-        className="flex flex-col gap-3 rounded border border-zinc-300 p-4 dark:border-zinc-700"
-      >
-        <h2 id={`role-${role}`} className="text-lg font-semibold">
-          {ROLE_TITLE[role]}
-        </h2>
-        <p className="text-zinc-700 dark:text-zinc-300">{ABOUT[role]}</p>
-        {persona ? (
-          <ExistingLogin persona={persona} active={active === role} />
-        ) : (
-          <Link href={ROLE_LOGIN[role]} className="self-start underline">
-            Log in as {ROLE_LABEL[role]}
-          </Link>
-        )}
-      </section>
-    );
-  });
+  // The cookie only claims a role, and it stays behind when a demo is deleted.
+  const claimed = await claimedRole();
+  const active = personas.some((p) => p.role === claimed) ? claimed : null;
+  // The role to set up next stands out, and says why. The roles a visitor has are equal choices.
+  const next = ROLE_ORDER.find((role) => !personas.some((p) => p.role === role));
+  const mark = (role: Role) => {
+    if (role === active) return "You are logged in";
+    if (role === next) return personas.length === 0 ? "Start here" : "Set up next";
+    return null;
+  };
+  return (
+    <div className="grid gap-4 lg:grid-cols-3">
+      {ROLE_ORDER.map((role) => {
+        const persona = personas.find((p) => p.role === role);
+        return (
+          <section
+            key={role}
+            aria-label={ROLE_TITLE[role]}
+            className={`${CARD} flex flex-col items-start gap-3 p-5 sm:p-6`}
+          >
+            <div className="flex w-full items-center justify-between gap-3">
+              <span className="flex size-12 items-center justify-center rounded-xl bg-primary-soft text-primary-strong">
+                <Icon name={ROLE_ICON[role]} className="size-6" />
+              </span>
+              {mark(role) && (
+                <p className="rounded-full bg-primary-soft px-3 py-1 text-sm font-medium text-primary-strong">
+                  {mark(role)}
+                </p>
+              )}
+            </div>
+            <h2 className="text-xl">{ROLE_TITLE[role]}</h2>
+            <p className="flex-1 text-muted">{ROLE_ABOUT[role]}</p>
+            {persona ? (
+              <ExistingLogin persona={persona} active={active === role} tone="secondary" />
+            ) : (
+              <Link href={ROLE_LOGIN[role]} className={role === next ? BUTTON.primary : BUTTON.secondary}>
+                Log in as {ROLE_LABEL[role]}
+              </Link>
+            )}
+          </section>
+        );
+      })}
+    </div>
+  );
 }

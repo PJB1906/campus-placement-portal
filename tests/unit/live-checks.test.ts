@@ -6,11 +6,11 @@ import { checkLive, countFigures, liveAddress, SECURITY_HEADERS } from "../../sc
 const SITE = "https://demo.example.test";
 const FIGURES = 5;
 
-/** Two years of one institute, written the way React sends them: comments between the parts, then a script copy. */
+/** Two years of one institute, written the way React sends them, then the copy inside a script. */
 const BENCHMARKS = `<main><h1>Benchmarks</h1>
-<li><span>Graduating year <!-- -->2023-24</span><span>Graduating: <!-- -->400<!-- --> · Placed: <!-- -->300<!-- --> · Median salary:<!-- --> <!-- -->₹12,00,000 a year</span></li>
-<li><span>Graduating year <!-- -->2022-23</span><span>Graduating: <!-- -->380<!-- --> · Placed: <!-- -->290<!-- --> · Median salary:<!-- --> <!-- -->not published</span></li>
-</main><script>self.push("Graduating: 400 · Placed: 300 · Median salary: ₹12,00,000 a year")</script>`;
+<li><p>Graduating year <!-- -->2023-24</p><dl><div><dt>Graduating</dt> <dd data-figure="" class="x">400</dd></div><div><dt>Placed</dt> <dd data-figure="" class="x">300</dd></div><div><dt>Median salary</dt> <dd data-figure="" class="x">₹12,00,000 a year</dd></div></dl></li>
+<li><p>Graduating year <!-- -->2022-23</p><dl><div><dt>Graduating</dt> <dd data-figure="" class="x">380</dd></div><div><dt>Placed</dt> <dd data-figure="" class="x">290</dd></div><div><dt>Median salary</dt> <dd class="x">not published</dd></div></dl></li>
+</main><script>self.push('<dd data-figure="">400</dd>')</script>`;
 
 type Answer = { status: number; body?: string; headers?: Record<string, string> };
 
@@ -68,7 +68,7 @@ describe("checkLive", () => {
     [
       "a figure is missing",
       "/benchmarks",
-      { status: 200, body: BENCHMARKS.replace("380", "not published") },
+      { status: 200, body: BENCHMARKS.replace('<dd data-figure="" class="x">380', '<dd class="x">not published') },
       "benchmark figures",
     ],
     [
@@ -144,6 +144,12 @@ describe("countFigures", () => {
   it("counts each published value once, and not the copy inside a script", () => {
     expect(countFigures(BENCHMARKS)).toBe(FIGURES);
     expect(countFigures("<p>No benchmark figures are loaded in this database.</p>")).toBe(0);
+  });
+
+  it("doesn't count a mark without a number", () => {
+    for (const broken of ["", "NaN", "undefined", "not published"]) {
+      expect(countFigures(`<dd data-figure="">${broken}</dd>`), broken).toBe(0);
+    }
   });
 });
 

@@ -13,3 +13,10 @@ export const ROLE_TITLE: Record<Role, string> = {
 
 /** Officer first: a student needs a college, which the officer role creates. */
 export const ROLE_ORDER: Role[] = ["OFFICER", "RECRUITER", "STUDENT"];
+
+/** What the role is for, on the home page and the login pages. */
+export const ROLE_ABOUT: Record<Role, string> = {
+  STUDENT: "Looks for a job: fills in a profile, applies to drives and answers offers.",
+  RECRUITER: "Hires for a company: posts jobs, asks colleges for a drive and makes offers.",
+  OFFICER: "Runs placements at a college: approves drives, follows applications and reads the reports.",
+};

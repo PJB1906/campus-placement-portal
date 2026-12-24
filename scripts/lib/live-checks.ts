@@ -34,14 +34,11 @@ export function liveAddress(input: string): string {
   return url.origin;
 }
 
-/** How many published values the Benchmarks page shows. Scripts are left out: they hold a second copy. */
+/** How many published values the Benchmarks page shows: marked by the page, and with a number in them. */
 export function countFigures(html: string): number {
-  const text = html
-    .replace(/<script[\s\S]*?<\/script>/g, "")
-    .replace(/<!--[\s\S]*?-->/g, "")
-    .replace(/<[^>]+>/g, " ");
-  const row = /Graduating:\s*([^·]+?)\s*·\s*Placed:\s*([^·]+?)\s*·\s*Median salary:\s*(not published|₹[\d,]+)/g;
-  return [...text.matchAll(row)].flatMap((m) => m.slice(1)).filter((value) => value !== "not published").length;
+  // Scripts are left out: they hold a second copy of the page.
+  const page = html.replace(/<script[\s\S]*?<\/script>/g, "");
+  return page.match(/<dd data-figure=""[^>]*>₹?\d/g)?.length ?? 0;
 }
 
 type Answer = { status: number; headers: Headers; body: string };

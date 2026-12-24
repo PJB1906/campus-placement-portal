@@ -1,38 +1,177 @@
 @import "tailwindcss";
 
+/*
+ * The colours, by what they are for. Text on any surface below has a contrast of at least 4.5:1, and the edge of a
+ * control at least 3:1, in light and in dark (tests/unit/theme.test.ts). Each `-soft` colour is the background for
+ * the text colour of the same name.
+ */
 :root {
-  --background: #ffffff;
-  --foreground: #171717;
-  --focus: #1d4ed8;
   /* Native controls (date picker, select list, scroll bars) follow the page's light or dark. */
   color-scheme: light dark;
-}
 
-@theme inline {
-  --color-background: var(--background);
-  --color-foreground: var(--foreground);
+  --background: #f6f6f4;
+  --card: #ffffff;
+  --subtle: #eff1f2;
+  --foreground: #2b3137;
+  --muted: #565e68;
+
+  /* `border` only separates things. `control` is the edge of something a visitor can use. */
+  --border: #dde1e5;
+  --control: #6e7883;
+
+  /* The block with the app's name, and the page that is open in the menu. `raised` is for what stands out on it. */
+  --brand: #435b76;
+  --brand-raised: #5a7390;
+  --on-brand: #ffffff;
+
+  /* The bars behind the titles: blue-grey, and cream for the part at the side. */
+  --band: #d3dee7;
+  --band-warm: #f7e8d5;
+
+  --primary: #435b76;
+  --primary-strong: #2f4358;
+  --on-primary: #ffffff;
+  --primary-soft: #dde6ee;
+
+  --success: #2d6a45;
+  --success-soft: #dfeee3;
+  --warning: #7c4f07;
+  --warning-soft: #fbe5b6;
+  --danger: #a5352c;
+  --danger-soft: #f9dcd8;
+  --neutral: #565e68;
+  --neutral-soft: #e9ebed;
+
+  --chart: #4c6785;
+  --chart-track: #e3e9ee;
 }
 
 @media (prefers-color-scheme: dark) {
   :root {
-    --background: #0a0a0a;
-    --foreground: #ededed;
-    --focus: #93c5fd;
+    --background: #15181c;
+    --card: #1d2126;
+    --subtle: #272c32;
+    --foreground: #e8eaed;
+    --muted: #a9b1ba;
+
+    --border: #343a41;
+    --control: #808b96;
+
+    --brand: #2e4156;
+    --brand-raised: #435d78;
+    --on-brand: #ffffff;
+
+    --band: #2b3a49;
+    --band-warm: #40362a;
+
+    --primary: #9fbad6;
+    --primary-strong: #c3d6ea;
+    --on-primary: #16212d;
+    --primary-soft: #2a3847;
+
+    --success: #93d3a9;
+    --success-soft: #1d3828;
+    --warning: #f1c983;
+    --warning-soft: #453610;
+    --danger: #f2a79f;
+    --danger-soft: #472421;
+    --neutral: #b4bbc3;
+    --neutral-soft: #2d333a;
+
+    --chart: #6f93b8;
+    --chart-track: #2b3540;
   }
 }
 
-body {
-  background: var(--background);
-  color: var(--foreground);
-  font-family: system-ui, sans-serif;
-  /* Names, titles and ids are typed by visitors and may have no space to wrap at. */
-  overflow-wrap: anywhere;
+@theme inline {
+  /* Tailwind's own colours are switched off, so a page can only use the ones above. */
+  --color-*: initial;
+  --color-background: var(--background);
+  --color-card: var(--card);
+  --color-subtle: var(--subtle);
+  --color-foreground: var(--foreground);
+  --color-muted: var(--muted);
+  --color-border: var(--border);
+  --color-control: var(--control);
+  --color-brand: var(--brand);
+  --color-brand-raised: var(--brand-raised);
+  --color-on-brand: var(--on-brand);
+  --color-band: var(--band);
+  --color-band-warm: var(--band-warm);
+  --color-primary: var(--primary);
+  --color-primary-strong: var(--primary-strong);
+  --color-on-primary: var(--on-primary);
+  --color-primary-soft: var(--primary-soft);
+  --color-success: var(--success);
+  --color-success-soft: var(--success-soft);
+  --color-warning: var(--warning);
+  --color-warning-soft: var(--warning-soft);
+  --color-danger: var(--danger);
+  --color-danger-soft: var(--danger-soft);
+  --color-neutral: var(--neutral);
+  --color-neutral-soft: var(--neutral-soft);
+  --color-chart: var(--chart);
+  --color-chart-track: var(--chart-track);
+
+  --font-sans: var(--font-inter), system-ui, sans-serif;
 }
 
-/* One focus ring for keyboard users, in a colour that shows on the page and on the dark buttons. */
+@layer base {
+  body {
+    background: var(--background);
+    color: var(--foreground);
+    font-family: var(--font-sans);
+    /* Names, titles and ids are typed by visitors and may have no space to wrap at. */
+    overflow-wrap: anywhere;
+  }
+
+  h1,
+  h2,
+  h3 {
+    font-weight: 700;
+    text-wrap: balance;
+  }
+
+  button:not(:disabled),
+  select,
+  summary,
+  label:has(> input[type="checkbox"]) {
+    cursor: pointer;
+  }
+
+  /* No wait for a possible double tap. */
+  a,
+  button,
+  input,
+  label,
+  select,
+  summary {
+    touch-action: manipulation;
+  }
+
+  input[type="checkbox"] {
+    accent-color: var(--primary);
+  }
+}
+
+/* One focus ring for keyboard users. A surface it wouldn't show on sets another colour for it (`--ring`). */
 :focus-visible {
-  outline: 2px solid var(--focus);
+  outline: 2px solid var(--ring, var(--primary-strong));
   outline-offset: 2px;
+}
+
+/* The skip link moves focus to the page's content, which is not a control. */
+main:focus-visible {
+  outline: none;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  ::before,
+  ::after {
+    animation: none !important;
+    transition: none !important;
+  }
 }
 
 /*
@@ -44,6 +183,7 @@ body {
   @media (pointer: coarse), (max-width: 40rem) {
     button,
     select,
+    summary,
     textarea,
     input:not([type="checkbox"], [type="hidden"]) {
       min-height: 2.75rem;

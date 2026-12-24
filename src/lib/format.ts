@@ -1,11 +1,19 @@
 /** Display helpers shared by pages. */
 import type { ApplicationStatus, DriveStatus, OfferStatus } from "@/generated/prisma/enums";
 import { BRANCH_LABEL, type Branch } from "@/lib/branches";
+import type { EligibilityReason } from "@/lib/eligibility";
 
 const INR = new Intl.NumberFormat("en-IN", { style: "currency", currency: "INR", maximumFractionDigits: 0 });
 
 export function formatInr(amount: number): string {
   return INR.format(amount);
+}
+
+const COUNT = new Intl.NumberFormat("en-IN");
+
+/** A count with its thousands apart, as "14,617". */
+export function formatCount(n: number): string {
+  return COUNT.format(n);
 }
 
 export function formatPackageRange(min: number, max: number): string {
@@ -15,6 +23,17 @@ export function formatPackageRange(min: number, max: number): string {
 export function formatBranches(codes: string[]): string {
   if (codes.length === 0) return "All branches";
   return codes.map((c) => BRANCH_LABEL[c as Branch] ?? c).join(", ");
+}
+
+/** What an open drive can need that a student's profile doesn't have. The other reasons are not about the profile. */
+const NEED: Partial<Record<EligibilityReason, string>> = {
+  CGPA_TOO_LOW: "a higher CGPA",
+  BRANCH_NOT_ALLOWED: "another branch",
+};
+
+/** "a higher CGPA or another branch" for several drives together; a single drive that lacks both needs one and the other. */
+export function formatNeeds({ count, reasons }: { count: number; reasons: EligibilityReason[] }): string {
+  return reasons.flatMap((r) => NEED[r] ?? []).join(count === 1 ? " and " : " or ");
 }
 
 const DATE = new Intl.DateTimeFormat("en-IN", { day: "numeric", month: "short", year: "numeric", timeZone: "UTC" });
@@ -55,3 +74,14 @@ export const DRIVE_STATUS_LABEL: Record<DriveStatus, string> = {
   REJECTED: "Rejected",
   CLOSED: "Closed",
 };
+
+/** The first letters of a name's first and last word, for the round sign beside it: "MV". */
+export function initials(name: string): string {
+  const words = name.trim().split(/\s+/);
+  const picked = words.length > 1 ? [words[0]!, words.at(-1)!] : words;
+  // Array.from splits a text into whole letters; an index could cut one in half.
+  return picked
+    .map((word) => Array.from(word)[0] ?? "")
+    .join("")
+    .toUpperCase();
+}
