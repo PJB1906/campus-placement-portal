@@ -126,6 +126,22 @@ test("figures count up when their page opens, and never jump back to zero before
   expect(loaded.at(-1)).toBe(await added());
 });
 
+test("every part of the home page is there once it is scrolled to, and on paper", async ({ page }) => {
+  await page.goto("/");
+  const parts = page.locator("main > .on-sight");
+  await expect(parts).toHaveCount(6);
+  const seen = (i: number) =>
+    parts.nth(i).evaluate((el) => `${getComputedStyle(el).opacity} ${getComputedStyle(el).translate}`);
+  expect(await seen(5), "the last part, before the visitor gets there").toMatch(/^0 /);
+  for (let i = 0; i < 6; i++) {
+    await parts.nth(i).evaluate((el) => el.scrollIntoView({ block: "center" }));
+    await expect.poll(() => seen(i), `part ${i + 1}`).toBe("1 0px");
+  }
+  await page.evaluate(() => window.scrollTo(0, 0));
+  await page.emulateMedia({ media: "print" });
+  for (let i = 0; i < 6; i++) await expect.poll(() => seen(i), `part ${i + 1} on paper`).toMatch(/^1 /);
+});
+
 test("the marker in the menu glides to the page that opens", async ({ page }) => {
   await createOfficer(page);
   const menu = page.getByRole("navigation", { name: "Placement officer pages" });

@@ -6,9 +6,18 @@ import { at, createOfficer, profileMenu } from "./demo-steps";
 
 const header = (page: Page) => page.getByRole("banner").getByRole("navigation", { name: "Site" });
 
-test("the header leads back to the role a visitor is logged in to, and else to the login", async ({ page }) => {
+test("the header leads back to the role a visitor is logged in to, and else to the login", async ({
+  page,
+  baseURL,
+}) => {
   await page.goto("/");
   await expect(header(page).getByRole("link", { name: "Log in" })).toHaveAttribute("href", "/login");
+  // The cookie that names the role stays behind when a demo is deleted after its 30 days.
+  await page.context().addCookies([{ name: "demo_role", value: "OFFICER", url: baseURL! }]);
+  await page.goto("/login");
+  await expect(page.getByRole("region", { name: "Placement officer" })).toContainText("Start here");
+  await expect(header(page).getByRole("link", { name: "Log in" })).toBeVisible();
+  await expect(header(page).getByRole("link", { name: "Back to the officer area" })).toHaveCount(0);
 
   await createOfficer(page);
   for (const path of ["/", "/benchmarks", "/account"]) {

@@ -1,6 +1,6 @@
 /**
- * Light or dark, as the visitor chose it in the profile menu. "auto" follows the device and is what counts until they
- * choose. The choice is kept in this browser only; the server never learns it.
+ * Light or dark, as the visitor chose it in the profile menu or at the foot of a public page. "auto" follows the device
+ * and is what counts until they choose. The choice is kept in this browser only; the server never learns it.
  */
 export const THEMES = ["light", "dark", "auto"] as const;
 export type Theme = (typeof THEMES)[number];

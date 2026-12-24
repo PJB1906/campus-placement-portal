@@ -12,6 +12,14 @@ export default function manifest(): MetadataRoute.Manifest {
     display: "browser",
     background_color: "#f6f6f4",
     theme_color: "#435b76",
-    icons: [192, 512].map((size) => ({ src: `/icon-${size}.png`, sizes: `${size}x${size}`, type: "image/png" })),
+    // "maskable": Android may cut the icon to a shape of its own. The cap stands far enough from the edges for that.
+    icons: [192, 512].flatMap((size) =>
+      (["any", "maskable"] as const).map((purpose) => ({
+        src: `/icon-${size}.png`,
+        sizes: `${size}x${size}`,
+        type: "image/png",
+        purpose,
+      })),
+    ),
   };
 }

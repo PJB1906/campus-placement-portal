@@ -6,6 +6,7 @@ import { Icon, ROLE_ICON } from "@/components/icons";
 import { LogInLink, SitePage } from "@/components/site-page";
 import { claimedRole } from "@/lib/auth/actor";
 import { ROLE_HOME } from "@/lib/auth/routes";
+import { getViewer } from "@/lib/auth/viewer";
 import { ROLE_LABEL } from "@/lib/roles";
 
 export function PublicPage({ children }: { children: ReactNode }) {
@@ -24,9 +25,10 @@ export function PublicPage({ children }: { children: ReactNode }) {
 }
 
 async function WayIn() {
-  // The cookie only claims a role. The area behind the link asks the database, and sends anyone else to its login.
+  // The cookie only claims a role, and it stays behind when a demo is deleted. Whether the visitor really has that role
+  // is for the area behind the link to say: it asks the database, and sends anyone else to a login.
   const role = await claimedRole();
-  if (!role) return <LogInLink />;
+  if (!role || !(await getViewer())) return <LogInLink />;
   return (
     <Link href={ROLE_HOME[role]} className={BRAND_LINK}>
       <Icon name={ROLE_ICON[role]} />

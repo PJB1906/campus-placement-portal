@@ -16,7 +16,7 @@ export const metadata: Metadata = {
   // A page that sets its own title becomes "Reports | Campus Placement Portal".
   title: { default: SITE_NAME, template: `%s | ${SITE_NAME}` },
   description: SITE_ABOUT,
-  // What a chat or a social network shows for a link to the site, beside the picture (opengraph-image.png).
+  // What a chat or a social network shows for a link to the site, beside the picture (opengraph-image.jpg).
   openGraph: { type: "website", siteName: SITE_NAME, locale: "en_IN" },
   twitter: { card: "summary_large_image" },
 };

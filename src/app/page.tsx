@@ -37,7 +37,7 @@ const SIDES: { role: Role; title: string; text: string; picture: Picture; alt: s
   {
     role: "RECRUITER",
     title: "From the job post to the offer, on one page",
-    text: "A job, its drives and everyone who applied stand together. Each applicant shows the moves that are allowed next, and nothing else.",
+    text: "A job, its drives and everyone who applied stand together. Each applicant shows only the moves that are allowed next.",
     picture: { light: recruiterLight, dark: recruiterDark },
     alt: "A recruiter's job page: an applicant's profile and the form for an offer",
   },
@@ -110,7 +110,7 @@ export default function Home() {
             <div className="overflow-hidden rounded-4xl border-6 border-brand bg-card shadow-2xl sm:hidden lg:absolute lg:right-0 lg:-bottom-6 lg:block lg:w-52">
               <AppPicture
                 picture={{ light: phoneLight, dark: phoneDark }}
-                alt="A student's application on a phone, with an offer to accept or decline"
+                alt="A student's applications on a phone: one shortlisted, and one with an offer"
                 sizes="16rem"
               />
             </div>
