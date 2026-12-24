@@ -33,7 +33,7 @@ export function StudentApplicationCard({ application: a }: { application: Studen
       <StageTrack history={a.history} />
 
       {a.offer && (
-        <div className="flex flex-col gap-4 rounded-lg bg-subtle p-4">
+        <div className="flex flex-col gap-4 rounded-lg bg-background p-4">
           <OfferLine offer={a.offer} label={STUDENT_OFFER_LABEL[a.offer.status]} />
           {a.offer.status === "OPEN" && (
             <div className="grid gap-4 md:grid-cols-2">

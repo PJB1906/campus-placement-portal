@@ -104,6 +104,7 @@ function ByStatus({ applications }: { applications: StatusCounts }) {
     <Section title="Applications by status">
       <div className={`${CARD} p-4 sm:p-6`}>
         <BarList
+          full={totalOf(applications)}
           rows={statuses.map((s) => ({
             key: s,
             label: (

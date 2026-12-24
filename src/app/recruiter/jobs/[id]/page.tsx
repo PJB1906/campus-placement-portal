@@ -68,7 +68,7 @@ async function Job({ params }: { params: PageProps<"/recruiter/jobs/[id]">["para
         ) : (
           <ul className="flex flex-col gap-3" data-testid="drive-list">
             {job.drives.map((d) => (
-              <li key={d.id} className={`${CARD} flex flex-col gap-1 p-4`}>
+              <li key={d.id} className={`${CARD} flex flex-col gap-1 p-4 sm:px-6`}>
                 <span className="flex flex-wrap items-center justify-between gap-x-6 gap-y-2">
                   <span className="min-w-0 font-medium">
                     {d.collegeName}, {d.collegeCity}
@@ -102,7 +102,7 @@ async function Job({ params }: { params: PageProps<"/recruiter/jobs/[id]">["para
         ) : requestable.length === 0 ? (
           <p className="text-muted">Every college in your demo already has an open request.</p>
         ) : (
-          <div className={`${CARD} p-4 sm:p-5`}>
+          <div className={`${CARD} p-4 sm:p-6`}>
             <ActionForm
               action={requestDriveAction}
               submitLabel="Request drive"

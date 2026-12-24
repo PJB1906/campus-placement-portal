@@ -27,7 +27,7 @@ export function OfficerDriveCard({ drive: d }: { drive: CollegeDriveView }) {
   if (d.driveDate) more.push({ icon: "calendar", name: "Drive date", value: `Drive on ${formatDate(d.driveDate)}` });
 
   return (
-    <li className={`${CARD} flex flex-col gap-4 p-4 sm:p-5`}>
+    <li className={`${CARD} flex flex-col gap-4 p-4 sm:p-6`}>
       <CardTop title={d.title} status={<DriveBadge status={d.status} />}>
         <JobFacts job={d} company={d.companyName} more={more} />
       </CardTop>

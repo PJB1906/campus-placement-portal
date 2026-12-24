@@ -57,7 +57,7 @@ export function Panel({ title, intro, children }: { title: string; intro?: React
 /** What a list shows while it has nothing in it. */
 export function Empty({ icon, children }: { icon: IconName; children: ReactNode }) {
   return (
-    <div className={`${CARD} flex items-center gap-4 border-dashed p-5 text-muted`}>
+    <div className={`${CARD} flex items-center gap-4 border-dashed p-4 text-muted sm:p-6`}>
       <Icon name={icon} className="size-6" />
       <p>{children}</p>
     </div>

@@ -132,7 +132,7 @@ async function RecruiterHome() {
 
 function JobCard({ job, applicants }: { job: JobView; applicants: number }) {
   return (
-    <li className={`${CARD} flex flex-col gap-3 p-4 sm:p-5`}>
+    <li className={`${CARD} flex flex-col gap-3 p-4 sm:p-6`}>
       <h3 className="text-lg">
         <Link href={jobPage(job)} className={TEXT_LINK}>
           {job.title}

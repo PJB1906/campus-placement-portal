@@ -70,6 +70,7 @@ async function Usage() {
       <Section title="Events per role">
         <div className={`${CARD} p-4 sm:p-6`}>
           <BarList
+            full={report.total}
             rows={report.byRole.map((r) => ({
               key: r.role ?? "none",
               label: r.role ? ROLE_LABEL[r.role] : "Not logged in",
@@ -94,6 +95,7 @@ async function Usage() {
         ) : (
           <div className={`${CARD} p-4 sm:p-6`}>
             <BarList
+              full={report.total}
               rows={report.topRoutes.map((r) => ({
                 key: r.route,
                 label: <code>{r.route}</code>,

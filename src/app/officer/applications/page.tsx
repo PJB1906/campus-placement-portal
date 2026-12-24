@@ -108,7 +108,7 @@ function ApplicationRow({ application: a }: { application: CollegeApplicationVie
     { icon: "calendar", name: "Applied on", value: `Applied on ${formatDate(a.appliedOn)}` },
   ];
   return (
-    <li className="flex flex-col gap-3 p-4 sm:p-5">
+    <li className="flex flex-col gap-3 p-4 sm:p-6">
       <CardTop title={`${a.studentName} · ${a.title}`} status={<ApplicationBadge status={a.status} />} announce={false}>
         <Facts facts={facts} />
       </CardTop>

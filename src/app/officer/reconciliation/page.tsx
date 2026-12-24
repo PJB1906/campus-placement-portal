@@ -46,7 +46,7 @@ async function Reconciliation() {
         {problems.length > 0 && (
           <ul className={`${CARD} divide-y divide-border`}>
             {problems.map((p) => (
-              <li key={`${p.check_name}-${p.entity_id}`} className="flex flex-col gap-1 p-4 sm:p-5">
+              <li key={`${p.check_name}-${p.entity_id}`} className="flex flex-col gap-1 p-4 sm:p-6">
                 <span className="font-medium">{CHECK_TITLES[p.check_name] ?? p.check_name}: failed</span>
                 <span>{p.detail}</span>
                 <span className="text-sm text-muted">
@@ -61,7 +61,7 @@ async function Reconciliation() {
       <Section title="What is checked">
         <ul className={`${CARD} divide-y divide-border`}>
           {CHECKS.map(([name, title]) => (
-            <li key={name} className="flex items-start justify-between gap-4 p-4">
+            <li key={name} className="flex items-start justify-between gap-4 p-4 sm:px-6">
               <span className="min-w-0">
                 {title}
                 <span className="sr-only">: </span>

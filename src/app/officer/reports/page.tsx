@@ -87,7 +87,7 @@ function Packages({ title, rows }: { title: string; rows: PackageRow[] }) {
       ) : (
         <ul className={`${CARD} divide-y divide-border`}>
           {rows.map((r) => (
-            <li key={r.key} className="flex flex-col gap-3 p-4 sm:p-5">
+            <li key={r.key} className="flex flex-col gap-3 p-4 sm:p-6">
               <div className="flex flex-wrap items-baseline justify-between gap-x-6 gap-y-1">
                 <h3 className="min-w-0 text-lg">{r.group}</h3>
                 <p className="text-sm text-muted">

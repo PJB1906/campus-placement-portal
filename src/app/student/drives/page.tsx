@@ -113,7 +113,7 @@ async function Drives({ searchParams }: { searchParams: PageProps<"/student/driv
         ) : (
           <ul className="flex flex-col gap-4">
             {drives.eligible.map((d) => (
-              <li key={d.driveId} className={`${CARD} flex flex-col gap-4 p-4 sm:p-5`}>
+              <li key={d.driveId} className={`${CARD} flex flex-col gap-4 p-4 sm:p-6`}>
                 <div className="flex flex-col gap-2">
                   <h3 className="text-lg">{d.title}</h3>
                   <JobFacts

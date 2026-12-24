@@ -33,11 +33,12 @@ export function HeroFigure({
   );
 }
 
-/** `share` is the part of the full width, from 0 to 1. */
+/** `share` is the part of the full width, from 0 to 1. Anything above 0 shows at least a sliver. */
 export function Bar({ share }: { share: number }) {
+  const percent = share > 0 ? Math.max(1, Math.round(share * 100)) : 0;
   return (
     <div aria-hidden="true" className="h-2.5 w-full rounded-r bg-chart-track">
-      <div className="h-full rounded-r bg-chart" style={{ width: `${Math.round(share * 100)}%` }} />
+      <div className="h-full rounded-r bg-chart" style={{ width: `${percent}%` }} />
     </div>
   );
 }
@@ -48,10 +49,9 @@ export function BarList({
   full,
 }: {
   rows: { key: string; label: ReactNode; amount: number; value: string }[];
-  /** The amount of a full bar, where there is one (100 for a rate). Otherwise the largest row fills its bar. */
-  full?: number;
+  /** What a full bar stands for: the total that the rows are parts of, or 100 for a rate. */
+  full: number;
 }) {
-  const most = full ?? Math.max(...rows.map((r) => r.amount), 1);
   return (
     <ul className="flex flex-col gap-4">
       {rows.map((r) => (
@@ -63,7 +63,7 @@ export function BarList({
             </span>
             <span className="shrink-0 font-semibold">{r.value}</span>
           </span>
-          <Bar share={r.amount / most} />
+          <Bar share={full > 0 ? r.amount / full : 0} />
         </li>
       ))}
     </ul>
