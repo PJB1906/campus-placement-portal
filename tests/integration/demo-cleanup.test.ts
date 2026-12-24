@@ -9,8 +9,8 @@ import { gradYearRange, todayInIndia } from "@/lib/validation";
 import { runReconciliation } from "../../scripts/lib/reconcile";
 import type { ThrowawayDatabase } from "../../scripts/lib/throwaway-db";
 import { migratedDatabase } from "./helpers/db";
-import { drive as makeDrive, visitor as makeVisitor, type Visitor } from "./helpers/demo-world";
-import { holdOpen, outcome, untilWaitingOrDone } from "./helpers/locks";
+import { drive as makeDrive, JOB, visitor as makeVisitor, type Visitor } from "./helpers/demo-world";
+import { holdOpen, outcome, pause, untilWaitingOrDone } from "./helpers/locks";
 
 const current = vi.hoisted(() => ({ prisma: null as unknown }));
 vi.mock("@/lib/db", async (importOriginal) => ({
@@ -20,6 +20,8 @@ vi.mock("@/lib/db", async (importOriginal) => ({
 
 const { deleteOldDemos } = await import("@/lib/demo/cleanup");
 const { changeStage, makeOffer } = await import("@/lib/demo/applications");
+const { createOfficer, createRecruiter } = await import("@/lib/demo/world");
+const { updateJob } = await import("@/lib/demo/jobs");
 const { saveStudentDetail } = await import("@/lib/demo/students");
 const { acceptOffer, applyToDrive } = await import("@/lib/demo/student-applications");
 const { GET } = await import("@/app/cron/cleanup/route");
@@ -82,6 +84,28 @@ async function fullDemo(): Promise<Visitor> {
   await makeOffer(prisma, v.RECRUITER, { applicationId: id, offerPackage: 700000, joiningDate });
   await acceptOffer(prisma, v.STUDENT, { applicationId: id });
   return v;
+}
+
+/** The same client, counting how often a run was started: trying again would hide what went wrong the first time. */
+function countingTries() {
+  let started = 0;
+  const client = {
+    $transaction: (...args: Parameters<typeof prisma.$transaction>) => {
+      started++;
+      return prisma.$transaction(...args);
+    },
+  } as unknown as PrismaClient;
+  return { client, tries: () => started };
+}
+
+/** Waits until the run is in the step that a test made slow. */
+async function untilSlowStep(): Promise<void> {
+  const sleeping = `select 1 from pg_stat_activity where datname = current_database() and wait_event = 'PgSleep'`;
+  for (let i = 0; i < 250; i++) {
+    if ((await db.client.query(sleeping)).rowCount) return;
+    await pause(20);
+  }
+  throw new Error("the slow step never started");
 }
 
 const usageEvent = (at: Date) =>
@@ -218,21 +242,73 @@ describe("deleteOldDemos", () => {
       });
     });
     await saving.isHeld;
-    // Trying again would hide the problem, so count the tries.
-    let tries = 0;
-    const counting = {
-      $transaction: (...args: Parameters<typeof prisma.$transaction>) => {
-        tries++;
-        return prisma.$transaction(...args);
-      },
-    } as unknown as PrismaClient;
-    const run = outcome(deleteOldDemos(counting, NOW));
+    const { client, tries } = countingTries();
+    const run = outcome(deleteOldDemos(client, NOW));
     await untilWaitingOrDone(db.client, run);
     saving.release();
     await saving.done;
     expect(await run).toBe("done");
-    expect(tries).toBe(1);
+    expect(tries()).toBe(1);
     expect(await counts()).toEqual(before);
+  });
+
+  it("isn't stopped by an old demo's visitor who saves during a slow run", async () => {
+    const before = await counts();
+    const v = await fullDemo();
+    await account(v.STUDENT.authUserId, daysAgo(31));
+    const jobId = (await prisma.job.findFirstOrThrow({ where: { companyId: v.RECRUITER.companyId! } })).id;
+    // Longer than the second after which Postgres looks for two sessions waiting for each other.
+    await db.client.query(`
+      create function auth.slow() returns trigger language plpgsql as $$ begin perform pg_sleep(1.5); return null; end $$;
+      create trigger slow before delete on offer for each statement execute function auth.slow()`);
+    try {
+      const { client, tries } = countingTries();
+      const run = outcome(deleteOldDemos(client, NOW));
+      await untilSlowStep();
+      // Each of these locks its own row first and writes afterwards. (Only the skills change: the rest is locked
+      // once a student has applied, and would be refused before writing.)
+      const saves = [
+        saveStudentDetail(prisma, v.STUDENT, {
+          branch: "CSE",
+          gradYear: gradYearRange().from + 1,
+          cgpa: 8,
+          skills: [],
+        }),
+        updateJob(prisma, v.RECRUITER, { ...JOB, title: "New title", jobId }),
+      ].map(outcome);
+      expect(await run).toBe("done");
+      expect(tries()).toBe(1);
+      // The demo is gone, so the saves are refused.
+      for (const save of await Promise.all(saves)) expect(save).toBeInstanceOf(Error);
+    } finally {
+      await db.client.query("drop function auth.slow() cascade");
+    }
+    expect(await counts()).toEqual(before);
+  });
+
+  it("isn't stopped by an old demo's visitor who makes a new role during the run", async () => {
+    const authUserId = "00000000-0000-4000-8000-000000000002";
+    await account(authUserId, daysAgo(31));
+    await createOfficer(prisma, authUserId, { fullName: "Test Officer", collegeName: "Old College", city: "Pune" });
+    // The slow step comes after the recruiters' details are deleted, and before the profiles are.
+    await db.client.query(`
+      create function auth.slow() returns trigger language plpgsql as $$ begin perform pg_sleep(1); return null; end $$;
+      create trigger slow before delete on audit_log for each statement execute function auth.slow()`);
+    const { client, tries } = countingTries();
+    try {
+      const run = outcome(deleteOldDemos(client, NOW));
+      await untilSlowStep();
+      const newRole = createRecruiter(prisma, authUserId, { fullName: "Test Recruiter", companyName: "Late Labs" });
+      expect(await run).toBe("done");
+      expect(tries()).toBe(1);
+      await newRole;
+    } finally {
+      await db.client.query("drop function auth.slow() cascade");
+    }
+    // The role was saved after the run, for an account that is gone. The next run deletes it.
+    expect(await prisma.profile.count()).toBe(1);
+    expect(await deleteOldDemos(prisma, NOW)).toEqual({ demos: 1, accounts: 0, usageEvents: 0 });
+    expect(await prisma.profile.count()).toBe(0);
   });
 
   it("tries again when a run is cut short", async () => {

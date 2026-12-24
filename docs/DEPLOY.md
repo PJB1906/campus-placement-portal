@@ -46,7 +46,7 @@ Once a day, some time between 1:30 and 2:30 am in India, Vercel calls `/cron/cle
 
 Real colleges and their figures have no owner, so they can't match. It is all or nothing: if a step fails, nothing is deleted. It is tried twice more at once, and then by the next day's call.
 
-- **To see that it works:** in Supabase's SQL editor, run `select count(*) from auth.users where is_anonymous and created_at < now() - interval '32 days';`. Anything but 0 means that it hasn't been running.
+- **To see that it works:** in Supabase's SQL editor, run `select count(*) from auth.users where is_anonymous and created_at < now() - interval '32 days';`. Anything but 0 means that it hasn't been running. For the first month it is always 0, because no demo is old enough yet: until then, run it by hand as below.
 - **To run it now:** in Vercel, open Settings, Cron Jobs, and choose Run. Then look in the project's logs for `old demos deleted`, with three counts. `cleanup failed` means that nothing was deleted. Look straight away: the free plan keeps logs for only an hour.
 - **If that call answers 401:** `CRON_SECRET` is missing, shorter than 16 characters, or was set after the last deployment. A new value counts only after deploying again. Other 401s are harmless: they come from `npm run check:live` and from strangers.
 - **To stop it:** choose Disable Cron Jobs in the same place. Then turn anonymous sign-ins off too, because the site promises the deletion.

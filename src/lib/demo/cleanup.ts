@@ -33,10 +33,14 @@ export async function deleteOldDemos(db: PrismaClient, now: Date = new Date()): 
 }
 
 async function deleteOlderThan(tx: Prisma.TransactionClient, demoCutoff: Date, usageCutoff: Date): Promise<Deleted> {
+  // Never wait long for someone else's change: while this waits, every other save waits behind it.
+  await tx.$executeRaw`set local lock_timeout = '10s'`;
+
   // Visitors can go on reading, but anything they save waits until this is done. Otherwise a job or a role saved
-  // halfway through would still point at a deleted profile, and one visitor could stop every run.
+  // halfway through would still point at a deleted profile, and one visitor could stop every run. The tables are in
+  // the order in which the app writes to them.
   await tx.$executeRaw`
-    lock table profile, company, college, student_detail, recruiter_detail, job, drive, application,
+    lock table company, college, profile, student_detail, recruiter_detail, job, drive, application,
       application_event, offer, audit_log in share row exclusive mode`;
 
   // Supabase guards its accounts table with row security. If that ever hid accounts from us, their demos would
@@ -55,6 +59,14 @@ async function deleteOlderThan(tx: Prisma.TransactionClient, demoCutoff: Date, u
     ) as records
     where owner is not null and not exists (select 1 from auth.users where users.id = owner)`;
   const ids = old.map((row) => row.id);
+
+  // The app locks a profile or a job before changing it. Taking those locks now, before any slow step, means that a
+  // visitor's change waits for this run. Taken later, the two could wait for each other, and the database would
+  // have to stop one of them.
+  await tx.$executeRaw`select id from profile where auth_user_id = any(${ids}::uuid[]) for update`;
+  await tx.$executeRaw`
+    select job.id from job join company on company.id = company_id
+    where owner_auth_user_id = any(${ids}::uuid[]) for update of job`;
 
   // Records that point at others go first. The database refuses to delete a row that is still pointed at.
   await tx.$executeRaw`
