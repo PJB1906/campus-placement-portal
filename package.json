@@ -16,6 +16,7 @@
     "test:e2e": "playwright test",
     "db:check": "tsx scripts/check-db.ts",
     "check:live": "tsx scripts/check-live.ts",
+    "check:sign-in": "tsx scripts/check-sign-in.ts",
     "migrate:safe": "tsx scripts/migrate-safe.ts",
     "check:migrations": "tsx scripts/check-migrations.ts",
     "seed:download": "tsx scripts/seed/download.ts",

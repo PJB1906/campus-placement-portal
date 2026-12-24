@@ -55,8 +55,28 @@ test("signed-out visitors are redirected by the server, not after the page loads
 });
 
 test("a failed sign-in shows an error", async ({ page }) => {
-  await page.goto("/?error=signin");
-  await expect(page.getByRole("alert").filter({ hasText: "Could not start a demo account" })).toBeVisible();
+  for (const [error, message] of [
+    ["signin", "Could not start a demo account"],
+    ["captcha", "no demo was started"],
+    ["busy", "Too many demos were started in the last hour"],
+  ] as const) {
+    await page.goto(`/?error=${error}`);
+    await expect(page.getByRole("main").getByRole("alert"), error).toContainText(message);
+  }
+  // Anything else in the address says nothing.
+  await page.goto("/?error=constructor");
+  await expect(page.getByRole("button", { name: "Try the demo" })).toBeVisible();
+  await expect(page.getByRole("main").getByRole("alert")).toHaveCount(0);
+});
+
+test.describe("without JavaScript", () => {
+  test.use({ javaScriptEnabled: false });
+
+  test("the home page says that the demo needs it", async ({ page }) => {
+    await page.goto("/");
+    // What the page shows as text: a search by text skips anything inside a noscript element.
+    await expect(page.getByRole("main")).toContainText("The demo needs JavaScript.", { useInnerText: true });
+  });
 });
 
 test("the session cookie cannot be read by page scripts", async ({ page, context }) => {
