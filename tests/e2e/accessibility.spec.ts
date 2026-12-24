@@ -4,7 +4,7 @@
 //  - axe rules (WCAG 2.0 to 2.2 A and AA, includes contrast, names, landmarks, heading order), in light and dark;
 //  - a title of its own;
 //  - no sideways scrolling at this project's width.
-// Phone-only tests check the 360px width and that tap targets are at least 44px tall.
+// Phone-only tests check the 360px width, also with the text size doubled, and that tap targets are at least 44px tall.
 // Problems are collected and reported together, so one run shows everything that is wrong.
 // All names are synthetic.
 import { expect, test, type Page } from "@playwright/test";
@@ -236,11 +236,27 @@ test.describe("on a phone", () => {
     test.skip(!isMobile, "phone only: the 360px width and the tap-target size");
   });
 
-  test("no page scrolls sideways at 360px wide", async ({ page }) => {
+  test("no page scrolls sideways at 360px wide, even with the browser's text size doubled", async ({
+    page,
+    context,
+  }) => {
     test.setTimeout(180_000);
     const targets = await buildWorld(page);
     await page.setViewportSize({ width: 360, height: 740 });
-    const problems = await visitAll(page, targets, () => overflowProblems(page));
+    // The setting a visitor with weak eyes changes in the browser. It is 16px unless they do.
+    const browser = await context.newCDPSession(page);
+    const setTextSize = async (px: number) => {
+      await browser.send("Page.setFontSizes", { fontSizes: { standard: px } });
+      const now = await page.evaluate(() => getComputedStyle(document.documentElement).fontSize);
+      expect(now, "the page follows the browser's text size").toBe(`${px}px`);
+    };
+    const problems = await visitAll(page, targets, async () => {
+      const usual = await overflowProblems(page);
+      await setTextSize(32);
+      const doubled = await overflowProblems(page);
+      await setTextSize(16);
+      return [...usual, ...doubled.map((p) => `with the text size doubled, ${p}`)];
+    });
     expect(problems).toEqual([]);
   });
 

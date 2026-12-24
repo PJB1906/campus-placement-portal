@@ -18,7 +18,7 @@ export function FilterBar({
   children: ReactNode;
 }) {
   return (
-    <form role="search" aria-label={label} method="get" className={`${CARD} flex flex-col gap-4 p-4`}>
+    <form role="search" aria-label={label} method="get" className={`${CARD} flex flex-col gap-4 p-4 sm:p-6`}>
       {problem && (
         <Notice tone="danger" role="alert">
           {problem}
@@ -42,7 +42,8 @@ export function FilterBar({
 
 export function Filter({ label, children }: { label: string; children: ReactNode }) {
   return (
-    <label className="flex min-w-40 flex-1 flex-col gap-1">
+    // 10rem wide at least, unless the bar itself is narrower: a phone with its text size turned up.
+    <label className="flex min-w-[min(10rem,100%)] flex-1 flex-col gap-1">
       <span className="text-sm font-medium">{label}</span>
       {children}
     </label>
