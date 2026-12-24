@@ -93,12 +93,12 @@
 
 /*
  * Motion. It shows where something comes from or that something has changed, never blocks a click, and nothing waits
- * for it. A visitor whose device asks for less motion sees none of it (at the end of this file).
+ * for it. A visitor whose device asks for less motion sees none of it (further below).
  */
 @keyframes arrive {
   from {
     opacity: 0;
-    translate: 0 26px;
+    translate: 0 var(--from, 26px);
   }
 }
 @keyframes appear {
@@ -117,9 +117,13 @@
     scale: 1 0;
   }
 }
+/* Its end is named too: a full ring has no dashes, which no movement could lead to. */
 @keyframes ring {
   from {
     stroke-dasharray: 0 100;
+  }
+  to {
+    stroke-dasharray: var(--percent) 100;
   }
 }
 /* The way an application has come: a mark, the line to the next one, and so on. */
@@ -231,21 +235,21 @@ main:focus-visible {
 @media (prefers-reduced-motion: reduce) {
   *,
   ::before,
-  ::after {
+  ::after,
+  ::backdrop {
     animation: none !important;
     transition: none !important;
   }
+  /* A placeholder still waits before it shows. That is no movement. */
+  .animate-wait {
+    animation: appear 1ms 300ms backwards !important;
+  }
 }
 
-/*
- * Tap targets are at least 44px tall on a phone or any touch screen. These sit in the components layer, so a
- * Tailwind utility on one element can override them. A link set in a line of text gets the `inline` class
- * (WCAG 2.2 exempts it); a link on its own line keeps the full height.
- */
 @layer components {
   /*
    * The parts of a page arrive one after another, and so do the tiles of a row or the cards of a list (`in-turn`),
-   * from the turn of the part they stand in. Such a part doesn't move as well: it only appears. The first two parts
+   * from the turn of the part they stand in. Such a part only appears, from where it is. The first two parts
    * start together, because on a role's page the first one is the bar with the title, which stays where it is. A page
    * that comes back into sight arrives again.
    */
@@ -265,9 +269,10 @@ main:focus-visible {
   }
   main > .in-turn,
   main > :has(.in-turn) {
-    animation-name: appear;
+    --from: 0;
   }
   .in-turn > * {
+    --from: 26px;
     --place: 4;
     animation: arrive 460ms var(--ease-lively) calc(min(var(--turn, 0) + var(--place), 6) * 70ms) backwards;
   }
@@ -321,8 +326,13 @@ main:focus-visible {
 
   /* A window that asks before a step (ConfirmForm). It opens a little livelier than it closes. */
   .window {
+    /* Its place is said here too, because some browsers forget it while the window closes. */
+    position: fixed;
+    inset: 0;
+    z-index: 50;
     margin: auto;
     width: min(28rem, 100% - 2rem);
+    height: fit-content;
     max-width: none;
     border: 1px solid var(--border);
     border-radius: var(--radius-2xl);
@@ -366,6 +376,11 @@ main:focus-visible {
     }
   }
 
+  /*
+   * Tap targets are at least 44px tall on a phone or any touch screen. A Tailwind utility on one element can override
+   * this. A link set in a line of text gets the `inline` class (WCAG 2.2 exempts it); a link on its own line keeps the
+   * full height.
+   */
   @media (pointer: coarse), (max-width: 40rem) {
     button,
     select,

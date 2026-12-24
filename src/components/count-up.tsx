@@ -13,17 +13,22 @@ export function CountUp({ value, unit = "" }: { value: number; unit?: string }) 
 
   useLayoutEffect(() => {
     const el = text.current;
-    // It can be seen already on a first page that was drawn before this script ran, and for a visitor who asks for less
-    // motion. Everywhere else its part of the page is still see-through, because it has yet to arrive (globals.css).
-    if (!el || el.checkVisibility({ opacityProperty: true })) return;
+    if (!el) return;
     const show = (n: number) => {
       el.textContent = `${formatCount(n)}${unit}`;
     };
+    // If the figure has just changed, the end of the count before (below) has put the old one back.
+    show(value);
+    // It can be seen already on a first page that was drawn before this script ran, and for a visitor who asks for less
+    // motion. Everywhere else its part of the page is still see-through, because it has yet to arrive (globals.css).
+    // Safari before 17.4 can't tell, so there nothing counts.
+    if (el.checkVisibility?.({ opacityProperty: true }) ?? true) return;
     const start = performance.now();
     let frame = requestAnimationFrame(function next(now) {
       const left = Math.max(0, 1 - (now - start) / TAKES);
+      if (left === 0) return show(value);
       show(Math.round(value * (1 - left ** 3)));
-      if (left > 0) frame = requestAnimationFrame(next);
+      frame = requestAnimationFrame(next);
     });
     show(0);
     return () => {

@@ -104,6 +104,7 @@ test("a student declines an offer only after confirming", async ({ page }) => {
   const decline = "Decline offer for Graduate Engineer at Example Labs";
   await card.getByRole("button", { name: decline }).click();
   const window = card.getByRole("alertdialog", { name: "Decline the offer for Graduate Engineer at Example Labs?" });
+  await expect(window).toHaveAccessibleDescription("You can't change your answer afterwards.");
   await window.getByRole("button", { name: "Cancel" }).click();
   await expect(card.getByTestId("offer-status")).toHaveText("Waiting for your answer");
   await confirmStep(card, decline, "Decline offer");

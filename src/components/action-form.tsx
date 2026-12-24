@@ -57,7 +57,7 @@ export function ActionForm({
   submitName?: string;
   tone?: "primary" | "secondary";
   fieldLabels: Record<string, string>;
-  /** True for a step that can be taken once: when it is done, its form is no longer on the page. */
+  /** True for a form that goes away with its step, such as the one that asks the last college for a drive. */
   vanishes?: boolean;
   /** True while the form can't be sent yet. `note` can say what it is waiting for. */
   blocked?: boolean;

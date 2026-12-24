@@ -1,5 +1,5 @@
 /** Figures and bars for the overviews and reports. A bar only helps the eye: its value is always written beside it. */
-import type { ReactNode } from "react";
+import type { CSSProperties, ReactNode } from "react";
 import { CountUp } from "@/components/count-up";
 import { Icon, type IconName } from "@/components/icons";
 import { CARD } from "@/components/page-parts";
@@ -51,6 +51,7 @@ export function Ring({ percent, children }: { percent: number; children: ReactNo
         <circle
           {...circle}
           strokeDasharray={percent < 100 ? `${percent} 100` : undefined}
+          style={{ "--percent": percent } as CSSProperties}
           className="animate-ring stroke-chart"
         />
       </svg>

@@ -2,7 +2,6 @@
 // All names are synthetic.
 import { expect, test } from "@playwright/test";
 import {
-  approveAsOfficer,
   at,
   confirmStep,
   createOfficer,
@@ -27,6 +26,14 @@ test("a step that leads to another page is confirmed there, once, and the messag
   // It is put into a place that was there before, so a screen reader reads it out.
   await expect(page.getByRole("status").filter({ hasText: "Job posted." })).toHaveCount(1);
   await expect(message(page)).toHaveCount(0);
+
+  // Neither another page nor this one, loaded again, says it once more: the cookie it came in is gone.
+  expect((await page.context().cookies()).map((c) => c.name)).not.toContain("message");
+  await page.getByRole("link", { name: "Overview" }).click();
+  await expect(page).toHaveURL(at("/recruiter"));
+  await page.getByRole("main").getByRole("link", { name: "Graduate Engineer" }).click();
+  await expect(page.getByRole("heading", { level: 1, name: "Graduate Engineer" })).toBeVisible();
+  await expect(message(page)).toHaveCount(0);
   await page.reload();
   await expect(page.getByRole("heading", { level: 1, name: "Graduate Engineer" })).toBeVisible();
   await expect(message(page)).toHaveCount(0);
@@ -50,6 +57,7 @@ test("a step whose button is gone afterwards is confirmed on the same page", asy
   await createRecruiter(page);
   await postJob(page);
   await requestDrive(page);
+  await expect(message(page)).toHaveText("Drive requested.");
   await switchTo(page, "officer");
   await page.goto("/officer/drives");
   await page.getByRole("button", { name: /^Approve Graduate Engineer/ }).click();
@@ -73,17 +81,6 @@ test("a message never takes a click that is meant for the page", async ({ page }
     [box.x + box.width / 2, box.y + box.height / 2],
   );
   expect(under, "what a click on the message would hit").toBe(false);
-});
-
-test("approving and coming back shows the old message no more", async ({ page }) => {
-  test.setTimeout(90_000);
-  await createOfficer(page);
-  await createRecruiter(page);
-  await postJob(page);
-  await requestDrive(page);
-  await approveAsOfficer(page, "Graduate Engineer");
-  await expect(page).toHaveURL(at("/recruiter"));
-  await expect(message(page)).toHaveCount(0);
 });
 
 test("a button shows that the server is working on it, and can't be pressed twice", async ({ page }) => {

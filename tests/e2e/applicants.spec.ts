@@ -80,6 +80,7 @@ test("a recruiter rejects an applicant only after confirming", async ({ page }) 
   const card = await jobWithApplicant(page);
   const window = card.getByRole("alertdialog", { name: "Reject Test Student?" });
   await card.getByRole("button", { name: "Reject Test Student" }).click();
+  await expect(window).toHaveAccessibleDescription("This can't be undone.");
   await window.getByRole("button", { name: "Cancel" }).click();
   await expect(card.getByTestId("application-status")).toHaveText("Applied");
   await confirmStep(card, "Reject Test Student", "Reject");

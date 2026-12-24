@@ -8,6 +8,7 @@ import {
   createRecruiter,
   createStudent,
   fillProfile,
+  message,
   postJob,
   requestDrive,
   switchTo,
@@ -18,6 +19,7 @@ test("one placement, from job to report", async ({ page }, info) => {
   /** Saves a picture, on both widths or only on the one the README uses it for. */
   const save = async (name: string, only?: "laptop" | "phone") => {
     if (only && only !== info.project.name) return;
+    await expect(message(page)).toHaveCount(0);
     await page.screenshot({ path: `docs/images/${info.project.name}-${name}.png` });
   };
 

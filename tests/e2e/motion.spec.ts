@@ -91,24 +91,39 @@ test("figures count up when their page opens, and never jump back to zero before
     return page.evaluate(() => (window as unknown as { seen: number[] }).seen.splice(0));
   };
   const goingUp = (numbers: number[]) => numbers.toSorted((a, b) => a - b);
+  /** The same total, added up from the part of the page that shows it for each role. */
+  const added = async () => {
+    const texts = await page.getByRole("region", { name: "Events per role" }).getByRole("listitem").allTextContents();
+    return texts.reduce((sum, text) => sum + Number.parseInt(text.split(": ")[1]!.replaceAll(",", "")), 0);
+  };
+  const usage = page.getByRole("link", { name: "Usage" });
 
   await createOfficer(page);
-  await page.getByRole("link", { name: "Usage" }).click();
+  await usage.click();
   const first = await shown();
   expect(first).toEqual(goingUp(first));
   expect(first[0]).toBeLessThan(first.at(-1)!);
+  expect(first.at(-1)).toBe(await added());
 
-  // Again when the visitor comes back, though Next has kept the page.
+  // Pressed again on the page itself, the figure is simply a newer one: every page that is opened adds to it.
+  await usage.click();
+  await expect.poll(async () => (await shown()).at(-1) ?? 0).toBeGreaterThan(first.at(-1)!);
+  const [newer] = await page.getByTestId("usage-total").filter({ visible: true }).allTextContents();
+  expect(Number.parseInt(newer!.replaceAll(",", ""))).toBe(await added());
+
+  // It counts again when the visitor comes back, though Next has kept the page.
   await page.getByRole("link", { name: "Reports" }).click();
   await expect(page).toHaveURL(at("/officer/reports"));
-  await page.getByRole("link", { name: "Usage" }).click();
+  await usage.click();
   const second = await shown();
   expect(second[0]).toBeLessThan(second.at(-1)!);
+  expect(second.at(-1)).toBe(await added());
 
   // On the first page a visitor loads, the server's figure is there before the script.
   await page.reload();
   const loaded = await shown();
   expect(loaded).toEqual(goingUp(loaded));
+  expect(loaded.at(-1)).toBe(await added());
 });
 
 test("the marker in the menu glides to the page that opens", async ({ page }) => {
@@ -146,7 +161,11 @@ test("whoever asks for less motion sees none, and every figure at once", async (
     const count = { most: 0 };
     Object.assign(window, { count });
     const look = () => {
-      count.most = Math.max(count.most, document.getAnimations().length);
+      // A placeholder's pause before it shows is no movement.
+      const moving = document.getAnimations().filter((a) => {
+        return !(a.effect as KeyframeEffect).target?.matches(".animate-wait");
+      });
+      count.most = Math.max(count.most, moving.length);
       requestAnimationFrame(look);
     };
     look();
@@ -157,6 +176,11 @@ test("whoever asks for less motion sees none, and every figure at once", async (
   expect(await tile.getByRole("definition").first().textContent()).toBe("1");
   await page.getByRole("button", { name: /^Logged in as/ }).click();
   await expect(page.getByRole("group", { name: "Profile menu" })).toBeVisible();
+  await page.getByRole("link", { name: "Graduate Engineer" }).click();
+  await page.getByRole("region", { name: "Manage this job" }).getByRole("button", { name: "Delete job" }).click();
+  await expect(page.getByRole("alertdialog")).toBeVisible();
+  await page.keyboard.press("Escape");
+  await expect(page.getByRole("alertdialog")).toHaveCount(0);
   expect(await page.evaluate(() => (window as unknown as { count: { most: number } }).count.most)).toBe(0);
 });
 

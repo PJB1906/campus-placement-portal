@@ -56,6 +56,7 @@ test("a job without drives can be deleted, and a recruiter without a college is 
   const manage = page.getByRole("region", { name: "Manage this job" });
   await manage.getByRole("button", { name: "Delete job" }).click();
   const window = manage.getByRole("alertdialog", { name: "Delete Short-lived Role?" });
+  await expect(window).toHaveAccessibleDescription("This can't be undone.");
   await window.getByRole("button", { name: "Cancel" }).click();
   await expect(page.getByRole("heading", { level: 1, name: "Short-lived Role" })).toBeVisible();
   await confirmStep(manage, "Delete job", "Delete job");

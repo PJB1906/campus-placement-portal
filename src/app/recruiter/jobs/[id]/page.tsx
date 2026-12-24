@@ -118,6 +118,7 @@ async function Job({ params }: { params: PageProps<"/recruiter/jobs/[id]">["para
               pendingLabel="Requesting…"
               tone={job.drives.length === 0 ? "primary" : "secondary"}
               fieldLabels={{ collegeIds: "Colleges" }}
+              vanishes
             >
               <input type="hidden" name="jobId" value={job.id} />
               <CheckboxGroup

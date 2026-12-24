@@ -1,4 +1,4 @@
-/** A part of a page that opens on request: a step that is rare or can't be undone, or details few people need. */
+/** A part of a page that opens on request: a step that is rare, or details few people need. */
 import type { ReactNode } from "react";
 import { Icon } from "@/components/icons";
 
