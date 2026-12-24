@@ -5,6 +5,7 @@
  * logging in picks a role the visitor already has. Input is checked with Zod; who the visitor is comes from
  * verified claims, never from the form.
  */
+import { refresh } from "next/cache";
 import { redirect } from "next/navigation";
 import type { z } from "zod";
 import type { Role } from "@/generated/prisma/enums";
@@ -31,7 +32,12 @@ async function firstLogin<S extends z.ZodType>(
   const input = parseInput(schema, Object.fromEntries(formData));
   if (!input.ok) return input.state;
   const account = await openDemoAccount(formData.get("captcha"));
-  if (!account.ok) return { status: "error", message: account.problem };
+  if (!account.ok) {
+    // The page may be from before the visitor's demo ended, and then it shows no browser check. Drawing it again
+    // adds the check and keeps what was typed.
+    refresh();
+    return { status: "error", message: account.problem };
+  }
   const created = await runHandler(async () => {
     await create(account.authUserId, input.data);
     return { status: "ok", message: "Logged in." };

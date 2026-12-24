@@ -1,18 +1,22 @@
 // The account a first login needs (src/lib/auth/demo-account.ts), with and without Cloudflare's check (D24, D25).
-// Only the request plumbing is replaced: who is viewing, the Supabase client, the role cookie and the logger.
+// Only the request plumbing is replaced: the Supabase client, the role cookie and the logger.
+import { AuthRetryableFetchError } from "@supabase/supabase-js";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 const NEW_ACCOUNT = "11111111-1111-4111-8111-111111111111";
+const THEIR_ACCOUNT = "22222222-2222-4222-8222-222222222222";
+const NO_SESSION = { data: null, error: null };
 const current = vi.hoisted(() => ({
-  viewer: null as unknown,
+  session: vi.fn(),
   signIn: vi.fn(),
   clearRole: vi.fn(),
   logged: [] as unknown[],
 }));
-vi.mock("@/lib/auth/viewer", () => ({ getViewer: async () => current.viewer }));
 vi.mock("@/lib/auth/actor", () => ({ clearActiveRole: current.clearRole }));
 vi.mock("@/lib/supabase/server", () => ({
-  createSupabaseServerClient: async () => ({ auth: { signInAnonymously: current.signIn } }),
+  createSupabaseServerClient: async () => ({
+    auth: { getClaims: current.session, signInAnonymously: current.signIn },
+  }),
 }));
 vi.mock("@/lib/logger", () => ({ createLogger: () => ({ warn: (...args: unknown[]) => current.logged.push(args) }) }));
 
@@ -29,7 +33,7 @@ const refusal = (code: string | undefined, status: number | undefined) => ({
 });
 
 beforeEach(() => {
-  current.viewer = null;
+  current.session.mockReset().mockResolvedValue(NO_SESSION);
   current.signIn.mockReset().mockResolvedValue({ data: { user: { id: NEW_ACCOUNT } }, error: null });
   current.clearRole.mockReset();
   current.logged = [];
@@ -82,10 +86,26 @@ describe("where a site key is set (the live site)", () => {
   });
 
   it("keeps the account a visitor already has, without a check or a new one", async () => {
-    current.viewer = { authUserId: "made-up", isAnonymous: true };
-    expect(await openDemoAccount(null)).toEqual({ ok: true, authUserId: "made-up" });
+    current.session.mockResolvedValue({ data: { claims: { sub: THEIR_ACCOUNT, is_anonymous: true } }, error: null });
+    expect(await openDemoAccount(null)).toEqual({ ok: true, authUserId: THEIR_ACCOUNT });
     expect(current.signIn).not.toHaveBeenCalled();
     expect(current.clearRole).not.toHaveBeenCalled();
+  });
+});
+
+describe("when the visitor's session can't be confirmed", () => {
+  beforeEach(() => vi.stubEnv("TURNSTILE_SITE_KEY", ""));
+
+  it("opens no account while Supabase doesn't answer: it would replace the demo the visitor may have", async () => {
+    current.session.mockResolvedValue({ data: null, error: new AuthRetryableFetchError("no answer", 503) });
+    expect(await openDemoAccount(null)).toEqual(TRY_AGAIN);
+    expect(current.signIn).not.toHaveBeenCalled();
+    expect(current.clearRole).not.toHaveBeenCalled();
+  });
+
+  it("opens a new account when Supabase says that the old one is gone", async () => {
+    current.session.mockResolvedValue({ data: null, error: { code: "user_not_found", status: 403 } });
+    expect(await openDemoAccount(null)).toEqual({ ok: true, authUserId: NEW_ACCOUNT });
   });
 });
 

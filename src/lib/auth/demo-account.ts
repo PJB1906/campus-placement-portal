@@ -3,8 +3,9 @@
  * On the live site a new one also needs the token of Cloudflare's check (src/lib/captcha.ts), which Supabase
  * verifies. Nothing about the visitor is logged.
  */
+import { isAuthRetryableFetchError } from "@supabase/supabase-js";
 import { clearActiveRole } from "@/lib/auth/actor";
-import { getViewer } from "@/lib/auth/viewer";
+import { viewerFromClaims } from "@/lib/auth/viewer";
 import { CaptchaToken, turnstileSiteKey } from "@/lib/captcha";
 import { createLogger } from "@/lib/logger";
 import { createSupabaseServerClient } from "@/lib/supabase/server";
@@ -21,15 +22,21 @@ export type DemoAccount = { ok: true; authUserId: string } | { ok: false; proble
 
 export async function openDemoAccount(captchaToken: unknown): Promise<DemoAccount> {
   // Use the account the visitor has, instead of opening (and orphaning) another one.
-  const viewer = await getViewer();
+  const supabase = await createSupabaseServerClient();
+  const session = await supabase.auth.getClaims();
+  const viewer = viewerFromClaims(session.data?.claims);
   if (viewer) return { ok: true, authUserId: viewer.authUserId };
+  // No answer is not the same as no session: the visitor may have a demo, which a new account would replace.
+  if (isAuthRetryableFetchError(session.error)) {
+    log.warn("session check failed", { code: session.error.code ?? "unknown", status: session.error.status ?? 0 });
+    return { ok: false, problem: PROBLEM.signIn };
+  }
 
   const captcha = turnstileSiteKey() ? CaptchaToken.safeParse(captchaToken) : null;
   if (captcha && !captcha.success) return { ok: false, problem: PROBLEM.captcha };
   // A role cookie left over from an earlier, expired demo must not carry over.
   await clearActiveRole();
 
-  const supabase = await createSupabaseServerClient();
   const { data, error } = captcha
     ? await supabase.auth.signInAnonymously({ options: { captchaToken: captcha.data } })
     : await supabase.auth.signInAnonymously();

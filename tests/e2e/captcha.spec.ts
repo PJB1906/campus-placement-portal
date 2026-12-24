@@ -31,14 +31,29 @@ test.afterAll(async () => {
   await server?.stop();
 });
 
-/** Opens a page with the stand-in, with Cloudflare out of reach, or with a filter's empty script in its place. */
-async function open(page: Page, path: string, cloudflare: "stand-in" | "out of reach" | "replaced" = "stand-in") {
-  await page.route("https://challenges.cloudflare.com/**", (route) =>
+const CLOUDFLARE = "https://challenges.cloudflare.com/**";
+
+/** What the browser gets for Cloudflare's script: the stand-in, nothing at all, or a filter's empty script. */
+async function answerFor(page: Page, cloudflare: "stand-in" | "out of reach" | "replaced") {
+  await page.unroute(CLOUDFLARE);
+  await page.route(CLOUDFLARE, (route) =>
     cloudflare === "out of reach"
       ? route.abort("connectionrefused")
       : route.fulfill({ contentType: "text/javascript", body: cloudflare === "stand-in" ? STAND_IN : "" }),
   );
+}
+
+async function open(page: Page, path: string, cloudflare: Parameters<typeof answerFor>[1] = "stand-in") {
+  await answerFor(page, cloudflare);
   await page.goto(server.url + path);
+}
+
+/** Goes on to another role's login with links only, so the browser keeps the page and its scripts. */
+async function chooseRole(page: Page, role: "officer" | "recruiter") {
+  await page.getByRole("link", { name: "Choose another role" }).click();
+  await expect(page).toHaveURL(at("/login"));
+  await page.getByRole("link", { name: `Log in as ${role}` }).click();
+  await expect(page).toHaveURL(at(`/login/${role}`));
 }
 
 async function fillIn(page: Page, college = "Sunrise College") {
@@ -134,6 +149,72 @@ for (const cloudflare of ["out of reach", "replaced"] as const) {
   });
 }
 
+test("a login page opened while the check is still loading gets its check too", async ({ page }) => {
+  let deliver = () => {};
+  const delivered = new Promise<void>((resolve) => (deliver = resolve));
+  await page.route(CLOUDFLARE, async (route) => {
+    await delivered;
+    await route.fulfill({ contentType: "text/javascript", body: STAND_IN });
+  });
+  // The script is held back, so the page never counts as fully loaded.
+  await page.goto(`${server.url}/login/officer`, { waitUntil: "domcontentloaded" });
+  await expect(button(page)).toBeDisabled();
+  await chooseRole(page, "recruiter");
+  await expect(page.getByRole("status")).toHaveText("Checking your browser. This usually takes a moment.");
+  deliver();
+  await answer(page, "passes");
+  await expect(page.getByRole("button", { name: "Log in as recruiter" })).toBeEnabled();
+  // Only the page in sight shows a check.
+  expect(await page.evaluate(() => (window as WithCheck).checksShown)).toBe(1);
+});
+
+test("each login page says so when the check can't load, and the next one tries again", async ({ page }) => {
+  await open(page, "/login/officer", "out of reach");
+  await expect(alert(page)).toContainText("The check of your browser didn't work");
+  await chooseRole(page, "recruiter");
+  await expect(alert(page)).toContainText("The check of your browser didn't work");
+  await expect(page.getByRole("button", { name: "Log in as recruiter" })).toBeDisabled();
+
+  await answerFor(page, "stand-in");
+  await chooseRole(page, "officer");
+  await answer(page, "passes");
+  await expect(alert(page)).toHaveCount(0);
+  await expect(button(page)).toBeEnabled();
+});
+
+test("a login form left over from a demo that has ended gets a check, and keeps what was typed", async ({
+  page,
+  context,
+}) => {
+  await open(page, "/login/officer");
+  await fillIn(page);
+  await answer(page, "passes");
+  await button(page).click();
+  await expect(page).toHaveURL(at("/officer"));
+
+  // Opened inside the demo, so without a check.
+  const stale = await context.newPage();
+  await open(stale, "/login/recruiter");
+  await stale.getByLabel("Your display name").fill("Test Recruiter");
+  await stale.getByLabel("Company name").fill("Example Labs");
+  const logIn = stale.getByRole("button", { name: "Log in as recruiter" });
+  await expect(logIn).toBeEnabled();
+
+  await page.goto(`${server.url}/account`);
+  const end = page.getByRole("region", { name: "End this demo" });
+  await end.getByLabel(/^Yes, end this demo/).check();
+  await end.getByRole("button", { name: "End this demo" }).click();
+  await expect(page).toHaveURL(at("/"));
+
+  await logIn.click();
+  await expect(alert(stale)).toContainText("so you are not logged in");
+  await answer(stale, "passes");
+  await expect(stale.getByLabel("Your display name")).toHaveValue("Test Recruiter");
+  await expect(stale.getByLabel("Company name")).toHaveValue("Example Labs");
+  await logIn.click();
+  await expect(stale).toHaveURL(at("/recruiter"));
+});
+
 test("a refused token is not used again: each try after it gets a new check", async ({ page }) => {
   await open(page, "/login/officer");
   await fillIn(page);
@@ -197,10 +278,7 @@ test("coming back to the login asks for a new check", async ({ page }) => {
   await open(page, "/login/officer");
   await answer(page, "passes");
   await expect(button(page)).toBeEnabled();
-  await page.getByRole("link", { name: "Choose another role" }).click();
-  await expect(page).toHaveURL(at("/login"));
-  await page.getByRole("link", { name: "Log in as officer" }).click();
-  await expect(page).toHaveURL(at("/login/officer"));
+  await chooseRole(page, "officer");
   // Next kept the page while it was out of sight; the check that belonged to it is gone, so a new one is shown.
   await page.waitForFunction(() => (window as WithCheck).checksShown === 2);
   await expect(button(page)).toBeDisabled();
@@ -214,9 +292,7 @@ test("coming back after a failed check starts afresh, without the old message", 
   await open(page, "/login/officer");
   await answer(page, "fails");
   await expect(alert(page)).toBeVisible();
-  await page.getByRole("link", { name: "Choose another role" }).click();
-  await expect(page).toHaveURL(at("/login"));
-  await page.getByRole("link", { name: "Log in as officer" }).click();
+  await chooseRole(page, "officer");
   await page.waitForFunction(() => (window as WithCheck).checksShown === 2);
   await expect(alert(page)).toHaveCount(0);
   await expect(page.getByRole("status")).toHaveText("Checking your browser. This usually takes a moment.");

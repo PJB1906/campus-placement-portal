@@ -14,6 +14,7 @@ const current = vi.hoisted(() => ({
   setRole: vi.fn(),
   clearRole: vi.fn(),
   signOut: vi.fn(),
+  refresh: vi.fn(),
 }));
 vi.mock("@/lib/auth/viewer", () => ({ getViewer: async () => current.viewer }));
 vi.mock("@/lib/auth/demo-account", () => ({ openDemoAccount: current.openAccount }));
@@ -29,6 +30,7 @@ vi.mock("@/lib/supabase/server", () => ({
   createSupabaseServerClient: async () => ({ auth: { signOut: current.signOut } }),
 }));
 vi.mock("@/lib/logger", () => ({ createLogger: () => ({ warn: () => {} }) }));
+vi.mock("next/cache", () => ({ refresh: current.refresh }));
 vi.mock("next/navigation", () => ({
   redirect: (to: string) => {
     throw Object.assign(new Error("NEXT_REDIRECT"), { to });
@@ -97,6 +99,8 @@ describe("a first login", () => {
   it("shows why no account could be opened, and creates nothing", async () => {
     current.openAccount.mockResolvedValue({ ok: false, problem: "Try later." });
     expect(await run(firstOfficerLogin(IDLE, form(OFFICER_FORM)))).toEqual({ status: "error", message: "Try later." });
+    // The page may be older than the end of the visitor's demo, and then it has no browser check to try again.
+    expect(current.refresh).toHaveBeenCalledTimes(1);
     expect(current.createOfficer).not.toHaveBeenCalled();
     expect(current.setRole).not.toHaveBeenCalled();
   });
