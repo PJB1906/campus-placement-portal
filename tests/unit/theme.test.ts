@@ -12,22 +12,23 @@ const [LIGHT, DARK] = [...CSS.matchAll(/:root\s*\{([^}]*)\}/g)].map(([, block]) 
 
 /** Each text colour, and the surfaces it is written on. */
 const TEXT: [string, string[]][] = [
-  ["foreground", ["background", "card", "subtle", "primary-soft", "border"]],
-  ["muted", ["background", "card", "subtle", "border"]],
-  ["primary", ["background", "card", "subtle"]],
-  ["primary-strong", ["background", "card", "subtle", "primary-soft"]],
+  ["foreground", ["background", "card", "subtle", "primary-soft", "border", "band", "band-warm"]],
+  ["muted", ["background", "card", "subtle", "border", "band", "band-warm"]],
+  ["primary", ["background", "card", "subtle", "band", "band-warm"]],
+  ["primary-strong", ["background", "card", "subtle", "primary-soft", "band", "band-warm"]],
   ["on-primary", ["primary", "primary-strong"]],
+  ["on-brand", ["brand", "brand-raised"]],
   ["success", ["success-soft", "card"]],
   ["warning", ["warning-soft"]],
   ["danger", ["danger-soft", "card", "subtle"]],
   ["neutral", ["neutral-soft"]],
 ];
 
-/** Each edge or bar, and what it lies on. The focus ring is `primary-strong`. */
+/** Each edge or bar, and what it lies on. The focus ring is `primary-strong`, and `on-brand` on the brand's colour. */
 const EDGES: [string, string[]][] = [
-  ["control", ["background", "card", "subtle"]],
+  ["control", ["background", "card", "subtle", "band", "band-warm"]],
   ["danger", ["background", "card", "subtle"]],
-  ["primary-strong", ["background", "card", "subtle", "primary-soft", "danger-soft"]],
+  ["primary-strong", ["background", "card", "subtle", "primary-soft", "danger-soft", "band", "band-warm"]],
   ["chart", ["card", "chart-track"]],
 ];
 
