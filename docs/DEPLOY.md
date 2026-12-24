@@ -7,7 +7,7 @@ Only `main` is deployed (`vercel.json`). Some settings outside the code belong t
 - In Vercel, leave Git Fork Protection on, and set the variables below for **Production** only. Then even a preview that was built by mistake couldn't reach the live database.
 - In GitHub, turn on branch protection for `main` once the repo is public. A private repo on the free plan can't have it, and until then a direct push to `main` would go live without waiting for the checks.
 
-Anonymous sign-ins stay off in Supabase until a daily job deletes old demos (D15). Until then, the public pages can be online, but nobody can start a demo. Email sign-ups are switched off for good. Supabase has them on by default, and the app would accept such an account, so they would be a way around the CAPTCHA.
+Anonymous sign-ins stay off in Supabase until a daily job deletes old demos (D15). Until then, the public pages can be online, but nobody can start a demo. Email sign-ups are switched off for good. Supabase has them on by default. They would store real addresses, and stay open even while the demo is closed.
 
 ## Settings on the host
 
@@ -28,12 +28,12 @@ The other names in `.env.example` are for a developer's computer: `DIRECT_URL`, 
 "Try the demo" opens an anonymous Supabase account. These settings are made by hand, once, by the owner.
 
 1. **Cloudflare, Turnstile:** add a widget for the site's address, in "Managed" mode. It gives two keys.
-2. **Supabase, Authentication:**
-   - turn on CAPTCHA protection, choose Turnstile and paste the **secret** key. Supabase is the only place it goes;
-   - turn the Email provider off;
-   - turn on anonymous sign-ins, after the CAPTCHA, so there is never a moment without it;
-   - raise the rate limit for anonymous sign-ins from 30 to 100 an hour. All visitors share it, because Supabase sees this site's server and not each visitor.
-3. **Vercel:** set `TURNSTILE_SITE_KEY` to the **site** key and deploy again. Without it the demo can't start, because Supabase refuses a sign-in that has no token.
+2. **Supabase, Authentication:** turn on CAPTCHA protection, choose Turnstile, paste the **secret** key and save. Supabase is the only place that key goes. Then turn the Email provider off, and leave every other provider off.
+3. **On a developer's computer:** run `npm run check:sign-in`. It sends a made-up token, and passes only if Supabase refuses it. Don't go on until it passes: with the CAPTCHA off, the check would still show on the page but stop nobody.
+4. **Vercel:** set `TURNSTILE_SITE_KEY` to the **site** key and deploy again. Without it nobody can start a demo, because Supabase refuses a sign-in that has no token.
+5. **Supabase, last, and only once the daily job that deletes old demos runs:** raise the rate limit for anonymous sign-ins from 30 to 100 an hour, and turn anonymous sign-ins on. All visitors share that limit, because Supabase sees this site's server and not each visitor.
+
+The CAPTCHA setting covers every copy of the app that uses this Supabase project. Don't switch it off to work on a developer's computer; use the local stack there.
 
 ## Releasing a change
 
