@@ -66,8 +66,9 @@ Licence: the NIRF files state no licence. They are public disclosures each insti
 and publishes on its own website; only aggregate figures are used, each credited with a link to its
 source. The owner accepted this on 2026-11-26.
 
-Status: nothing is loaded into the database yet. The seed step that adds a benchmarks table and
-loader must use the same checks (`validateBenchmarks` with the pinned files, then `loadableFigures`).
+Status: the figures are in the live database and shown on the Benchmarks page. After `npm run
+seed:download`, `npm run seed` loads them into the local test database, and `npm run seed -- --target dev --yes`
+into the live one, using the same checks (`validateBenchmarks` with the pinned files, then `loadableFigures`).
 `npm run benchmarks:record-spotcheck` records the owner's result for one source; a recorded check
 stores a fingerprint of that source's figures, so editing them afterwards blocks the source again.
 A failed check sends every figure of that source back to unverified.
