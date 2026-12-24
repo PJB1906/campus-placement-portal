@@ -1,12 +1,8 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { Suspense } from "react";
-import { saveCompany } from "@/app/actions/settings";
-import { ActionForm } from "@/components/action-form";
 import { SMALL_BUTTON, TEXT_LINK } from "@/components/button-style";
 import { ByStatus } from "@/components/by-status";
-import { DisplayNameForm } from "@/components/display-name-form";
-import { TextField } from "@/components/fields";
 import { StatTiles } from "@/components/figures";
 import { Greeting } from "@/components/greeting";
 import { Icon } from "@/components/icons";
@@ -115,28 +111,6 @@ async function RecruiterHome() {
           )}
         </Panel>
         {totalOf(counts) > 0 && <ByStatus title="Applicants by status" counts={counts} />}
-      </Columns>
-      <Columns>
-        {company && (
-          <Panel title="Your company" icon="building" intro="Students see the name with every job you post.">
-            <ActionForm
-              action={saveCompany}
-              submitLabel="Save company"
-              tone="secondary"
-              fieldLabels={{ name: "Company name", industry: "Industry" }}
-            >
-              <TextField name="name" label="Company name" defaultValue={company.name} maxLength={100} />
-              <TextField
-                name="industry"
-                label="Industry"
-                defaultValue={company.industry ?? ""}
-                maxLength={60}
-                required={false}
-              />
-            </ActionForm>
-          </Panel>
-        )}
-        <DisplayNameForm fullName={actor.fullName} />
       </Columns>
     </>
   );

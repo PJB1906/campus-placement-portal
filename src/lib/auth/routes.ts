@@ -7,6 +7,13 @@ import type { Role } from "@/generated/prisma/enums";
 
 export const ROLE_HOME: Record<Role, string> = { STUDENT: "/student", RECRUITER: "/recruiter", OFFICER: "/officer" };
 
+/** Each role's own page for the visitor's profile, college or company, and name. */
+export const ROLE_SETTINGS: Record<Role, string> = {
+  STUDENT: "/student/settings",
+  RECRUITER: "/recruiter/settings",
+  OFFICER: "/officer/settings",
+};
+
 /** The page where a visitor picks a role to log in to, and each role's own login page (D25). */
 export const LOGIN = "/login";
 export const ROLE_LOGIN: Record<Role, string> = {

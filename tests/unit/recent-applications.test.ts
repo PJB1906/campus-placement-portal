@@ -13,12 +13,17 @@ const row = (n: number, studentName?: string) => ({
   status: "APPLIED" as const,
 });
 const html = (rows: ReturnType<typeof row>[]) =>
-  renderToStaticMarkup(createElement(RecentApplications, { rows, allHref: "/all" }));
+  renderToStaticMarkup(createElement(RecentApplications, { rows, allHref: "/all", whenEmpty: "Soon." }));
 
 describe("the newest applications on an overview", () => {
   it("are the first five of those the page has, in their order", () => {
     const shown = html([1, 2, 3, 4, 5, 6, 7].map((n) => row(n))).match(/Role \d/g);
     expect(shown).toEqual(["Role 1", "Role 2", "Role 3", "Role 4", "Role 5"]);
+  });
+
+  it("say what is missing while there are none", () => {
+    expect(html([])).toContain("No applications yet. Soon.");
+    expect(html([])).not.toContain("<table");
   });
 
   it("name the student only where the page gives one", () => {

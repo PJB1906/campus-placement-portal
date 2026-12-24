@@ -37,13 +37,16 @@ const PAGES = [
   "/officer/drives",
   "/officer/reconciliation",
   "/officer/reports",
+  "/officer/settings",
   "/officer/usage",
   "/recruiter",
   "/recruiter/jobs/new",
   "/recruiter/jobs/[id]",
+  "/recruiter/settings",
   "/student",
   "/student/applications",
   "/student/drives",
+  "/student/settings",
 ];
 
 /** The page pattern for a path, or "other". */

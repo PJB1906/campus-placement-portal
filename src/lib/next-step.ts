@@ -9,7 +9,7 @@
  */
 import type { DriveStatus } from "@/generated/prisma/enums";
 import { totalsByStatus, type ApplicationStatus, type StatusCounts } from "@/lib/application-state";
-import { ROLE_LOGIN } from "@/lib/auth/routes";
+import { ROLE_LOGIN, ROLE_SETTINGS } from "@/lib/auth/routes";
 import type { EligibilityReason } from "@/lib/eligibility";
 import { formatNeeds } from "@/lib/format";
 
@@ -186,6 +186,7 @@ export function studentNextStep({
     return {
       title: "Fill in your profile.",
       text: "Your branch and CGPA decide which drives you can apply to.",
+      link: { href: ROLE_SETTINGS.STUDENT, label: "Fill it in" },
     };
   }
   if (applications.OFFERED) {
@@ -229,13 +230,19 @@ export function studentNextStep({
     };
   }
   if (ineligible.count > 0) {
-    // No link to the recruiter's login: the recruiter can't see that the drive doesn't fit, and would send them back.
     const drives = ineligible.count === 1 ? "1 open drive needs" : `${ineligible.count} open drives need`;
+    const title = `${drives} ${formatNeeds(ineligible)}.`;
+    if (locked) {
+      // No link to the recruiter's login: the recruiter can't see that the drive doesn't fit, and would send them back.
+      return {
+        title,
+        text: "Your branch and CGPA are fixed since you first applied. Switch role to the recruiter and post a job that fits them.",
+      };
+    }
     return {
-      title: `${drives} ${formatNeeds(ineligible)}.`,
-      text: locked
-        ? "Your branch and CGPA are fixed since you first applied. Switch role to the recruiter and post a job that fits them."
-        : "In this demo you can still change your profile below, or switch role to the recruiter and post a job that fits it.",
+      title,
+      text: "In this demo you can still change your profile, or switch role to the recruiter and post a job that fits it.",
+      link: { href: ROLE_SETTINGS.STUDENT, label: "Change your profile" },
     };
   }
   return {

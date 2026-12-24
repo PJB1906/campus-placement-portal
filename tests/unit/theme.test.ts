@@ -5,10 +5,10 @@ import { describe, expect, it } from "vitest";
 
 const CSS = readFileSync("src/app/globals.css", "utf8");
 
-/** The colours of each `:root` block, by name: light first, then dark. */
-const [LIGHT, DARK] = [...CSS.matchAll(/:root\s*\{([^}]*)\}/g)].map(([, block]) =>
-  Object.fromEntries([...block!.matchAll(/--([a-z-]+):\s*(#[0-9a-f]{6});/g)].map(([, name, hex]) => [name!, hex!])),
-) as [Record<string, string>, Record<string, string>];
+/** Each colour by name, first as it is in light and then as it is in dark. */
+const PAIRS = [...CSS.matchAll(/--([a-z-]+):\s*light-dark\((#[0-9a-f]{6}), (#[0-9a-f]{6})\);/g)];
+const LIGHT = Object.fromEntries(PAIRS.map(([, name, light]) => [name!, light!]));
+const DARK = Object.fromEntries(PAIRS.map(([, name, , dark]) => [name!, dark!]));
 
 /** Each text colour, and the surfaces it is written on. */
 const TEXT: [string, string[]][] = [
@@ -77,9 +77,10 @@ describe.each([
 });
 
 describe("the list of colours", () => {
-  it("is the same in light and in dark", () => {
-    expect(Object.keys(LIGHT).length).toBeGreaterThan(0);
-    expect(Object.keys(DARK)).toEqual(Object.keys(LIGHT));
+  it("gives every colour a page can use a value for light and one for dark", () => {
+    const used = [...CSS.matchAll(/--color-[a-z-]+: var\(--([a-z-]+)\);/g)].map(([, name]) => name!);
+    expect(used.length).toBeGreaterThan(20);
+    expect(used.toSorted()).toEqual(Object.keys(LIGHT).toSorted());
   });
 
   it("has no colour that this file doesn't check", () => {
