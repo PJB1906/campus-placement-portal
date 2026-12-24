@@ -133,6 +133,7 @@ To use a Supabase project of your own instead, copy `.env.example` to `.env.loca
 npm run typecheck
 npm run lint
 npm run format:check
+npm run check:emails              # no email address outside example.test in the files (it can't read pictures)
 npm test                          # unit tests
 ```
 
