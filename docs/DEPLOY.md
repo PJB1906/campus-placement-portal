@@ -29,7 +29,7 @@ The other names in `.env.example` are for a developer's computer: `DIRECT_URL`, 
 
 1. **Cloudflare, Turnstile:** add a widget for the site's address, in "Managed" mode. It gives two keys.
 2. **Supabase, Authentication:** turn on CAPTCHA protection, choose Turnstile, paste the **secret** key and save. Supabase is the only place that key goes. Then turn the Email provider off, and leave every other provider off.
-3. **On a developer's computer:** run `npm run check:sign-in`. It sends a made-up token, and passes only if Supabase refuses it. Don't go on until it passes: with the CAPTCHA off, the check would still show on the page but stop nobody.
+3. **On a developer's computer:** run `npm run check:sign-in`. It sends a made-up token, and passes only if Supabase refuses it. Don't go on until it passes: with the CAPTCHA off, the check would still show on the page but stop nobody. It can't tell whether the secret is the right one. The first real demo shows that: with a wrong secret, every visitor is refused.
 4. **Vercel:** set `TURNSTILE_SITE_KEY` to the **site** key and deploy again. Without it nobody can start a demo, because Supabase refuses a sign-in that has no token.
 5. **Supabase, last, and only once the daily job that deletes old demos runs:** raise the rate limit for anonymous sign-ins from 30 to 100 an hour, and turn anonymous sign-ins on. All visitors share that limit, because Supabase sees this site's server and not each visitor.
 
