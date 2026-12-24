@@ -17,7 +17,9 @@ export default function Home({ searchParams }: PageProps<"/">) {
   return (
     <main className="mx-auto flex w-full max-w-3xl flex-1 flex-col gap-4 px-4 py-8 sm:px-8 sm:py-12">
       <h1 className="text-2xl font-semibold sm:text-3xl">Campus Placement Portal</h1>
-      <p className="text-zinc-600 dark:text-zinc-400">Portfolio demo. No real users.</p>
+      <p className="text-zinc-600 dark:text-zinc-400">
+        Portfolio demo. No real users. Each visitor&apos;s demo is private, and deleted after 30 days.
+      </p>
       <Link href="/benchmarks" className="self-start underline">
         Benchmarks: real placement figures, with sources
       </Link>

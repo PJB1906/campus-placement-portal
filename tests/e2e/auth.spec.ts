@@ -4,12 +4,16 @@ import { expect, test } from "@playwright/test";
 
 test("a visitor can start a private demo account and sign out again", async ({ page }) => {
   await page.goto("/");
+  await expect(page.getByRole("main")).toContainText("deleted after 30 days");
   await page.getByRole("button", { name: "Try the demo" }).click();
 
+  // How long a demo is kept is said before starting it, while using it and on the account page.
   await expect(page).toHaveURL(/\/onboarding$/);
+  await expect(page.getByRole("main")).toContainText("deleted 30 days after you started it");
   await page.goto("/account");
   await expect(page.getByRole("heading", { level: 1, name: "Your demo account" })).toBeVisible();
   await expect(page.getByText("private, anonymous demo account")).toBeVisible();
+  await expect(page.getByRole("main")).toContainText("deleted 30 days after you started it");
 
   await page.getByRole("button", { name: "Sign out" }).click();
   await expect(page).toHaveURL(/\/$/);

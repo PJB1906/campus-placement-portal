@@ -7,19 +7,20 @@ Only `main` is deployed (`vercel.json`). Some settings outside the code belong t
 - In Vercel, leave Git Fork Protection on, and set the variables below for **Production** only. Then even a preview that was built by mistake couldn't reach the live database.
 - In GitHub, turn on branch protection for `main` once the repo is public. A private repo on the free plan can't have it, and until then a direct push to `main` would go live without waiting for the checks.
 
-Anonymous sign-ins stay off in Supabase until a daily job deletes old demos (D15). Until then, the public pages can be online, but nobody can start a demo. Email sign-ups are switched off for good. Supabase has them on by default. They would store real addresses, and stay open even while the demo is closed.
+Anonymous sign-ins stay off in Supabase until the daily job that deletes old demos has run once on the live site (D15). Until then, the public pages can be online, but nobody can start a demo. Email sign-ups are switched off for good. Supabase has them on by default. They would store real addresses, and stay open even while the demo is closed.
 
 ## Settings on the host
 
 Set these in the Vercel project, for Production only.
 
-| Name                                   | What it is                                                                                                               | Secret? |
-| -------------------------------------- | ------------------------------------------------------------------------------------------------------------------------ | ------- |
-| `NEXT_PUBLIC_SUPABASE_URL`             | The Supabase project's address                                                                                           | No      |
-| `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY` | The key Supabase makes for browsers. Every table refuses it (D13)                                                        | No      |
-| `DATABASE_URL`                         | The database connection, through Supabase's transaction pooler (port 6543)                                               | **Yes** |
-| `DB_CA_CERT`                           | Supabase's root certificate, as text. The host has no copy of the file, and the app refuses a connection it can't verify | No      |
-| `TURNSTILE_SITE_KEY`                   | Cloudflare Turnstile's site key. With it set, "Try the demo" asks for a check first                                      | No      |
+| Name                                   | What it is                                                                                                                                     | Secret? |
+| -------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------- | ------- |
+| `NEXT_PUBLIC_SUPABASE_URL`             | The Supabase project's address                                                                                                                 | No      |
+| `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY` | The key Supabase makes for browsers. Every table refuses it (D13)                                                                              | No      |
+| `DATABASE_URL`                         | The database connection, through Supabase's transaction pooler (port 6543)                                                                     | **Yes** |
+| `DB_CA_CERT`                           | Supabase's root certificate, as text. The host has no copy of the file, and the app refuses a connection it can't verify                       | No      |
+| `TURNSTILE_SITE_KEY`                   | Cloudflare Turnstile's site key. With it set, "Try the demo" asks for a check first                                                            | No      |
+| `CRON_SECRET`                          | A long random value (at least 16 characters). Vercel sends it with the daily call that deletes old demos, and every call without it is refused | **Yes** |
 
 The other names in `.env.example` are for a developer's computer: `DIRECT_URL`, `SUPABASE_DB_PASSWORD`, `DB_CA_CERT_PATH` and `TEST_DATABASE_URL`. Don't set them on the host.
 
@@ -31,9 +32,24 @@ The other names in `.env.example` are for a developer's computer: `DIRECT_URL`, 
 2. **Supabase, Authentication:** turn on CAPTCHA protection, choose Turnstile, paste the **secret** key and save. Supabase is the only place that key goes. Then turn the Email provider off, and leave every other provider off.
 3. **On a developer's computer:** run `npm run check:sign-in`. It sends a made-up token, and passes only if Supabase refuses it. Don't go on until it passes: with the CAPTCHA off, the check would still show on the page but stop nobody. It can't tell whether the secret is the right one. The first real demo shows that: with a wrong secret, every visitor is refused.
 4. **Vercel:** set `TURNSTILE_SITE_KEY` to the **site** key and deploy again. Without it nobody can start a demo, because Supabase refuses a sign-in that has no token.
-5. **Supabase, last, and only once the daily job that deletes old demos runs:** raise the rate limit for anonymous sign-ins from 30 to 100 an hour, and turn anonymous sign-ins on. All visitors share that limit, because Supabase sees this site's server and not each visitor.
+5. **Supabase, last, and only once the daily job that deletes old demos has run (see below):** raise the rate limit for anonymous sign-ins from 30 to 100 an hour, and turn anonymous sign-ins on. All visitors share that limit, because Supabase sees this site's server and not each visitor.
 
 The CAPTCHA setting covers every copy of the app that uses this Supabase project. Don't switch it off to work on a developer's computer; use the local stack there.
+
+## Deleting old demos
+
+Once a day, some time between 1:30 and 2:30 am in India, Vercel calls `/cron/cleanup` (`vercel.json`). It deletes for good:
+
+- every demo whose anonymous account is more than 30 days old: its records and the account;
+- records whose account is already gone;
+- usage events more than 60 days old.
+
+Real colleges and their figures have no owner, so they can't match. It is all or nothing: if a step fails, nothing is deleted. It is tried twice more at once, and then by the next day's call.
+
+- **To see that it works:** in Supabase's SQL editor, run `select count(*) from auth.users where is_anonymous and created_at < now() - interval '32 days';`. Anything but 0 means that it hasn't been running. For the first month it is always 0, because no demo is old enough yet: until then, run it by hand as below.
+- **To run it now:** in Vercel, open Settings, Cron Jobs, and choose Run. Then look in the project's logs for `old demos deleted`, with three counts. `cleanup failed` means that nothing was deleted. Look straight away: the free plan keeps logs for only an hour.
+- **If that call answers 401:** `CRON_SECRET` is missing, shorter than 16 characters, or was set after the last deployment. A new value counts only after deploying again. Other 401s are harmless: they come from `npm run check:live` and from strangers.
+- **To stop it:** choose Disable Cron Jobs in the same place. Then turn anonymous sign-ins off too, because the site promises the deletion.
 
 ## Releasing a change
 

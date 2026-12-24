@@ -25,7 +25,8 @@ export default function OnboardingPage() {
         <h1 className="text-2xl font-semibold sm:text-3xl">Your demo roles</h1>
         <p className="text-zinc-700 dark:text-zinc-300">
           In this demo you can act as a placement officer, a recruiter and a student, one at a time. Everything you
-          create stays in your own private demo; other visitors never see it.
+          create stays in your own private demo; other visitors never see it. It is deleted 30 days after you started
+          it.
         </p>
       </div>
       <Suspense fallback={<p className="text-zinc-600 dark:text-zinc-400">Loading…</p>}>
