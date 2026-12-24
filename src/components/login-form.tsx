@@ -7,6 +7,7 @@
 import { useState, type ReactNode } from "react";
 import { ActionForm } from "@/components/action-form";
 import { BrowserCheck, RUNNING, type Check } from "@/components/browser-check";
+import { Notice } from "@/components/page-parts";
 import type { ActionState } from "@/lib/auth/action-core";
 
 export function LoginForm({
@@ -50,10 +51,10 @@ export function LoginForm({
           {/* A new key is a new check. */}
           <BrowserCheck key={tries} siteKey={siteKey} onChange={setCheck} />
           {check.state === "failed" && (
-            <p role="alert" className="text-sm text-red-700 dark:text-red-400">
+            <Notice tone="danger" role="alert">
               The check of your browser didn&apos;t work, so you can&apos;t log in. Reload the page to try again. If you
               block scripts, allow challenges.cloudflare.com.
-            </p>
+            </Notice>
           )}
         </>
       )}

@@ -6,9 +6,13 @@
 import Link from "next/link";
 import { Suspense } from "react";
 import { firstOfficerLogin, firstRecruiterLogin, firstStudentLogin, logIn } from "@/app/actions/login";
+import { BUTTON, TEXT_LINK } from "@/components/button-style";
 import { SelectField, TextField } from "@/components/fields";
+import { Icon, ROLE_ICON } from "@/components/icons";
 import { LoginForm } from "@/components/login-form";
 import { NeedsJavaScript } from "@/components/needs-javascript";
+import { CARD, Loading } from "@/components/page-parts";
+import { SitePage } from "@/components/site-page";
 import type { Role } from "@/generated/prisma/enums";
 import { claimedRole } from "@/lib/auth/actor";
 import { LOGIN, ROLE_HOME, ROLE_LOGIN } from "@/lib/auth/routes";
@@ -20,16 +24,26 @@ import { ROLE_LABEL, ROLE_TITLE } from "@/lib/roles";
 
 export function RoleLoginPage({ role }: { role: Role }) {
   return (
-    <main className="mx-auto flex w-full max-w-3xl flex-1 flex-col gap-6 px-4 py-8 sm:px-8 sm:py-12">
-      <h1 className="text-2xl font-semibold sm:text-3xl">{ROLE_TITLE[role]} login</h1>
-      <NeedsJavaScript />
-      <Suspense fallback={<p className="text-zinc-600 dark:text-zinc-400">Loading…</p>}>
-        <RoleLogin role={role} />
-      </Suspense>
-      <Link href={LOGIN} className="self-start underline">
-        Choose another role
-      </Link>
-    </main>
+    <SitePage>
+      <div className="mx-auto flex w-full max-w-lg flex-col gap-4">
+        <div className={`${CARD} flex flex-col gap-5 p-5 sm:p-8`}>
+          <div className="flex items-center gap-4">
+            <span className="flex size-12 shrink-0 items-center justify-center rounded-lg bg-primary-soft text-primary-strong">
+              <Icon name={ROLE_ICON[role]} className="size-7" />
+            </span>
+            <h1 className="text-2xl sm:text-3xl">{ROLE_TITLE[role]} login</h1>
+          </div>
+          <NeedsJavaScript />
+          <Suspense fallback={<Loading />}>
+            <RoleLogin role={role} />
+          </Suspense>
+        </div>
+        <Link href={LOGIN} className={`inline-flex items-center gap-2 self-start ${TEXT_LINK}`}>
+          <Icon name="back" />
+          Choose another role
+        </Link>
+      </div>
+    </SitePage>
   );
 }
 
@@ -40,11 +54,18 @@ async function RoleLogin({ role }: { role: Role }) {
     ? await Promise.all([listPersonas(db, viewer.authUserId), listWorldColleges(db, viewer.authUserId), claimedRole()])
     : [[], [], null];
   const persona = personas.find((p) => p.role === role);
-  if (persona) return <ExistingLogin persona={persona} active={active === role} />;
+  if (persona) {
+    return (
+      <>
+        {active === role && <p>You are logged in.</p>}
+        <ExistingLogin persona={persona} active={active === role} />
+      </>
+    );
+  }
   if (role === "STUDENT" && colleges.length === 0) return <CollegeFirst />;
   return (
     <>
-      <p className="text-zinc-700 dark:text-zinc-300">
+      <p className="text-muted">
         {viewer
           ? "Your first login sets up this role in your private demo."
           : "Your first login starts a private demo in this browser. It is deleted 30 days after you started it."}{" "}
@@ -62,28 +83,32 @@ async function RoleLogin({ role }: { role: Role }) {
 }
 
 /** A role the visitor already has: who they are in it, and one button. */
-export function ExistingLogin({ persona, active }: { persona: Persona; active: boolean }) {
+export function ExistingLogin({
+  persona,
+  active,
+  tone = "primary",
+}: {
+  persona: Persona;
+  active: boolean;
+  tone?: keyof typeof BUTTON;
+}) {
   const place = persona.collegeName ?? persona.companyName;
   return (
     <>
       <p>
-        {persona.fullName}
-        {place && <span className="text-zinc-600 dark:text-zinc-400"> · {place} (demo)</span>}
+        <strong className="font-semibold">{persona.fullName}</strong>
+        {place && <span className="text-muted"> · {place} (demo)</span>}
       </p>
       {active ? (
         <p>
-          You are logged in.{" "}
-          <Link href={ROLE_HOME[persona.role]} className="inline underline">
+          <Link href={ROLE_HOME[persona.role]} className={BUTTON[tone]}>
             Go to the {ROLE_LABEL[persona.role]} area
           </Link>
         </p>
       ) : (
         <form action={logIn}>
           <input type="hidden" name="role" value={persona.role} />
-          <button
-            type="submit"
-            className="rounded bg-zinc-900 px-4 py-2 text-white hover:bg-zinc-700 dark:bg-zinc-100 dark:text-zinc-900 dark:hover:bg-zinc-300"
-          >
+          <button type="submit" className={BUTTON[tone]}>
             Log in as {ROLE_LABEL[persona.role]}
           </button>
         </form>
@@ -94,9 +119,9 @@ export function ExistingLogin({ persona, active }: { persona: Persona; active: b
 
 function CollegeFirst() {
   return (
-    <p className="text-zinc-700 dark:text-zinc-300">
+    <p>
       A student needs a college, and your demo has none yet.{" "}
-      <Link href={ROLE_LOGIN.OFFICER} className="inline underline">
+      <Link href={ROLE_LOGIN.OFFICER} className={`inline ${TEXT_LINK}`}>
         Log in as officer first
       </Link>{" "}
       to set one up, then come back here.

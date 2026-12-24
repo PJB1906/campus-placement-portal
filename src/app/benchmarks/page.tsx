@@ -1,29 +1,25 @@
 import type { Metadata } from "next";
-import Link from "next/link";
 import { Suspense } from "react";
+import { TEXT_LINK } from "@/components/button-style";
+import { Icon } from "@/components/icons";
+import { CARD, Empty, Loading, PageHeader, Panel, Section } from "@/components/page-parts";
+import { SitePage } from "@/components/site-page";
 import { cohortSummary, listBenchmarks, safeLink, type BenchmarkYear } from "@/lib/benchmarks-view";
 import { getPrisma } from "@/lib/db";
-import { formatInr } from "@/lib/format";
+import { formatCount, formatInr } from "@/lib/format";
 
 export const metadata: Metadata = { title: "Benchmarks" };
 
 /** Public and read only: real, sourced figures (D9, D14). Nothing here is simulated. */
 export default function BenchmarksPage() {
   return (
-    <main className="mx-auto flex w-full max-w-3xl flex-1 flex-col gap-6 px-4 py-8 sm:px-8 sm:py-12">
-      <h1 className="text-2xl font-semibold sm:text-3xl">Benchmarks</h1>
-      <Link href="/" className="self-start underline">
-        Back to the home page
-      </Link>
-      <p>
+    <SitePage>
+      <PageHeader title="Benchmarks">
         Real placement figures, for comparison with the demo. Every figure shows the year it is for and links to the
         document it comes from. The demo&apos;s own colleges and records are made up and never appear here.
-      </p>
+      </PageHeader>
 
-      <section aria-labelledby="how-heading" className="flex flex-col gap-2">
-        <h2 id="how-heading" className="text-lg font-semibold">
-          How these figures were checked
-        </h2>
+      <Panel title="How these figures were checked">
         <p>
           Each NIRF figure was extracted twice, independently, from the institute&apos;s published NIRF data, by
           automated extraction rather than by a person. Only figures where both extractions gave the same value are
@@ -31,37 +27,60 @@ export default function BenchmarksPage() {
           read again against the source document. Unless an institute says otherwise below, the figures have not yet
           been checked against the sources by a person, so please check the linked source before relying on any of them.
         </p>
-      </section>
+      </Panel>
 
-      <Suspense fallback={<p className="text-zinc-600 dark:text-zinc-400">Loading…</p>}>
+      <Suspense fallback={<Loading />}>
         <Figures />
       </Suspense>
-    </main>
+    </SitePage>
   );
 }
 
-const value = (n: number | null, show: (n: number) => string) => (n === null ? "not published" : show(n));
-
-function YearRow({ row }: { row: BenchmarkYear }) {
+/** One figure of one year. `data-figure` marks a published value for the check of the live site. */
+function Figure({
+  name,
+  value,
+  show = formatCount,
+}: {
+  name: string;
+  value: number | null;
+  show?: (n: number) => string;
+}) {
   return (
-    <li className="flex flex-col gap-1 rounded border border-zinc-300 p-3 dark:border-zinc-700">
-      <span className="font-medium">Graduating year {row.year}</span>
-      <span>
-        Graduating: {value(row.graduating, String)} · Placed: {value(row.placed, String)} · Median salary:{" "}
-        {value(row.medianSalary, (n) => `${formatInr(n)} a year`)}
-      </span>
+    <div className="flex items-baseline justify-between gap-4">
+      <dt className="text-sm text-muted">{name}</dt>{" "}
+      {value === null ? (
+        <dd className="text-sm text-muted">not published</dd>
+      ) : (
+        <dd data-figure="" className="text-right font-semibold">
+          {show(value)}
+        </dd>
+      )}
+    </div>
+  );
+}
+
+function Year({ row }: { row: BenchmarkYear }) {
+  return (
+    <li className="flex flex-col gap-3 rounded-lg bg-subtle p-4">
+      <p className="font-medium">Graduating year {row.year}</p>
+      <dl className="flex flex-col gap-1">
+        <Figure name="Graduating" value={row.graduating} />
+        <Figure name="Placed" value={row.placed} />
+        <Figure name="Median salary" value={row.medianSalary} show={(n) => `${formatInr(n)} a year`} />
+      </dl>
       {row.sources.map((s) => (
-        <span key={`${s.url}-${s.page}-${s.tableRef}`} className="text-sm text-zinc-700 dark:text-zinc-300">
+        <p key={`${s.url}-${s.page}-${s.tableRef}`} className="mt-auto text-sm text-muted">
           Source:{" "}
           {safeLink(s.url) ? (
-            <a href={safeLink(s.url)!} className="inline underline" rel="noopener noreferrer" target="_blank">
+            <a href={safeLink(s.url)!} className={`inline ${TEXT_LINK}`} rel="noopener noreferrer" target="_blank">
               NIRF {s.nirfYear} submission (opens in a new tab)
             </a>
           ) : (
             <>NIRF {s.nirfYear} submission</>
           )}
           , page {s.page}, {s.tableRef}
-        </span>
+        </p>
       ))}
     </li>
   );
@@ -71,40 +90,41 @@ async function Figures() {
   const [institutes, cohort] = await Promise.all([listBenchmarks(getPrisma()), cohortSummary(getPrisma())]);
   return (
     <>
-      <section aria-labelledby="nirf-heading" className="flex flex-col gap-4">
-        <h2 id="nirf-heading" className="text-lg font-semibold">
-          NIRF placement figures
-        </h2>
+      <Section title="NIRF placement figures">
         {institutes.length === 0 ? (
-          <p>No benchmark figures are loaded in this database.</p>
+          <Empty icon="bars">No benchmark figures are loaded in this database.</Empty>
         ) : (
           institutes.map((inst) => (
-            <div key={inst.institute} className="flex flex-col gap-3">
-              <h3 className="font-semibold">{inst.institute}</h3>
-              <p className="text-sm">
-                {inst.checkedByPerson
-                  ? "Also checked against the sources by a person."
-                  : "Not yet checked against the sources by a person."}
-              </p>
+            <article
+              key={inst.institute}
+              aria-label={inst.institute}
+              className={`${CARD} flex flex-col gap-5 p-4 sm:p-6`}
+            >
+              <div className="flex flex-col gap-1">
+                <h3 className="text-lg">{inst.institute}</h3>
+                <p className="flex items-center gap-2 text-sm text-muted">
+                  <Icon name={inst.checkedByPerson ? "check" : "alert"} className="size-4" />
+                  {inst.checkedByPerson
+                    ? "Also checked against the sources by a person."
+                    : "Not yet checked against the sources by a person."}
+                </p>
+              </div>
               {inst.programmes.map((p) => (
-                <div key={p.programme} className="flex flex-col gap-2">
+                <div key={p.programme} className="flex flex-col gap-3">
                   <h4 className="font-medium">{p.programme}</h4>
-                  <ul className="flex flex-col gap-2">
+                  <ul className="grid gap-3 md:grid-cols-2 lg:grid-cols-3">
                     {p.years.map((row) => (
-                      <YearRow key={row.year} row={row} />
+                      <Year key={row.year} row={row} />
                     ))}
                   </ul>
                 </div>
               ))}
-            </div>
+            </article>
           ))
         )}
-      </section>
+      </Section>
 
-      <section aria-labelledby="cohort-heading" className="flex flex-col gap-2">
-        <h2 id="cohort-heading" className="text-lg font-semibold">
-          Anonymised dataset cohort
-        </h2>
+      <Panel title="Anonymised dataset cohort">
         {cohort === null ? (
           <p>The dataset cohort is not loaded in this database.</p>
         ) : (
@@ -113,7 +133,7 @@ async function Figures() {
               {cohort.name}: a public, anonymised dataset of MBA students. It does not say which college it comes from,
               so no college is named.
             </p>
-            <p>
+            <p className="font-medium">
               {cohort.placed} of {cohort.records} records placed ({cohort.rate}%)
               {cohort.medianSalary !== null &&
                 `; median salary of those placed ${formatInr(cohort.medianSalary)} a year`}
@@ -122,16 +142,17 @@ async function Figures() {
             {safeLink(cohort.sourceUrl) && (
               <a
                 href={safeLink(cohort.sourceUrl)!}
-                className="self-start text-sm underline"
+                className={`inline-flex items-center gap-2 self-start ${TEXT_LINK}`}
                 rel="noopener noreferrer"
                 target="_blank"
               >
                 Dataset source (opens in a new tab)
+                <Icon name="external" className="size-4" />
               </a>
             )}
           </>
         )}
-      </section>
+      </Panel>
     </>
   );
 }
