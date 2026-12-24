@@ -16,23 +16,23 @@ test("anyone can open the Benchmarks page from the home page, without signing in
   await expect(how).toContainText("not yet been checked against the sources by a person");
 
   // Found by its own heading, so another institute in the database wouldn't matter.
-  const institute = page
-    .getByRole("region", { name: "NIRF placement figures" })
-    .locator("div")
-    .filter({ has: page.getByRole("heading", { level: 3, name: "Example Institute of Testing" }) });
+  const figures = page.getByRole("region", { name: "NIRF placement figures" });
+  const institute = figures.getByRole("article", { name: "Example Institute of Testing" });
+  await expect(institute.getByRole("heading", { level: 3, name: "Example Institute of Testing" })).toBeVisible();
   await expect(institute).toContainText("Graduating year 2023-24");
-  await expect(institute).toContainText("Graduating: 400 · Placed: 300 · Median salary: ₹12,00,000 a year");
+  for (const figure of ["Graduating 400", "Placed 300", "Median salary ₹12,00,000 a year"]) {
+    await expect(institute).toContainText(figure);
+  }
   await expect(institute).toContainText("page 3, UG 4-year: placement table");
   // Every figure of this made-up institute is marked as checked by a person, so the page says so.
   await expect(institute).toContainText("Also checked against the sources by a person.");
   // The other one's only figure comes from the extractions alone, and the page says that too.
-  const unchecked = page
-    .getByRole("region", { name: "NIRF placement figures" })
-    .locator("div")
-    .filter({ has: page.getByRole("heading", { level: 3, name: "Example College of Drafts" }) });
+  const unchecked = figures.getByRole("article", { name: "Example College of Drafts" });
   await expect(unchecked).toContainText("Not yet checked against the sources by a person.");
   await expect(unchecked).not.toContainText("Also checked");
-  await expect(unchecked).toContainText("Graduating: not published · Placed: 90 · Median salary: not published");
+  for (const figure of ["Graduating not published", "Placed 90", "Median salary not published"]) {
+    await expect(unchecked).toContainText(figure);
+  }
 
   // The page shows a single cohort, and the made-up one is the only one in the e2e database.
   const cohort = page.getByRole("region", { name: "Anonymised dataset cohort" });

@@ -23,7 +23,7 @@ test("one visitor can log in as officer, recruiter and student, and switch betwe
 
   await page.getByRole("link", { name: "Switch role" }).click();
   await expect(page).toHaveURL(at("/login"));
-  await expect(page.getByRole("region", { name: "Placement officer" })).toContainText("You are logged in.");
+  await expect(page.getByRole("region", { name: "Placement officer" })).toContainText("You are logged in");
   await page.getByRole("link", { name: "Log in as recruiter" }).click();
   await expect(page.getByRole("heading", { level: 1, name: "Recruiter login" })).toBeVisible();
   // Found by its role, so never one of the hidden pages.
@@ -117,7 +117,7 @@ test("a role cookie for a role the visitor doesn't hold gets them nowhere", asyn
   ]);
   await page.goto("/student");
   await expect(page).toHaveURL(at("/login/student"));
-  await expect(page.getByRole("heading", { level: 1, name: "Student", exact: true })).toHaveCount(0);
+  await expect(page.getByRole("heading", { level: 1, name: "Student overview" })).toHaveCount(0);
 });
 
 test("visitors never see each other's colleges", async ({ browser }) => {

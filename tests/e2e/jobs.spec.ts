@@ -1,7 +1,7 @@
 // Recruiter jobs and drive requests (PR 3.1), against the local Supabase stack. Phase 3's "Done when":
 // a recruiter posts a job and requests a drive. All names are synthetic.
 import { expect, test } from "@playwright/test";
-import { createOfficer, createRecruiter, postJob } from "./demo-steps";
+import { createOfficer, createRecruiter, open, postJob } from "./demo-steps";
 
 test("a recruiter posts a job and requests a drive", async ({ page }) => {
   await createOfficer(page);
@@ -18,8 +18,14 @@ test("a recruiter posts a job and requests a drive", async ({ page }) => {
   // The form goes away once every college has an open request; the drive list is the feedback.
   await expect(drives.getByTestId("drive-list")).toHaveText("Sunrise College, Pune: Requested");
   await expect(drives).toContainText("Every college in your demo already has an open request.");
-  // A job with a drive request can no longer be deleted.
-  await expect(page.getByRole("region", { name: "Delete job" })).toHaveCount(0);
+  // A job with a drive request can no longer be deleted, only edited.
+  const manage = page.getByRole("region", { name: "Manage this job" });
+  await expect(manage.getByText("Delete job")).toHaveCount(0);
+  await open(manage, "Edit job");
+  await manage.getByLabel("Job title").fill("Graduate Engineer, Platform");
+  await manage.getByRole("button", { name: "Save job" }).click();
+  await expect(manage.getByRole("status")).toHaveText("Job saved.");
+  await expect(page.getByRole("heading", { level: 1, name: "Graduate Engineer, Platform" })).toBeVisible();
 
   await page.getByRole("link", { name: "Back to your jobs" }).click();
   await expect(page.getByRole("region", { name: "Your jobs" })).toContainText("Sunrise College: Requested");
@@ -46,7 +52,15 @@ test("a job without drives can be deleted, and a recruiter without a college is 
   await postJob(page, { title: "Short-lived Role" });
   await expect(page.getByRole("region", { name: "Drives" })).toContainText("Create one as a placement officer first");
 
-  await page.getByRole("region", { name: "Delete job" }).getByRole("button", { name: "Delete job" }).click();
+  // Deleting can't be undone, so the box must be ticked (the server checks it too).
+  const manage = page.getByRole("region", { name: "Manage this job" });
+  await open(manage, "Delete job");
+  const remove = manage.getByRole("button", { name: "Delete job" });
+  const confirm = manage.getByLabel("Yes, delete this job. This can't be undone.");
+  await remove.click();
+  expect(await confirm.evaluate((el: HTMLInputElement) => el.validity.valueMissing)).toBe(true);
+  await confirm.check();
+  await remove.click();
   await expect(page).toHaveURL(/\/recruiter$/);
   await expect(page.getByRole("region", { name: "Your jobs" })).toContainText("No jobs yet.");
 });

@@ -34,7 +34,7 @@ test("an accepted offer shows in the officer's report and its CSV, and the recor
   await page.getByRole("link", { name: "Reports" }).click();
   await expect(page).toHaveURL(/\/officer\/reports$/);
   const summary = page.getByRole("region", { name: "Placement rate" });
-  await expect(summary).toContainText("0 of 1 student placed (0%)");
+  await expect(summary).toContainText("0% 0 of 1 student placed");
   await expect(page.getByRole("region", { name: "Packages by branch" })).toContainText("No accepted offers yet.");
 
   // The student applies, gets an offer and accepts it.
@@ -63,7 +63,7 @@ test("an accepted offer shows in the officer's report and its CSV, and the recor
   // The officer's report counts it.
   await switchTo(page, "officer");
   await page.getByRole("link", { name: "Reports" }).click();
-  await expect(summary).toContainText("1 of 1 student placed (100%)");
+  await expect(summary).toContainText("100% 1 of 1 student placed");
   const byCompany = page.getByRole("region", { name: "Packages by company" });
   await expect(byCompany).toContainText("Example Labs");
   await expect(byCompany).toContainText("Median ₹7,50,000");
@@ -78,7 +78,6 @@ test("an accepted offer shows in the officer's report and its CSV, and the recor
   expect(csv).toContain("Company,Example Labs,,,,1,750000,750000,750000,750000");
 
   // Every reconciliation check still passes on records that now include an accepted offer.
-  await page.getByRole("link", { name: "Back to your college" }).click();
   await page.getByRole("link", { name: "Reconciliation" }).click();
   await expect(page).toHaveURL(/\/officer\/reconciliation$/);
   await expect(page.getByTestId("reconciliation-result")).toHaveText(

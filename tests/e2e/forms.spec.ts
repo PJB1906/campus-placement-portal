@@ -9,7 +9,7 @@
 // All names are synthetic.
 import { expect, test, type Page } from "@playwright/test";
 import { axeProblems } from "./axe";
-import { createOfficer, createRecruiter, officerDriveCard, postJob, requestDrive, switchTo } from "./demo-steps";
+import { createOfficer, createRecruiter, officerDriveCard, open, postJob, requestDrive, switchTo } from "./demo-steps";
 
 /** The accessibility rules the page breaks as it stands now, in light and in dark. */
 async function problemsInBothSchemes(page: Page): Promise<string[]> {
@@ -72,7 +72,7 @@ test("coming back to a page leaves focus alone, even if a form on it was refused
 
   await page.getByRole("link", { name: "Drive requests" }).click();
   await expect(page).toHaveURL(/\/officer\/drives$/);
-  await page.getByRole("link", { name: "Back to your college" }).click();
+  await page.getByRole("link", { name: "Overview" }).click();
   await expect(page).toHaveURL(/\/officer$/);
   // Next kept the page while it was out of sight, so the old problems are still listed. If focus were
   // going to jump there it would do so as the page is shown, so let two frames pass before looking.
@@ -127,7 +127,9 @@ test("an optional date says so, and its hint is its description", async ({ page 
   await switchTo(page, "officer");
   await page.goto("/officer/drives");
 
-  const date = officerDriveCard(page, "Dated Role").getByLabel("Drive date");
+  const card = officerDriveCard(page, "Dated Role");
+  await open(card, "Set a drive date");
+  const date = card.getByLabel("Drive date");
   await expect(date).toHaveAccessibleName("Drive date (optional)");
   await expect(date).toHaveAccessibleDescription("Within the next 12 months. Leave it empty to clear the date.");
 });

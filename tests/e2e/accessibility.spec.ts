@@ -92,6 +92,8 @@ async function visitAll(page: Page, targets: Target[], check: (t: Target) => Pro
     await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
     // Pages show a "Loading…" or "Checking…" line until their data arrives.
     await expect(page.getByText(/^(Loading…|Checking…)$/)).toHaveCount(0);
+    // Parts that open on request are checked too: closed, their fields and buttons would be passed over.
+    await page.evaluate(() => document.querySelectorAll("details").forEach((d) => (d.open = true)));
     problems.push(...(await check(t)).map((p) => `${t.name} (${t.path}): ${p}`));
   }
   return problems;
@@ -106,8 +108,9 @@ async function overflowProblems(page: Page): Promise<string[]> {
 }
 
 /**
- * WCAG 1.4.11: the edge of a text box, list or outlined button must stand out from the page behind it
- * by at least 3:1. Axe doesn't measure this. Colours are read through a canvas so any CSS colour format works.
+ * WCAG 1.4.11: the edge of a text box, list or outlined button must stand out from what is behind it (the page, or
+ * the card it sits on) by at least 3:1. Axe doesn't measure this. Colours are read through a canvas so any CSS colour
+ * format works.
  */
 async function borderContrastProblems(page: Page): Promise<string[]> {
   return page.evaluate(() => {
@@ -130,7 +133,15 @@ async function borderContrastProblems(page: Page): Promise<string[]> {
       const [hi, lo] = [lum(a), lum(b)].sort((x, y) => y - x);
       return (hi! + 0.05) / (lo! + 0.05);
     };
-    const pageColour = rgb(getComputedStyle(document.body).backgroundColor);
+    // An edge without colour is no edge; the canvas would read it as black and so pass it for the wrong reason.
+    const seeThrough = (css: string) => /^rgba\(.*,\s*0\)$|^transparent$/.test(css);
+    const behind = (el: HTMLElement): string => {
+      for (let up = el.parentElement; up; up = up.parentElement) {
+        const colour = getComputedStyle(up).backgroundColor;
+        if (!seeThrough(colour)) return colour;
+      }
+      return "#fff";
+    };
     const found: string[] = [];
     const controls = document.querySelectorAll<HTMLElement>(
       "input:not([type=hidden]):not([type=checkbox]), select, textarea, a[href], button",
@@ -139,9 +150,8 @@ async function borderContrastProblems(page: Page): Promise<string[]> {
       const s = getComputedStyle(el);
       if (s.borderTopStyle === "none" || Number.parseFloat(s.borderTopWidth) === 0) continue;
       if (el.getBoundingClientRect().height === 0) continue;
-      // A transparent edge is no edge; the canvas would read it as black and so pass it for the wrong reason.
-      if (/rgba(.*,s*0)$|^transparent$/.test(s.borderTopColor)) continue;
-      const against = ratio(rgb(s.borderTopColor), pageColour);
+      if (seeThrough(s.borderTopColor)) continue;
+      const against = ratio(rgb(s.borderTopColor), rgb(behind(el)));
       if (against < 3) {
         const name = (el.getAttribute("aria-label") ?? el.textContent ?? el.getAttribute("name") ?? "").trim();
         found.push(`${el.tagName.toLowerCase()} "${name.slice(0, 30)}" has an edge of only ${against.toFixed(1)}:1`);
@@ -258,7 +268,7 @@ test.describe("on a phone", () => {
     }
   });
 
-  test("every link, button, field and tick box is at least 44px tall", async ({ page }) => {
+  test("every link, button, field, tick box and opener is at least 44px tall", async ({ page }) => {
     test.setTimeout(180_000);
     const targets = await buildWorld(page);
     const problems = await visitAll(page, targets, async () =>
@@ -266,7 +276,7 @@ test.describe("on a phone", () => {
         const MIN = 44;
         const found: string[] = [];
         const controls = document.querySelectorAll<HTMLElement>(
-          "a[href], button, select, textarea, input:not([type=hidden])",
+          "a[href], button, select, textarea, summary, input:not([type=hidden])",
         );
         for (const el of controls) {
           // A tick box is clicked through its label, so the label's size counts.

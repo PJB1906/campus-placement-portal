@@ -8,6 +8,7 @@ import {
   createRecruiter,
   createStudent,
   fillProfile,
+  open,
   postJob,
   requestDrive,
   switchTo,
@@ -46,6 +47,9 @@ test("a student completes their profile and sees the drives they can apply to", 
   await expect(list.getByRole("listitem")).toContainText("Graduate Engineer");
   await expect(list.getByRole("listitem")).toContainText("Example Labs");
   await expect(list).toContainText("1 more drive at your college needs another branch.");
+  // What the recruiter wrote about the job, before the student decides to apply.
+  await open(list, "Job description");
+  await expect(list.getByText("Build and test backend services with a small team.")).toBeVisible();
 
   // Filters live in the address bar.
   const filters = page.getByRole("search", { name: "Filter drives" });

@@ -9,8 +9,11 @@ import {
   createRecruiter,
   createStudent,
   fillProfile,
+  officerDriveCard,
+  open,
   postJob,
   requestDrive,
+  soon,
   switchTo,
 } from "./demo-steps";
 
@@ -59,8 +62,22 @@ test("a student applies, follows the recruiter's moves and then withdraws", asyn
     /^Shortlisted/,
   ]);
 
+  // The officer sets the drive's date after the student applied; the application shows it.
+  await expect(card).not.toContainText("Drive on");
+  await switchTo(page, "officer");
+  await page.goto("/officer/drives");
+  const drive = officerDriveCard(page, "Graduate Engineer");
+  await open(drive, "Set a drive date");
+  await drive.getByLabel("Drive date").fill(soon());
+  await drive.getByRole("button", { name: "Save date for Graduate Engineer at Example Labs" }).click();
+  await expect(drive.getByRole("status").filter({ hasText: "Drive date saved." })).toBeVisible();
+  await switchTo(page, "student");
+  await page.getByRole("link", { name: "Your applications" }).click();
+  await expect(card).toContainText("Drive on");
+
   // Withdrawing can't be undone, so the box must be ticked (the server checks it too), and the box
   // says the drive can't be applied to again (D18).
+  await open(card, "Withdraw");
   const withdraw = card.getByRole("button", { name: "Withdraw from Graduate Engineer at Example Labs" });
   const confirm = card.getByLabel("Yes, withdraw this application. You can't apply to this drive again.");
   await withdraw.click();
