@@ -58,6 +58,8 @@ test("a demo started after another one ended shows only its own records", async 
 
   // Only links from here on: Next keeps recent pages until the browser loads one afresh.
   await page.getByRole("link", { name: "Log in to the demo" }).click();
+  // The home page has a link of the same name, so wait until the browser has left it.
+  await expect(page).toHaveURL(at("/login"));
   await page.getByRole("link", { name: "Log in as officer" }).click();
   await expect(page).toHaveURL(at("/login/officer"));
   await expect(page.getByLabel("College name")).toHaveValue("");

@@ -86,8 +86,15 @@ test("each problem of a refused form leads to its field", async ({ page }) => {
 async function nextStep(page: Page, title: string, link?: string) {
   const panel = page.getByRole("region", { name: "Next step" });
   await expect(panel.getByRole("heading")).toHaveText(title);
-  if (link) await panel.getByRole("link", { name: link }).click();
-  else await expect(panel.getByRole("link")).toHaveCount(0);
+  if (!link) {
+    await expect(panel.getByRole("link")).toHaveCount(0);
+    return;
+  }
+  const follow = panel.getByRole("link", { name: link });
+  const path = (await follow.getAttribute("href"))!;
+  await follow.click();
+  // The overview and a login page both have a "Your display name", so wait until the browser has left the overview.
+  await expect(page).toHaveURL(at(path));
 }
 
 test("the next step on each overview leads from an empty demo to an accepted offer", async ({ page }) => {
