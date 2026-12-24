@@ -14,8 +14,15 @@ import {
 
 test("one placement, from job to report", async ({ page }, info) => {
   test.setTimeout(180_000);
-  const save = (name: string) => page.screenshot({ path: `docs/images/${info.project.name}-${name}.png` });
+  /** Saves a picture, on both widths or only on the one the README uses it for. */
+  const save = async (name: string, only?: "laptop" | "phone") => {
+    if (only && only !== info.project.name) return;
+    await page.screenshot({ path: `docs/images/${info.project.name}-${name}.png` });
+  };
 
+  await page.goto("/login");
+  await expect(page.getByRole("link", { name: "Log in as officer" })).toBeVisible();
+  await save("login", "laptop");
   await createOfficer(page);
   await createStudent(page);
   await fillProfile(page, "8.2");
@@ -36,8 +43,13 @@ test("one placement, from job to report", async ({ page }, info) => {
   await page.getByRole("heading", { name: "Drives you can apply to" }).evaluate((el) => el.scrollIntoView());
   await save("student-drives");
   await applyTo(page, "Graduate Engineer");
+  await applyTo(page, "Data Analyst");
 
   await switchTo(page, "recruiter");
+  await page.getByRole("link", { name: "Data Analyst" }).click();
+  await page.getByRole("button", { name: "Shortlist" }).click();
+  await expect(page.getByTestId("application-status")).toHaveText("Shortlisted");
+  await page.goto("/recruiter");
   await page.getByRole("link", { name: "Graduate Engineer" }).click();
   const applicants = page.getByRole("region", { name: "Applicants" });
   const card = applicants.getByRole("listitem").filter({ hasText: "Test Student" }).first();
@@ -57,9 +69,18 @@ test("one placement, from job to report", async ({ page }, info) => {
   await page.goto("/student/applications");
   await page.getByLabel(/^Yes, accept this offer/).check();
   await page.getByRole("button", { name: /^Accept offer/ }).click();
-  await expect(page.getByTestId("application-status").first()).toHaveText("Accepted");
+  await expect(page.getByTestId("offer-status")).toHaveText("You accepted");
 
+  // One more job, whose request still waits, so the overview has something of everything.
+  await switchTo(page, "recruiter");
+  await postJob(page, { title: "Support Engineer" });
+  await requestDrive(page);
   await switchTo(page, "officer");
+  await expect(page.getByTestId("next-step")).toHaveText("1 request is waiting for your answer.");
+  // Tall enough for the whole chart of applications.
+  if (info.project.name === "laptop") await page.setViewportSize({ width: 1366, height: 860 });
+  await save("officer-overview", "laptop");
+  if (info.project.name === "laptop") await page.setViewportSize({ width: 1366, height: 768 });
   await page.goto("/officer/reports");
   await expect(page.getByText(/7,50,000/).first()).toBeVisible();
   await save("officer-reports");

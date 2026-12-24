@@ -6,7 +6,7 @@ A web app for campus placements in India, with three roles: students, placement 
 
 This is a portfolio project. It has no real users.
 
-![A student's list of drives they can apply to](docs/images/laptop-student-drives.png)
+![The placement officer's overview: the next step, four counts and the applications by status](docs/images/laptop-officer-overview.png)
 
 ## Why
 
@@ -54,9 +54,11 @@ stateDiagram-v2
     end note
 ```
 
-| Recruiter: making an offer                                                              | Placement officer: reports                                                   |
-| --------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------- |
-| ![The offer form on a recruiter's job page](docs/images/laptop-recruiter-applicant.png) | ![The placement report of a college](docs/images/laptop-officer-reports.png) |
+| Choosing a role to log in to                                                            | Student: drives to apply to                                                            |
+| --------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------- |
+| ![The login page with a card for each role](docs/images/laptop-login.png)               | ![A student's list of drives they can apply to](docs/images/laptop-student-drives.png) |
+| **Recruiter: making an offer**                                                          | **Placement officer: reports**                                                         |
+| ![The offer form on a recruiter's job page](docs/images/laptop-recruiter-applicant.png) | ![The placement report of a college](docs/images/laptop-officer-reports.png)           |
 
 It works on a phone too:
 
