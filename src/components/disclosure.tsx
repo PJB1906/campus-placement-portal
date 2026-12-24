@@ -18,7 +18,7 @@ export function Disclosure({
   children: ReactNode;
 }) {
   return (
-    <details className="group rounded-lg border border-border bg-card open:w-full">
+    <details className="group rounded-lg border border-control bg-card open:w-full open:border-border">
       <summary className="flex list-none items-center gap-2 rounded-lg px-3 py-2 font-medium text-muted transition-colors duration-150 hover:bg-subtle hover:text-foreground [&::-webkit-details-marker]:hidden">
         <Icon name="chevron" className="size-4 transition-transform duration-150 group-open:rotate-90" />
         <span>

@@ -19,7 +19,7 @@ export const BUTTON = {
 
 /** A rare step among the parts that open on request (Disclosure), and as quiet as those are while closed. */
 export const QUIET_BUTTON =
-  "inline-flex items-center gap-2 rounded-lg border border-border bg-card px-3 py-2 font-medium text-muted transition-colors duration-150 hover:bg-subtle hover:text-foreground";
+  "inline-flex items-center gap-2 rounded-lg border border-control bg-card px-3 py-2 font-medium text-muted transition-colors duration-150 hover:bg-subtle hover:text-foreground";
 
 const SMALL = `${SHAPE} px-3 py-1 text-sm`;
 /** Low enough to stand in the bar of a title. On a touch screen it is as tall as any other. */
