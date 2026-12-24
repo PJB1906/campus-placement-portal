@@ -6,6 +6,7 @@ import { expect, test } from "@playwright/test";
 import {
   applyTo,
   approveAsOfficer,
+  confirmStep,
   createOfficer,
   createRecruiter,
   createStudent,
@@ -56,8 +57,7 @@ test("an accepted offer shows in the officer's report and its CSV, and the recor
   const card = page.getByRole("region", { name: "Your applications" }).getByRole("listitem").filter({
     hasText: "Graduate Engineer",
   });
-  await card.getByLabel("Yes, accept this offer. You can't change your answer or apply to more drives.").check();
-  await card.getByRole("button", { name: /^Accept offer/ }).click();
+  await confirmStep(card, /^Accept offer/, "Accept offer");
   await expect(card.getByTestId("application-status")).toHaveText("Accepted");
 
   // The officer's report counts it.

@@ -23,20 +23,20 @@ afterEach(() => {
 const ID = "0b9f6b2e-6a43-4d0e-9a51-6a2d6f1c9e10";
 
 describe("ApproveDriveInput", () => {
-  it("takes a drive id and needs no tick: approving is the normal path", () => {
+  it("takes a drive id and needs no confirmation: approving is the normal path", () => {
     expect(ApproveDriveInput.parse({ driveId: ID })).toEqual({ driveId: ID });
     expect(ApproveDriveInput.safeParse({ driveId: "1" }).error?.issues[0]?.message).toBe("Unknown drive.");
   });
 });
 
 describe.each([
-  ["RejectDriveInput", RejectDriveInput, "Tick the box to confirm you reject this drive request."],
-  ["CloseDriveInput", CloseDriveInput, "Tick the box to confirm you close this drive."],
-] as const)("%s", (_name, schema, untickedMessage) => {
-  it("needs the ticked confirmation box, because it can't be undone", () => {
+  ["RejectDriveInput", RejectDriveInput, "Please confirm that you want to reject this drive request."],
+  ["CloseDriveInput", CloseDriveInput, "Please confirm that you want to close this drive."],
+] as const)("%s", (_name, schema, message) => {
+  it("needs a confirmation, because it can't be undone", () => {
     expect(schema.parse({ driveId: ID, confirm: "on" })).toEqual({ driveId: ID, confirm: "on" });
     expect(schema.safeParse({ driveId: ID }).error?.issues).toEqual([
-      expect.objectContaining({ path: ["confirm"], message: untickedMessage }),
+      expect.objectContaining({ path: ["confirm"], message }),
     ]);
     expect(schema.safeParse({ driveId: ID, confirm: "yes" }).success).toBe(false);
   });

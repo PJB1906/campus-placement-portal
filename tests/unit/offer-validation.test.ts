@@ -22,11 +22,11 @@ describe("StageChange", () => {
     expect(StageChange.parse({ applicationId: UUID, to })).toEqual({ applicationId: UUID, to });
   });
 
-  it("accepts a rejection only with the confirmation ticked", () => {
+  it("accepts a rejection only if it is confirmed", () => {
     expect(StageChange.safeParse({ applicationId: UUID, to: "REJECTED", confirm: "on" }).success).toBe(true);
     const result = StageChange.safeParse({ applicationId: UUID, to: "REJECTED" });
     expect(result.error?.issues.find((i) => i.path[0] === "confirm")?.message).toBe(
-      "Tick the box to confirm the rejection.",
+      "Please confirm that you want to reject this applicant.",
     );
   });
 

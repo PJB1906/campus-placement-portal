@@ -2,7 +2,7 @@
 // project). The first login to any role opens it; /account shows it and ends it. The role logins themselves are
 // in roles.spec.ts.
 import { expect, test, type Page } from "@playwright/test";
-import { at, createOfficer, openLogin, profileMenu } from "./demo-steps";
+import { at, confirmStep, createOfficer, openLogin, profileMenu } from "./demo-steps";
 
 const sessionCookies = async (page: Page) =>
   (await page.context().cookies()).filter((c) => /^sb-.+-auth-token/.test(c.name));
@@ -10,8 +10,7 @@ const sessionCookies = async (page: Page) =>
 /** On the account page: ends the demo for good. */
 async function endDemo(page: Page) {
   const end = page.getByRole("region", { name: "End this demo" });
-  await end.getByLabel(/^Yes, end this demo/).check();
-  await end.getByRole("button", { name: "End this demo" }).click();
+  await confirmStep(end, "End this demo", "End this demo");
   await expect(page).toHaveURL(at("/"));
 }
 
@@ -38,11 +37,7 @@ test("a visitor can start a private demo with their first login, and end it for 
   await expect(page.getByText("private, anonymous demo account")).toBeVisible();
   await expect(page.getByRole("main")).toContainText("deleted 30 days after you started it");
 
-  // Ending can't be undone, so the browser asks for the tick first.
-  const end = page.getByRole("region", { name: "End this demo" });
-  await expect(end).toContainText("It doesn't delete anything sooner");
-  const tick = end.getByLabel(/^Yes, end this demo/);
-  expect(await tick.evaluate((el: HTMLInputElement) => el.validity.valueMissing)).toBe(true);
+  await expect(page.getByRole("region", { name: "End this demo" })).toContainText("It doesn't delete anything sooner");
   await endDemo(page);
   expect(await sessionCookies(page)).toEqual([]);
   await page.goto("/officer");

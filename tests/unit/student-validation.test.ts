@@ -117,11 +117,11 @@ describe("ApplyInput", () => {
 });
 
 describe("WithdrawInput", () => {
-  it("needs the ticked confirmation box, because withdrawing can't be undone", () => {
+  it("needs a confirmation, because withdrawing can't be undone", () => {
     expect(WithdrawInput.parse({ applicationId: ID, confirm: "on" })).toEqual({ applicationId: ID, confirm: "on" });
-    const unticked = WithdrawInput.safeParse({ applicationId: ID });
-    expect(unticked.error?.issues).toEqual([
-      expect.objectContaining({ path: ["confirm"], message: "Tick the box to confirm you want to withdraw." }),
+    const unconfirmed = WithdrawInput.safeParse({ applicationId: ID });
+    expect(unconfirmed.error?.issues).toEqual([
+      expect.objectContaining({ path: ["confirm"], message: "Please confirm that you want to withdraw." }),
     ]);
   });
 
@@ -130,23 +130,23 @@ describe("WithdrawInput", () => {
     expect(result.error?.issues[0]?.message).toBe("Unknown application.");
   });
 
-  it("refuses any other value for the box", () => {
+  it("refuses any other value for it", () => {
     expect(WithdrawInput.safeParse({ applicationId: ID, confirm: "yes" }).success).toBe(false);
   });
 });
 
 describe.each([
-  ["AcceptOfferInput", AcceptOfferInput, "Tick the box to confirm you accept this offer."],
-  ["DeclineOfferInput", DeclineOfferInput, "Tick the box to confirm you decline this offer."],
-] as const)("%s", (_name, schema, untickedMessage) => {
-  it("needs the ticked confirmation box, because the answer can't be changed", () => {
+  ["AcceptOfferInput", AcceptOfferInput, "Please confirm that you want to accept this offer."],
+  ["DeclineOfferInput", DeclineOfferInput, "Please confirm that you want to decline this offer."],
+] as const)("%s", (_name, schema, message) => {
+  it("needs a confirmation, because the answer can't be changed", () => {
     expect(schema.parse({ applicationId: ID, confirm: "on" })).toEqual({ applicationId: ID, confirm: "on" });
     expect(schema.safeParse({ applicationId: ID }).error?.issues).toEqual([
-      expect.objectContaining({ path: ["confirm"], message: untickedMessage }),
+      expect.objectContaining({ path: ["confirm"], message }),
     ]);
   });
 
-  it("refuses an application id that is not a uuid, and any other value for the box", () => {
+  it("refuses an application id that is not a uuid, and any other value for the confirmation", () => {
     expect(schema.safeParse({ applicationId: "1", confirm: "on" }).error?.issues[0]?.message).toBe(
       "Unknown application.",
     );

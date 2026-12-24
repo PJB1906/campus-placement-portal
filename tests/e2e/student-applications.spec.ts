@@ -5,6 +5,7 @@ import { expect, test } from "@playwright/test";
 import {
   applyTo,
   approveAsOfficer,
+  confirmStep,
   createOfficer,
   createRecruiter,
   createStudent,
@@ -75,15 +76,14 @@ test("a student applies, follows the recruiter's moves and then withdraws", asyn
   await page.getByRole("link", { name: "Your applications" }).click();
   await expect(card).toContainText("Drive on");
 
-  // Withdrawing can't be undone, so the box must be ticked (the server checks it too), and the box
-  // says the drive can't be applied to again (D18).
-  await open(card, "Withdraw");
-  const withdraw = card.getByRole("button", { name: "Withdraw from Graduate Engineer at Example Labs" });
-  const confirm = card.getByLabel("Yes, withdraw this application. You can't apply to this drive again.");
-  await withdraw.click();
-  expect(await confirm.evaluate((el: HTMLInputElement) => el.validity.valueMissing)).toBe(true);
-  await confirm.check();
-  await withdraw.click();
+  // Withdrawing can't be undone, so a window asks first, and says the drive can't be applied to again (D18).
+  const withdraw = "Withdraw from Graduate Engineer at Example Labs";
+  await card.getByRole("button", { name: withdraw }).click();
+  const window = card.getByRole("alertdialog", { name: `${withdraw}?` });
+  await expect(window).toHaveAccessibleDescription("You can't apply to this drive again.");
+  await window.getByRole("button", { name: "Cancel" }).click();
+  await expect(card.getByTestId("application-status")).toHaveText("Shortlisted");
+  await confirmStep(card, withdraw, "Withdraw");
   await expect(card.getByTestId("application-status")).toHaveText("Withdrawn");
   await expect(card.getByRole("button")).toHaveCount(0);
 

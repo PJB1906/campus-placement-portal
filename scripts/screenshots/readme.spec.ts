@@ -3,6 +3,7 @@ import { expect, test, type Locator } from "@playwright/test";
 import {
   applyTo,
   approveAsOfficer,
+  confirmStep,
   createOfficer,
   createRecruiter,
   createStudent,
@@ -71,8 +72,7 @@ test("one placement, from job to report", async ({ page }, info) => {
 
   await switchTo(page, "student");
   await page.goto("/student/applications");
-  await page.getByLabel(/^Yes, accept this offer/).check();
-  await page.getByRole("button", { name: /^Accept offer/ }).click();
+  await confirmStep(page.getByRole("main"), /^Accept offer/, "Accept offer");
   await expect(page.getByTestId("offer-status")).toHaveText("You accepted");
 
   // One more job, whose request still waits, so the overview has something of everything.

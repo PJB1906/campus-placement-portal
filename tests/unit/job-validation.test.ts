@@ -109,9 +109,9 @@ describe("job update, delete and drive request", () => {
     expect(JobDelete.safeParse({ jobId: "1", confirm: "on" }).success).toBe(false);
   });
 
-  it("deletes a job only with the confirmation ticked", () => {
+  it("deletes a job only if that is confirmed", () => {
     expect(JobDelete.safeParse({ jobId: UUID }).error?.issues.map((i) => i.message)).toEqual([
-      "Tick the box to confirm you delete this job.",
+      "Please confirm that you want to delete this job.",
     ]);
   });
 

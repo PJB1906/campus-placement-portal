@@ -15,6 +15,7 @@ const current = vi.hoisted(() => ({
   clearRole: vi.fn(),
   signOut: vi.fn(),
   refresh: vi.fn(),
+  leaveMessage: vi.fn(),
 }));
 vi.mock("@/lib/auth/viewer", () => ({ getViewer: async () => current.viewer }));
 vi.mock("@/lib/auth/demo-account", () => ({ openDemoAccount: current.openAccount }));
@@ -30,6 +31,7 @@ vi.mock("@/lib/supabase/server", () => ({
   createSupabaseServerClient: async () => ({ auth: { signOut: current.signOut } }),
 }));
 vi.mock("@/lib/logger", () => ({ createLogger: () => ({ warn: () => {} }) }));
+vi.mock("@/lib/messages-next", () => ({ leaveMessage: current.leaveMessage }));
 vi.mock("next/cache", () => ({ refresh: current.refresh }));
 vi.mock("next/navigation", () => ({
   redirect: (to: string) => {
@@ -156,12 +158,13 @@ describe("logging out", () => {
   it("leaves the role and keeps the demo", async () => {
     expect(await run(logOut())).toBe("/login");
     expect(current.clearRole).toHaveBeenCalledTimes(1);
+    expect(current.leaveMessage).toHaveBeenCalledExactlyOnceWith("loggedOut");
     expect(current.signOut).not.toHaveBeenCalled();
   });
 });
 
 describe("ending the demo", () => {
-  it("needs the ticked box", async () => {
+  it("needs the visitor's confirmation", async () => {
     expect(await run(endDemo(IDLE, form({})))).toMatchObject({
       status: "error",
       fieldErrors: { confirm: [expect.any(String)] },
@@ -174,11 +177,13 @@ describe("ending the demo", () => {
     expect(await run(endDemo(IDLE, form({ confirm: "on" })))).toBe("/");
     expect(current.signOut).toHaveBeenCalledTimes(1);
     expect(current.clearRole).toHaveBeenCalledTimes(1);
+    expect(current.leaveMessage).toHaveBeenCalledExactlyOnceWith("ended");
   });
 
   it("says so when it didn't work, instead of looking as if it had", async () => {
     current.signOut.mockResolvedValue({ error: { code: "unexpected_failure", status: 500 } });
     expect(await run(endDemo(IDLE, form({ confirm: "on" })))).toMatchObject({ status: "error" });
     expect(current.clearRole).not.toHaveBeenCalled();
+    expect(current.leaveMessage).not.toHaveBeenCalled();
   });
 });

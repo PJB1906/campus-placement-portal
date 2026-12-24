@@ -3,6 +3,7 @@
 // synthetic.
 import { expect, test } from "@playwright/test";
 import {
+  confirmStep,
   createOfficer,
   createRecruiter,
   createStudent,
@@ -92,13 +93,13 @@ test("every role is told that a requested drive waits for the officer", async ({
 
 test("an officer rejects a drive request only after confirming", async ({ page }) => {
   const card = officerDriveCard(page, "Graduate Engineer");
-  await open(card, "Reject");
-  const reject = card.getByRole("button", { name: "Reject Graduate Engineer at Example Labs" });
-  const confirm = card.getByLabel("Yes, reject this drive request. The recruiter can request it again.");
-  await reject.click();
-  expect(await confirm.evaluate((el: HTMLInputElement) => el.validity.valueMissing)).toBe(true);
-  await confirm.check();
-  await reject.click();
+  const reject = "Reject Graduate Engineer at Example Labs";
+  await card.getByRole("button", { name: reject }).click();
+  const window = card.getByRole("alertdialog", { name: `${reject}?` });
+  await expect(window).toHaveAccessibleDescription(/the recruiter can send a new one/);
+  await window.getByRole("button", { name: "Cancel" }).click();
+  await expect(card.getByTestId("drive-status")).toHaveText("Requested");
+  await confirmStep(card, reject, "Reject");
   await expect(card.getByTestId("drive-status")).toHaveText("Rejected");
   await expect(card.getByRole("button")).toHaveCount(0);
 
@@ -131,13 +132,13 @@ test("an officer dates a drive, then closes it, and students stop seeing it", as
 
   await switchTo(page, "officer");
   await page.getByRole("link", { name: "Drive requests" }).click();
-  await open(card, "Close");
-  const close = card.getByRole("button", { name: "Close Graduate Engineer at Example Labs" });
-  const confirm = card.getByLabel("Yes, close this drive. Students can't apply any more; its applicants carry on.");
-  await close.click();
-  expect(await confirm.evaluate((el: HTMLInputElement) => el.validity.valueMissing)).toBe(true);
-  await confirm.check();
-  await close.click();
+  const close = "Close Graduate Engineer at Example Labs";
+  await card.getByRole("button", { name: close }).click();
+  const window = card.getByRole("alertdialog", { name: `${close}?` });
+  await expect(window).toHaveAccessibleDescription(/^Students can't apply any more\. Its applicants carry on\./);
+  await window.getByRole("button", { name: "Cancel" }).click();
+  await expect(card.getByTestId("drive-status")).toHaveText("Approved");
+  await confirmStep(card, close, "Close drive");
   await expect(card.getByTestId("drive-status")).toHaveText("Closed");
   await expect(card.getByRole("button")).toHaveCount(0);
 

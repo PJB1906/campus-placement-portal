@@ -28,6 +28,7 @@ export default defineConfig({
     trace: "retain-on-failure",
     screenshot: "only-on-failure",
     // As for a visitor whose device asks for less motion, so a test never measures something that is still moving.
+    // tests/e2e/motion.spec.ts turns motion on again.
     contextOptions: { reducedMotion: "reduce" },
   },
   // Phone, tablet and laptop widths.
