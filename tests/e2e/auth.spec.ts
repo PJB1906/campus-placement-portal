@@ -74,7 +74,8 @@ test.describe("without JavaScript", () => {
 
   test("the home page says that the demo needs it", async ({ page }) => {
     await page.goto("/");
-    await expect(page.getByText("The demo needs JavaScript.")).toBeVisible();
+    // What the page shows as text: a search by text skips anything inside a noscript element.
+    await expect(page.getByRole("main")).toContainText("The demo needs JavaScript.", { useInnerText: true });
   });
 });
 
