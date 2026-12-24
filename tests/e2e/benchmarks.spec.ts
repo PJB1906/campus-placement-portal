@@ -1,7 +1,8 @@
-// The public Benchmarks page (PR 6.3), against the local Supabase stack. The e2e database holds one
-// made-up institute that a person checked, one that nobody has, and one made-up cohort (scripts/e2e-db.ts), so this checks the page is public,
-// explains how figures are checked, and shows each figure with a link to its source that says it opens
-// in a new tab. How figures are grouped is covered by tests/integration/benchmarks-view.test.ts.
+// The public Benchmarks page (PR 6.3), against the local Supabase stack. The e2e database holds two made-up
+// institutes, one that a person checked and one that nobody has, and one made-up cohort (scripts/e2e-db.ts).
+// So this checks that the page is public, explains how figures are checked, and shows each figure with a link to
+// its source that says it opens in a new tab. How figures are grouped is covered by
+// tests/integration/benchmarks-view.test.ts.
 import { expect, test } from "@playwright/test";
 
 test("anyone can open the Benchmarks page from the home page, without signing in", async ({ page }) => {

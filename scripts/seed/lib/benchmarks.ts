@@ -52,8 +52,8 @@ export type VerifierFigure = z.infer<typeof VerifierFigureSchema>;
 const SpotCheckSchema = z.object({
   sha256_of_source: z.string().regex(HEX64),
   passed: z.boolean(),
-  // "delegated by owner": the owner had the spot-check done by a separate machine check (D9).
-  checked_by: z.enum(["owner", "delegated by owner"]),
+  // "machine check, delegated by owner": the owner had it done by a third reading of the PDFs, not by a person (D9).
+  checked_by: z.enum(["owner", "machine check, delegated by owner"]),
   date: z.string().regex(/^\d{4}-\d{2}-\d{2}$/),
   figures_checked: z.number().int().min(5),
   /** Fingerprint of the source's figures at the time of the check; editing them re-blocks the source. */
@@ -61,7 +61,7 @@ const SpotCheckSchema = z.object({
 });
 export type SpotCheck = z.infer<typeof SpotCheckSchema>;
 
-const DELEGATED_NOTE = "confirmed against the PDF by a delegated check, on the owner's instruction";
+const DELEGATED_NOTE = "confirmed against the PDF by a separate machine check, on the owner's instruction";
 
 const keyOf = (f: { institute: string; programme: string; year: string; metric: string; nirf_year?: number }) =>
   `${f.institute} | ${f.programme} | ${f.year} | ${f.metric}${f.nirf_year === undefined ? "" : ` | NIRF ${f.nirf_year}`}`;

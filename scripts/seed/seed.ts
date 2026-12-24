@@ -5,9 +5,10 @@
  *   npm run seed -- --target dev          # Supabase: dry run (inputs, migrations, nothing written)
  *   npm run seed -- --target dev --yes    # Supabase: loads the data
  *
- * Locally it applies pending migrations through the safe runner (each dry-run first). On Supabase it
- * never applies migrations: apply each one with `npm run migrate:safe -- <name> --target dev --apply`
- * first; the seed refuses to run while any are pending. The load is one transaction and safe to
+ * Locally it applies pending migrations through the safe runner (each dry-run first), except destructive ones:
+ * it refuses those, so apply them first with `npm run migrate:safe -- <name> --apply --allow-destructive`.
+ * On Supabase it never applies migrations: apply each one with `npm run migrate:safe -- <name> --target dev
+ * --apply` first; the seed refuses to run while any are pending. The load is one transaction and safe to
  * repeat; the counts show rows actually written. Never prints connection strings.
  */
 import { readFileSync } from "node:fs";

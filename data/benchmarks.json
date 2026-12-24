@@ -179,7 +179,7 @@
     "verified_by": "extraction",
     "flags": [
       "verifier: Words in brackets contain a typo ('Fifteem lakhs'); digits and intended words (fifteen lakhs) agree, so not a value disagreement",
-      "confirmed against the PDF by a delegated check, on the owner's instruction"
+      "confirmed against the PDF by a separate machine check, on the owner's instruction"
     ]
   },
   {
@@ -647,7 +647,7 @@
     "verified_by": "extraction",
     "flags": [
       "verifier: Table header and first two rows are on page 1; this row continues at the top of page 2 without a repeated header",
-      "confirmed against the PDF by a delegated check, on the owner's instruction"
+      "confirmed against the PDF by a separate machine check, on the owner's instruction"
     ]
   },
   {
@@ -665,7 +665,7 @@
     "verified_by": "extraction",
     "flags": [
       "verifier: Table header and first two rows are on page 1; this row continues at the top of page 2 without a repeated header",
-      "confirmed against the PDF by a delegated check, on the owner's instruction"
+      "confirmed against the PDF by a separate machine check, on the owner's instruction"
     ]
   },
   {
@@ -683,7 +683,7 @@
     "verified_by": "extraction",
     "flags": [
       "verifier: Table header and first two rows are on page 1; this row continues at the top of page 2 without a repeated header",
-      "confirmed against the PDF by a delegated check, on the owner's instruction"
+      "confirmed against the PDF by a separate machine check, on the owner's instruction"
     ]
   }
 ]

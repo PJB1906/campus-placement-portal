@@ -213,16 +213,18 @@ describe("recordSpotCheck delegated by the owner", () => {
       figuresChecked: 15,
       date: "2026-11-26",
       confirmFlagged: true,
-      checkedBy: "delegated by owner",
+      checkedBy: "machine check, delegated by owner",
     });
-    expect(rec.checked_by).toBe("delegated by owner");
+    expect(rec.checked_by).toBe("machine check, delegated by owner");
     expect(figures.map((f) => f.verified_by)).toEqual(["extraction", "extraction"]);
-    expect(figures[1]?.flags).toContain("confirmed against the PDF by a delegated check, on the owner's instruction");
+    expect(figures[1]?.flags).toContain(
+      "confirmed against the PDF by a separate machine check, on the owner's instruction",
+    );
     expect(loadableFigures(figures, [rec]).load).toHaveLength(2);
   });
 
   it("accepts a delegated record in the spot-check file but nothing else besides the owner", () => {
-    const rec = { ...check(figs), checked_by: "delegated by owner" };
+    const rec = { ...check(figs), checked_by: "machine check, delegated by owner" };
     expect(validateSpotChecks([rec], [SHA_A])).toHaveLength(1);
     expect(() => validateSpotChecks([{ ...rec, checked_by: "someone else" }], [SHA_A])).toThrow();
   });
