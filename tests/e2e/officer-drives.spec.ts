@@ -85,7 +85,8 @@ test("an officer dates a drive, then closes it, and students stop seeing it", as
   const date = soon();
   await card.getByLabel("Drive date").fill(date);
   await card.getByRole("button", { name: "Save date for Graduate Engineer at Example Labs" }).click();
-  await expect(card.getByRole("status")).toHaveText("Drive date saved.");
+  // Each form on the card has its own place for messages; the date form's shows this one.
+  await expect(card.getByRole("status").filter({ hasText: "Drive date saved." })).toBeVisible();
 
   await switchTo(page, "student");
   await page.getByRole("link", { name: "Find drives" }).click();

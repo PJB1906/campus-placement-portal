@@ -29,6 +29,9 @@ test("a refused form moves focus to its problems and marks the field in error", 
   await expect(name).toHaveAttribute("aria-invalid", "true");
   await expect(name).toHaveAccessibleDescription(/can only use letters, numbers and simple punctuation/);
   await expect(city).not.toHaveAttribute("aria-invalid");
+  // "Please check the highlighted fields": the field in error looks different from the one that is fine.
+  const edge = (field: typeof name) => field.evaluate((el) => getComputedStyle(el).borderTopColor);
+  expect(await edge(name)).not.toBe(await edge(city));
 
   // Once the problem is fixed and saved, the field is no longer marked.
   await name.fill("Sunrise College of Engineering");
