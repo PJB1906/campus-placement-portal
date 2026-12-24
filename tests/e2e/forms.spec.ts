@@ -9,15 +9,7 @@
 // All names are synthetic.
 import { expect, test, type Page } from "@playwright/test";
 import { axeProblems } from "./axe";
-import {
-  createOfficer,
-  createRecruiter,
-  officerDriveCard,
-  postJob,
-  requestDrive,
-  startDemo,
-  switchTo,
-} from "./demo-steps";
+import { createOfficer, createRecruiter, officerDriveCard, postJob, requestDrive, switchTo } from "./demo-steps";
 
 /** The accessibility rules the page breaks as it stands now, in light and in dark. */
 async function problemsInBothSchemes(page: Page): Promise<string[]> {
@@ -31,7 +23,6 @@ async function problemsInBothSchemes(page: Page): Promise<string[]> {
 }
 
 test("a refused form moves focus to its problems and marks the field in error", async ({ page }) => {
-  await startDemo(page);
   await createOfficer(page);
   const college = page.getByRole("region", { name: "Your college" });
   const name = college.getByLabel("College name");
@@ -72,7 +63,6 @@ test("a refused form moves focus to its problems and marks the field in error", 
 });
 
 test("coming back to a page leaves focus alone, even if a form on it was refused before", async ({ page }) => {
-  await startDemo(page);
   await createOfficer(page);
   const college = page.getByRole("region", { name: "Your college" });
   await college.getByLabel("College name").fill("<b>College</b>");
@@ -94,7 +84,6 @@ test("coming back to a page leaves focus alone, even if a form on it was refused
 });
 
 test("a refused group of tick boxes is marked and says what is wrong", async ({ page }) => {
-  await startDemo(page);
   await createOfficer(page);
   await createRecruiter(page);
   await postJob(page, { title: "Unrequested Role" });
@@ -117,7 +106,6 @@ test("a refused group of tick boxes is marked and says what is wrong", async ({ 
 });
 
 test("a hint is read as the field's description, not as part of its name", async ({ page }) => {
-  await startDemo(page);
   await createOfficer(page);
   await createRecruiter(page);
   await page.goto("/recruiter/jobs/new");
@@ -132,7 +120,6 @@ test("a hint is read as the field's description, not as part of its name", async
 });
 
 test("an optional date says so, and its hint is its description", async ({ page }) => {
-  await startDemo(page);
   await createOfficer(page);
   await createRecruiter(page);
   await postJob(page, { title: "Dated Role" });

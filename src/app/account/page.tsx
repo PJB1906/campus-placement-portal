@@ -63,8 +63,7 @@ async function AccountDetails() {
         {actor && (
           <form action={logOut} className="flex flex-col gap-2">
             <p className="text-sm text-zinc-700 dark:text-zinc-300">
-              Logging out leaves the role. Your demo stays in this browser, and anyone who uses this browser can log in
-              to it again.
+              Logging out leaves the role. You can log in to it again whenever you like.
             </p>
             <button
               type="submit"
@@ -80,7 +79,9 @@ async function AccountDetails() {
           End this demo
         </h2>
         <p className="text-zinc-700 dark:text-zinc-300">
-          This closes the demo for good. You can&apos;t get back into it, and would start again with a new, empty one.
+          Until you end it, your demo stays in this browser, and anyone who uses this browser can log in to it. Ending
+          closes it for good: you can&apos;t get back into it, and would start again with a new, empty one. It
+          doesn&apos;t delete anything sooner, so if you typed a real name, change it first.
         </p>
         <ActionForm
           action={endDemo}

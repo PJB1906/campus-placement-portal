@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { NeedsJavaScript } from "@/components/needs-javascript";
 
 export default function Home() {
   return (
@@ -16,10 +17,7 @@ export default function Home() {
       >
         Log in to the demo
       </Link>
-      {/* The login pages read the session, so they arrive in parts that only appear with JavaScript. */}
-      <noscript>
-        <p>The demo needs JavaScript.</p>
-      </noscript>
+      <NeedsJavaScript />
     </main>
   );
 }

@@ -10,7 +10,6 @@ import {
   officerDriveCard,
   postJob,
   requestDrive,
-  startDemo,
   switchTo,
 } from "./demo-steps";
 
@@ -20,7 +19,6 @@ function soon(): string {
 }
 
 test.beforeEach(async ({ page }) => {
-  await startDemo(page);
   await createOfficer(page);
   await createStudent(page);
   await fillProfile(page, "8");

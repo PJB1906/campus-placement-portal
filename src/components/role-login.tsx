@@ -8,6 +8,7 @@ import { Suspense } from "react";
 import { firstOfficerLogin, firstRecruiterLogin, firstStudentLogin, logIn } from "@/app/actions/login";
 import { SelectField, TextField } from "@/components/fields";
 import { LoginForm } from "@/components/login-form";
+import { NeedsJavaScript } from "@/components/needs-javascript";
 import type { Role } from "@/generated/prisma/enums";
 import { claimedRole } from "@/lib/auth/actor";
 import { LOGIN, ROLE_HOME, ROLE_LOGIN } from "@/lib/auth/routes";
@@ -21,6 +22,7 @@ export function RoleLoginPage({ role }: { role: Role }) {
   return (
     <main className="mx-auto flex w-full max-w-3xl flex-1 flex-col gap-6 px-4 py-8 sm:px-8 sm:py-12">
       <h1 className="text-2xl font-semibold sm:text-3xl">{ROLE_TITLE[role]} login</h1>
+      <NeedsJavaScript />
       <Suspense fallback={<p className="text-zinc-600 dark:text-zinc-400">Loading…</p>}>
         <RoleLogin role={role} />
       </Suspense>
@@ -43,8 +45,10 @@ async function RoleLogin({ role }: { role: Role }) {
   return (
     <>
       <p className="text-zinc-700 dark:text-zinc-300">
-        Your first login sets up this role in your private demo. No email or password is needed. Please use made-up
-        names.
+        {viewer
+          ? "Your first login sets up this role in your private demo."
+          : "Your first login starts a private demo in this browser. It is deleted 30 days after you started it."}{" "}
+        No email or password is needed. Please use made-up names.
       </p>
       <FirstLogin
         role={role}

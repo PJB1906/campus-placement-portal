@@ -3,12 +3,12 @@
 // Runs against the local Supabase stack. All names are synthetic.
 // Next.js keeps recently visited pages mounted but hidden, so page-level lookups use visible: true.
 import { expect, test } from "@playwright/test";
-import { at, createOfficer, createRecruiter, createStudent, startDemo, switchTo } from "./demo-steps";
+import { at, createOfficer, createRecruiter, createStudent, openLogin, switchTo } from "./demo-steps";
 
 const AREAS = { officer: "/officer", recruiter: "/recruiter", student: "/student" };
 
 test("one visitor can log in as officer, recruiter and student, and switch between them", async ({ page }) => {
-  await startDemo(page);
+  await openLogin(page);
   // A student needs a college, which only the officer can set up.
   await page.getByRole("link", { name: "Log in as student" }).click();
   await expect(page.getByRole("heading", { level: 1, name: "Student login" })).toBeVisible();
@@ -86,7 +86,6 @@ test("a typing mistake in a first login is explained, keeps what was typed and s
 });
 
 test("each role is kept out of the other roles' areas by the server", async ({ page }) => {
-  await startDemo(page);
   await createOfficer(page);
   await createRecruiter(page);
   await createStudent(page);
@@ -110,7 +109,6 @@ test("each role is kept out of the other roles' areas by the server", async ({ p
 });
 
 test("a role cookie for a role the visitor doesn't hold gets them nowhere", async ({ page, context }) => {
-  await startDemo(page);
   await createOfficer(page);
 
   // The visitor sets the cookie by hand to a role they never created.
@@ -141,7 +139,6 @@ test("visitors never see each other's colleges", async ({ browser }) => {
 });
 
 test("the officer can rename their college, and bad input is explained", async ({ page }) => {
-  await startDemo(page);
   await createOfficer(page);
 
   const college = page.getByRole("region", { name: "Your college" });

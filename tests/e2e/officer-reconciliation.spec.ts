@@ -11,12 +11,10 @@ import {
   fillProfile,
   postJob,
   requestDrive,
-  startDemo,
   switchTo,
 } from "./demo-steps";
 
 test("an officer runs the reconciliation checks on their college's records", async ({ page }) => {
-  await startDemo(page);
   await createOfficer(page);
   await createStudent(page);
   await fillProfile(page, "8");

@@ -10,13 +10,11 @@ import {
   createStudent,
   fillProfile,
   postJob,
-  startDemo,
   switchTo,
 } from "./demo-steps";
 
 /** A world with all three roles, a job with an approved drive and one applicant; ends on the job page. */
 async function jobWithApplicant(page: Page) {
-  await startDemo(page);
   await createOfficer(page);
   await createStudent(page);
   await createRecruiter(page);

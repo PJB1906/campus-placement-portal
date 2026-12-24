@@ -7,8 +7,8 @@ export function at(path: string): RegExp {
   return new RegExp(`^https?://[^/]+${path}$`);
 }
 
-/** Goes from the home page to the login page, as a visitor does. The demo itself starts with the first login. */
-export async function startDemo(page: Page) {
+/** Goes from the home page to the login page, as a visitor does. A demo starts later, with the first login. */
+export async function openLogin(page: Page) {
   await page.goto("/");
   await page.getByRole("link", { name: "Log in to the demo" }).click();
   await expect(page).toHaveURL(at("/login"));

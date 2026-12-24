@@ -2,10 +2,9 @@
 // at the same time and the counts cover the whole site, so only things that always hold are checked.
 // All names are synthetic.
 import { expect, test } from "@playwright/test";
-import { createOfficer, createRecruiter, createStudent, startDemo, switchTo } from "./demo-steps";
+import { createOfficer, createRecruiter, createStudent, switchTo } from "./demo-steps";
 
 test("an officer sees the last 30 days of site usage, and what the counts do and don't cover", async ({ page }) => {
-  await startDemo(page);
   await createOfficer(page);
   await page.getByRole("link", { name: "Usage", exact: true }).click();
   await expect(page).toHaveURL(/\/officer\/usage$/);
@@ -37,7 +36,6 @@ test("an officer sees the last 30 days of site usage, and what the counts do and
 });
 
 test("only an officer can open the usage page; the server turns every other role away", async ({ page }) => {
-  await startDemo(page);
   await createOfficer(page);
   await createRecruiter(page);
   await createStudent(page);

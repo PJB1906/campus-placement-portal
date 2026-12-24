@@ -2,10 +2,18 @@
 // project). The first login to any role opens it; /account shows it and ends it. The role logins themselves are
 // in roles.spec.ts.
 import { expect, test, type Page } from "@playwright/test";
-import { at, createOfficer, startDemo } from "./demo-steps";
+import { at, createOfficer, openLogin } from "./demo-steps";
 
 const sessionCookies = async (page: Page) =>
   (await page.context().cookies()).filter((c) => /^sb-.+-auth-token/.test(c.name));
+
+/** On the account page: ends the demo for good. */
+async function endDemo(page: Page) {
+  const end = page.getByRole("region", { name: "End this demo" });
+  await end.getByLabel(/^Yes, end this demo/).check();
+  await end.getByRole("button", { name: "End this demo" }).click();
+  await expect(page).toHaveURL(at("/"));
+}
 
 async function accountReference(page: Page): Promise<string> {
   await page.goto("/account");
@@ -15,8 +23,11 @@ async function accountReference(page: Page): Promise<string> {
 test("a visitor can start a private demo with their first login, and end it for good", async ({ page }) => {
   await page.goto("/");
   await expect(page.getByRole("main")).toContainText("deleted after 30 days");
-  await startDemo(page);
-  // How long a demo is kept is said before starting it and on the account page.
+  await openLogin(page);
+  // How long a demo is kept is said wherever one can start, and on the account page.
+  await expect(page.getByRole("main")).toContainText("deleted 30 days after you started it");
+  await page.getByRole("link", { name: "Log in as officer" }).click();
+  await expect(page).toHaveURL(at("/login/officer"));
   await expect(page.getByRole("main")).toContainText("deleted 30 days after you started it");
   // Looking around opens no account.
   expect(await sessionCookies(page)).toEqual([]);
@@ -29,28 +40,23 @@ test("a visitor can start a private demo with their first login, and end it for 
 
   // Ending can't be undone, so the browser asks for the tick first.
   const end = page.getByRole("region", { name: "End this demo" });
-  await end.getByRole("button", { name: "End this demo" }).click();
-  await expect(page).toHaveURL(at("/account"));
-  await end.getByLabel(/^Yes, end this demo/).check();
-  await end.getByRole("button", { name: "End this demo" }).click();
-  await expect(page).toHaveURL(at("/"));
+  await expect(end).toContainText("It doesn't delete anything sooner");
+  const tick = end.getByLabel(/^Yes, end this demo/);
+  expect(await tick.evaluate((el: HTMLInputElement) => el.validity.valueMissing)).toBe(true);
+  await endDemo(page);
   expect(await sessionCookies(page)).toEqual([]);
   await page.goto("/officer");
   await expect(page).toHaveURL(at("/login/officer"));
   await expect(page.getByLabel("College name")).toHaveValue("");
 });
 
-test("a new demo shows nothing that was typed in the one before it", async ({ page }) => {
-  await startDemo(page);
+test("a demo started after another one ended shows only its own records", async ({ page }) => {
   await createOfficer(page, "Sunrise College", "First Officer");
   await page.getByRole("link", { name: "Account" }).click();
   await expect(page).toHaveURL(at("/account"));
-  const end = page.getByRole("region", { name: "End this demo" });
-  await end.getByLabel(/^Yes, end this demo/).check();
-  await end.getByRole("button", { name: "End this demo" }).click();
-  await expect(page).toHaveURL(at("/"));
+  await endDemo(page);
 
-  // Only links from here on: Next keeps recent pages, with what was typed in them, until the browser loads one afresh.
+  // Only links from here on: Next keeps recent pages until the browser loads one afresh.
   await page.getByRole("link", { name: "Log in to the demo" }).click();
   await page.getByRole("link", { name: "Log in as officer" }).click();
   await expect(page).toHaveURL(at("/login/officer"));
@@ -63,6 +69,19 @@ test("a new demo shows nothing that was typed in the one before it", async ({ pa
   const college = page.getByRole("region", { name: "Your college" });
   await expect(college.getByLabel("College name")).toHaveValue("Moonlight College");
   await expect(page.getByText("First Officer")).toHaveCount(0);
+});
+
+test("a visitor can log out on the account page, and is told that the demo stays in this browser", async ({ page }) => {
+  await createOfficer(page);
+  await page.goto("/account");
+  const stays = page.getByText("anyone who uses this browser can log in to it");
+  await expect(stays).toBeVisible();
+  await page.getByRole("button", { name: "Log out" }).click();
+  await expect(page).toHaveURL(at("/login"));
+  // Also said to a visitor who has logged out already.
+  await page.goto("/account");
+  await expect(stays).toBeVisible();
+  await expect(page.getByRole("button", { name: "Log out" })).toHaveCount(0);
 });
 
 test("each visitor gets a separate account", async ({ browser }) => {
@@ -105,10 +124,13 @@ test("the server sends visitors who aren't logged in to the right login page, be
 test.describe("without JavaScript", () => {
   test.use({ javaScriptEnabled: false });
 
-  test("the home page says that the demo needs it", async ({ page }) => {
-    await page.goto("/");
-    // What the page shows as text: a search by text skips anything inside a noscript element.
-    await expect(page.getByRole("main")).toContainText("The demo needs JavaScript.", { useInnerText: true });
+  test("the home page and the login pages say that the demo needs it", async ({ page }) => {
+    // The last one is where a visitor ends up who opens the officer area directly.
+    for (const path of ["/", "/login", "/officer"]) {
+      await page.goto(path);
+      // What the page shows as text: a search by text skips anything inside a noscript element.
+      await expect(page.getByRole("main")).toContainText("The demo needs JavaScript.", { useInnerText: true });
+    }
   });
 });
 

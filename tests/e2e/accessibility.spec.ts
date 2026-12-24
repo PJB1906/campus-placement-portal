@@ -18,7 +18,6 @@ import {
   fillProfile,
   postJob,
   requestDrive,
-  startDemo,
   switchTo,
 } from "./demo-steps";
 
@@ -34,7 +33,6 @@ type Target = { path: string; role: Role | null; name: string; keepsPageTitle?: 
 
 /** Builds a world with every page filled in; returns the pages to visit, grouped by the role to act as. */
 async function buildWorld(page: Page): Promise<Target[]> {
-  await startDemo(page);
   await createOfficer(page, LONG_COLLEGE, LONG_NAME);
   await createStudent(page, LONG_NAME);
   await fillProfile(page, "8");
@@ -200,7 +198,6 @@ test("every page passes the accessibility rules in light and dark, has its own t
 });
 
 test("an unknown job shows a friendly 404 page, not Next's default", async ({ page }) => {
-  await startDemo(page);
   await createOfficer(page);
   await createRecruiter(page);
   // The job page streams its content, so Next has already sent the status when it finds the job missing;
@@ -239,7 +236,6 @@ test.describe("on a phone", () => {
 
   test("a link set in a sentence stays in the line of text", async ({ page }) => {
     // The empty states: a student with no profile yet and no applications.
-    await startDemo(page);
     await createOfficer(page);
     await createStudent(page);
     for (const [path, name] of [

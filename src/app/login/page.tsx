@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { Suspense } from "react";
+import { NeedsJavaScript } from "@/components/needs-javascript";
 import { ExistingLogin } from "@/components/role-login";
 import type { Role } from "@/generated/prisma/enums";
 import { claimedRole } from "@/lib/auth/actor";
@@ -30,6 +31,7 @@ export default function LoginPage() {
           started it.
         </p>
       </div>
+      <NeedsJavaScript />
       <Suspense fallback={<p className="text-zinc-600 dark:text-zinc-400">Loading…</p>}>
         <Roles />
       </Suspense>

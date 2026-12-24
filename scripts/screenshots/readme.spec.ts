@@ -9,7 +9,6 @@ import {
   fillProfile,
   postJob,
   requestDrive,
-  startDemo,
   switchTo,
 } from "../../tests/e2e/demo-steps";
 
@@ -17,7 +16,6 @@ test("one placement, from job to report", async ({ page }, info) => {
   test.setTimeout(180_000);
   const save = (name: string) => page.screenshot({ path: `docs/images/${info.project.name}-${name}.png` });
 
-  await startDemo(page);
   await createOfficer(page);
   await createStudent(page);
   await fillProfile(page, "8.2");

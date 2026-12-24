@@ -12,7 +12,6 @@ import {
   fillProfile,
   postJob,
   requestDrive,
-  startDemo,
   switchTo,
 } from "./demo-steps";
 
@@ -21,7 +20,6 @@ function joiningDate(): string {
 }
 
 test("an accepted offer shows in the officer's report and its CSV, and the records still agree", async ({ page }) => {
-  await startDemo(page);
   await createOfficer(page);
   await createStudent(page);
   await fillProfile(page, "8");
