@@ -142,7 +142,7 @@ async function Job({ params }: { params: PageProps<"/recruiter/jobs/[id]">["para
       <Section title="Manage this job">
         <Disclosures>
           <Disclosure label="Edit job">
-            <JobForm action={updateJobAction} submitLabel="Save job" job={job} />
+            <JobForm action={updateJobAction} submitLabel="Save job" tone="secondary" job={job} />
           </Disclosure>
           {job.drives.length === 0 && (
             <Disclosure label="Delete job">

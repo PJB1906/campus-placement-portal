@@ -24,14 +24,16 @@ const LABELS = {
 export function JobForm({
   action,
   submitLabel,
+  tone,
   job,
 }: {
   action: (state: ActionState, formData: FormData) => Promise<ActionState>;
   submitLabel: string;
+  tone?: "primary" | "secondary";
   job?: JobView;
 }) {
   return (
-    <ActionForm action={action} submitLabel={submitLabel} fieldLabels={LABELS}>
+    <ActionForm action={action} submitLabel={submitLabel} tone={tone} fieldLabels={LABELS}>
       {job && <input type="hidden" name="jobId" value={job.id} />}
       <TextField name="title" label={LABELS.title} defaultValue={job?.title} maxLength={100} />
       <TextArea name="description" label={LABELS.description} defaultValue={job?.description} maxLength={2000} />

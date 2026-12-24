@@ -164,3 +164,14 @@ test("the officer can rename their college, and bad input is explained", async (
     "Sunrise College of Engineering, Pune",
   );
 });
+
+test("a new display name shows at the top of the page at once", async ({ page }) => {
+  await createOfficer(page);
+  const who = page.getByTestId("logged-in-as").filter({ visible: true });
+  await expect(who).toContainText("Test Officer");
+  const form = page.getByRole("region", { name: "Your display name" });
+  await form.getByLabel("Display name").fill("Another Officer");
+  await form.getByRole("button", { name: "Save name" }).click();
+  await expect(form.getByRole("status")).toBeVisible();
+  await expect(who).toContainText("Another Officer");
+});

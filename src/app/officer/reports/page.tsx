@@ -77,11 +77,11 @@ async function Reports() {
   );
 }
 
-/** Accepted offers in groups, in rupees a year. The bars compare the medians, so a single group has none. */
+/** Accepted offers in groups. The bars compare the medians, so a single group has none. */
 function Packages({ title, rows }: { title: string; rows: PackageRow[] }) {
   const highest = Math.max(...rows.map((r) => r.median));
   return (
-    <Section title={title}>
+    <Section title={title} intro={rows.length > 0 && "What the accepted offers pay a year."}>
       {rows.length === 0 ? (
         <Empty icon="rupee">No accepted offers yet.</Empty>
       ) : (
