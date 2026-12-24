@@ -221,7 +221,8 @@ test("the officer's overview counts applications by status, and each count leads
   ]);
   await byStatus.getByRole("link", { name: "Withdrawn" }).click();
   await expect(page).toHaveURL(/\/officer\/applications\?status=WITHDRAWN$/);
-  await expect(page.getByRole("region", { name: "Applications at your college" }).getByRole("listitem")).toHaveCount(1);
+  // The row with the headings, and one application.
+  await expect(page.getByRole("region", { name: "Applications at your college" }).getByRole("row")).toHaveCount(2);
 
   // The drive is still approved, but this student can't apply to it again. So the steps lead on to another job, not
   // back to a student who has nothing left to do.

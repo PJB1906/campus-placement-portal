@@ -65,8 +65,9 @@ async function Drives({ searchParams }: { searchParams: PageProps<"/student/driv
     <>
       <FilterBar
         label="Filter drives"
+        page="/student/drives"
         current={filters}
-        clearHref={filtering || !parsed.success ? "/student/drives" : null}
+        filtered={filtering || !parsed.success}
         problem={
           parsed.success
             ? null
