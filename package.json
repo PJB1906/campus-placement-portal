@@ -17,6 +17,7 @@
     "test:e2e": "playwright test",
     "screenshots": "playwright test --config playwright.screenshots.config.ts",
     "db:check": "tsx scripts/check-db.ts",
+    "check:emails": "tsx scripts/check-emails.ts",
     "check:live": "tsx scripts/check-live.ts",
     "check:sign-in": "tsx scripts/check-sign-in.ts",
     "migrate:safe": "tsx scripts/migrate-safe.ts",
