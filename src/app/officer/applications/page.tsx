@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { Suspense } from "react";
 import { AreaHeader } from "@/components/area-header";
-import { INPUT } from "@/components/fields";
+import { INPUT } from "@/components/input-style";
 import { requireActor } from "@/lib/auth/actor";
 import { BRANCHES, BRANCH_LABEL, type Branch } from "@/lib/branches";
 import { getPrisma } from "@/lib/db";

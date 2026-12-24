@@ -7,8 +7,8 @@
 // Phone-only tests check the 360px width and that tap targets are at least 44px tall.
 // Problems are collected and reported together, so one run shows everything that is wrong.
 // All names are synthetic.
-import AxeBuilder from "@axe-core/playwright";
 import { expect, test, type Page } from "@playwright/test";
+import { axeProblems } from "./axe";
 import {
   applyTo,
   approveAsOfficer,
@@ -87,19 +87,6 @@ async function visitAll(page: Page, targets: Target[], check: (t: Target) => Pro
     problems.push(...(await check(t)).map((p) => `${t.name} (${t.path}): ${p}`));
   }
   return problems;
-}
-
-async function axeProblems(page: Page): Promise<string[]> {
-  const result = await new AxeBuilder({ page })
-    .withTags(["wcag2a", "wcag2aa", "wcag21a", "wcag21aa", "wcag22aa"])
-    .analyze();
-  return result.violations.map((v) => {
-    const where = v.nodes
-      .slice(0, 3)
-      .map((n) => n.target.join(" "))
-      .join(" | ");
-    return `${v.id} [${v.impact}] ${v.nodes.length} place(s): ${where}`;
-  });
 }
 
 async function overflowProblems(page: Page): Promise<string[]> {
