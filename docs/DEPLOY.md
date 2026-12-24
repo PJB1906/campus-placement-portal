@@ -38,7 +38,7 @@ The CAPTCHA setting covers every copy of the app that uses this Supabase project
 
 ## Deleting old demos
 
-Once a day, some time between 2 and 3 am in India, Vercel calls `/cron/cleanup` (`vercel.json`). It deletes for good:
+Once a day, some time between 1:30 and 2:30 am in India, Vercel calls `/cron/cleanup` (`vercel.json`). It deletes for good:
 
 - every demo whose anonymous account is more than 30 days old: its records and the account;
 - records whose account is already gone;
