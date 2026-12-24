@@ -30,6 +30,7 @@ The other names in `.env.example` are for a developer's computer: `DIRECT_URL`, 
 1. **Cloudflare, Turnstile:** add a widget for the site's address, in "Managed" mode. It gives two keys.
 2. **Supabase, Authentication:**
    - turn on CAPTCHA protection, choose Turnstile and paste the **secret** key. Supabase is the only place it goes;
+   - turn the Email provider off;
    - turn on anonymous sign-ins, after the CAPTCHA, so there is never a moment without it;
    - raise the rate limit for anonymous sign-ins from 30 to 100 an hour. All visitors share it, because Supabase sees this site's server and not each visitor.
 3. **Vercel:** set `TURNSTILE_SITE_KEY` to the **site** key and deploy again. Without it the demo can't start, because Supabase refuses a sign-in that has no token.
