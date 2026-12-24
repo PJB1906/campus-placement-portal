@@ -83,6 +83,7 @@ export function JobForm({
             legend={LABELS.branches}
             options={BRANCHES.map((b) => ({ value: b, label: BRANCH_LABEL[b] }))}
             checked={job?.branches}
+            required={false}
             hint="Tick none to accept every branch."
           />
         </>

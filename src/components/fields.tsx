@@ -3,13 +3,14 @@
  * Labelled form inputs. Limits mirror src/lib/validation.ts; the server checks again.
  *
  * Inside an ActionForm each field reads the server's messages for its own name. A field in error gets a
- * red edge, its message underneath and `aria-invalid`. Its hint and its message are its description
- * (`aria-describedby`), so a screen reader reads them after the field's name rather than as part of it.
- * Fields are required unless marked "(optional)".
+ * red edge, its message underneath and `aria-invalid` (for a group of tick boxes, the edge goes around the
+ * boxes and each box is marked). Its hint and its message are its description (`aria-describedby`), so a
+ * screen reader reads them after the field's name rather than as part of it. Fields are required unless
+ * marked "(optional)".
  */
 import { useContext, useId } from "react";
 import { FieldErrors } from "@/components/action-form";
-import { INPUT, INPUT_INVALID } from "@/components/input-style";
+import { INPUT, INPUT_INVALID, INVALID_EDGE } from "@/components/input-style";
 
 const HINT = "text-sm text-zinc-600 dark:text-zinc-400";
 const ERROR = "text-sm text-red-700 dark:text-red-400";
@@ -44,11 +45,15 @@ function controlProps(f: Field) {
   };
 }
 
+function Optional() {
+  return <span className="font-normal text-zinc-600 dark:text-zinc-400"> (optional)</span>;
+}
+
 function Label({ field, label, required }: { field: Field; label: string; required: boolean }) {
   return (
     <label htmlFor={field.id} className="font-medium">
       {label}
-      {!required && <span className="font-normal text-zinc-600 dark:text-zinc-400"> (optional)</span>}
+      {!required && <Optional />}
     </label>
   );
 }
@@ -233,25 +238,31 @@ export function CheckboxGroup({
   legend,
   options,
   checked = [],
+  required = true,
   hint,
 }: {
   name: string;
   legend: string;
   options: { value: string; label: string }[];
   checked?: string[];
+  /** False where ticking none is an answer. Only the server checks: a browser can't require one of a group. */
+  required?: boolean;
   hint?: string;
 }) {
   const f = useField(name, hint);
-  // A group of tick boxes takes a description, but not aria-invalid (ARIA doesn't allow it on a group).
+  // ARIA allows `aria-invalid` on a tick box but not on the group, so each box carries it.
   return (
     <fieldset aria-describedby={f.describedBy} className="flex flex-col gap-2">
-      <legend className="font-medium">{legend}</legend>
+      <legend className="font-medium">
+        {legend}
+        {!required && <Optional />}
+      </legend>
       {hint && (
         <p id={f.hintId} className={HINT}>
           {hint}
         </p>
       )}
-      <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
+      <div className={`grid grid-cols-1 gap-2 sm:grid-cols-2 ${f.invalid ? `rounded p-3 ${INVALID_EDGE}` : ""}`}>
         {options.map((o) => (
           <label key={o.value} className="flex items-center gap-2">
             <input
@@ -259,6 +270,7 @@ export function CheckboxGroup({
               name={name}
               value={o.value}
               defaultChecked={checked.includes(o.value)}
+              aria-invalid={f.invalid || undefined}
               className="size-5"
             />
             <span>{o.label}</span>

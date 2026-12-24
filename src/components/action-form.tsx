@@ -50,12 +50,16 @@ export function ActionForm({
   const [state, formAction, pending] = useActionState(action, IDLE);
   const formId = useId();
   const problems = useRef<HTMLDivElement>(null);
+  const answered = useRef<ActionState>(IDLE);
   const errors = state.status === "error" ? (state.fieldErrors ?? NO_ERRORS) : NO_ERRORS;
   const fieldErrors = Object.entries(errors);
 
-  // Each answer from the server is a new state: when it is a refusal, focus goes to the list of problems.
+  // Each answer from the server is a new state. When it is a refusal, focus goes to the list of problems,
+  // but only once: Next keeps recent pages and runs this again whenever one is shown again, and coming
+  // back to a page must not move focus to an old refusal.
   useEffect(() => {
-    if (state.status === "error") problems.current?.focus();
+    if (state.status === "error" && answered.current !== state) problems.current?.focus();
+    answered.current = state;
   }, [state]);
 
   function submitKeepingInput(event: FormEvent<HTMLFormElement>) {
