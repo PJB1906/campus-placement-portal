@@ -1,11 +1,11 @@
 /**
  * What a visitor can do next, shown at the top of each role's overview. In a demo one person plays all three roles
  * (D16), so when the next move belongs to another role, the step leads to that role's login. That role must then have
- * something to do itself: following the steps never leads round in a circle (a unit test tries every small demo).
- * Each function uses only what its role can see on its own pages.
+ * something to do itself, and not only send the visitor on (a unit test tries every small demo). Each function uses
+ * only what its role can see on its own pages.
  *
- * A demo has one student, who can apply to a drive only once. So a drive that has had an application is used up, even
- * while it is still approved.
+ * A demo has one student, who can apply to a drive only once and accept only one offer. So a drive that has had an
+ * application is used up, even while it is still approved, and an accepted offer settles all other applications.
  */
 import type { DriveStatus } from "@/generated/prisma/enums";
 import { totalsByStatus, type ApplicationStatus, type StatusCounts } from "@/lib/application-state";
@@ -43,6 +43,13 @@ export function officerNextStep({
       link: { href: "/officer/drives", label: drives.REQUESTED === 1 ? "Answer the request" : "Answer the requests" },
     };
   }
+  if (applications.ACCEPTED) {
+    return {
+      title: "An offer has been accepted.",
+      text: "It now counts towards your college's placement rate and packages.",
+      link: { href: "/officer/reports", label: "See the placement report" },
+    };
+  }
   if (applications.OFFERED) {
     return {
       title: "An offer is waiting for the student's answer.",
@@ -55,13 +62,6 @@ export function officerNextStep({
       title: "An application is waiting for the recruiter.",
       text: "The recruiter shortlists, interviews and makes offers. In this demo you play that role too.",
       link: AS_RECRUITER,
-    };
-  }
-  if (applications.ACCEPTED) {
-    return {
-      title: "An offer has been accepted.",
-      text: "It now counts towards your college's placement rate and packages.",
-      link: { href: "/officer/reports", label: "See the placement report" },
     };
   }
   if (noApplicants > 0) {
@@ -100,6 +100,13 @@ export function recruiterNextStep(jobs: JobProgress[]): NextStep {
   const drives = jobs.flatMap((job) => job.drives);
   const applications = totalsByStatus(drives.flatMap((d) => d.applicants));
 
+  if (applications.ACCEPTED) {
+    return {
+      title: "A student has accepted your offer.",
+      text: "The placement officer's report counts it. In this demo you play the officer too.",
+      link: AS_OFFICER,
+    };
+  }
   const toReview = jobs.find((job) => applicantsOf(job).APPLIED);
   if (toReview) {
     return {
@@ -127,13 +134,6 @@ export function recruiterNextStep(jobs: JobProgress[]): NextStep {
     return {
       title: "Your drive request is waiting for the college.",
       text: "Students can't apply before the placement officer approves it. In this demo you play the officer too.",
-      link: AS_OFFICER,
-    };
-  }
-  if (applications.ACCEPTED) {
-    return {
-      title: "A student has accepted your offer.",
-      text: "The placement officer's report counts it. In this demo you play the officer too.",
       link: AS_OFFICER,
     };
   }
@@ -224,7 +224,7 @@ export function studentNextStep({
   if (waiting > 0) {
     return {
       title: `${isAre(waiting, "drive", "drives")} waiting for approval.`,
-      text: "You can apply once the placement officer approves it. In this demo you play the officer too.",
+      text: "Once the placement officer approves, you can apply if your branch and CGPA fit. In this demo you play the officer too.",
       link: AS_OFFICER,
     };
   }
@@ -232,7 +232,7 @@ export function studentNextStep({
     // No link to the recruiter's login: the recruiter can't see that the drive doesn't fit, and would send them back.
     const drives = ineligible.count === 1 ? "1 open drive needs" : `${ineligible.count} open drives need`;
     return {
-      title: `${drives} ${formatNeeds(ineligible.reasons)}.`,
+      title: `${drives} ${formatNeeds(ineligible)}.`,
       text: locked
         ? "Your branch and CGPA are fixed since you first applied. Switch role to the recruiter and post a job that fits them."
         : "In this demo you can still change your profile below, or switch role to the recruiter and post a job that fits it.",

@@ -55,8 +55,13 @@ describe("the officer's next step", () => {
     expect(step({ APPROVED: 1 }, { OFFERED: 1, APPLIED: 1 }).link?.href).toBe("/login/student");
   });
 
-  it("is the report once an offer has been accepted", () => {
-    expect(step({ APPROVED: 1 }, { ACCEPTED: 1, REJECTED: 2 }).link?.href).toBe("/officer/reports");
+  it("is the report once an offer has been accepted, whatever became of the other applications", () => {
+    // The student is placed, so another application can't lead to a hire any more.
+    for (const others of [{ REJECTED: 2 }, { APPLIED: 1 }, { INTERVIEWED: 1 }, { OFFERED: 1 }]) {
+      const next = step({ APPROVED: 2 }, { ACCEPTED: 1, ...others });
+      expect(next.title).toBe("An offer has been accepted.");
+      expect(next.link?.href).toBe("/officer/reports");
+    }
   });
 });
 
@@ -136,6 +141,14 @@ describe("the recruiter's next step", () => {
     expect(accepted.link?.href).toBe("/login/officer");
   });
 
+  it("no longer asks to review another application of the student who has accepted an offer", () => {
+    for (const application of ["APPLIED", "SHORTLISTED", "INTERVIEWED", "OFFERED"] as const) {
+      const accepted: Drive = { status: "APPROVED", application: "ACCEPTED" };
+      const next = recruiterNextStep([job("/other", { status: "APPROVED", application }), job("/hired", accepted)]);
+      expect(next.title, application).toBe("A student has accepted your offer.");
+    }
+  });
+
   it("is to post another job when the only student has been through every open drive", () => {
     for (const application of ["REJECTED", "WITHDRAWN", "DECLINED"] as const) {
       const next = recruiterNextStep([job("/a", { status: "APPROVED", application })]);
@@ -201,6 +214,8 @@ describe("the student's next step", () => {
 
   it("is the officer's while a drive waits for approval, even if an open one doesn't fit", () => {
     expect(step({ waiting: 1 }).link?.href).toBe("/login/officer");
+    // Whether it will fit is not known here (D24), so the text must not promise it.
+    expect(step({ waiting: 1 }).text).toContain("if your branch and CGPA fit");
     const both = step({ waiting: 1, ineligible: { count: 1, reasons: ["CGPA_TOO_LOW"] } });
     expect(both.link?.href).toBe("/login/officer");
   });
@@ -214,6 +229,9 @@ describe("the student's next step", () => {
     expect(one.link).toBeUndefined();
     const two = step({ locked: true, ineligible: { count: 2, reasons: ["CGPA_TOO_LOW", "BRANCH_NOT_ALLOWED"] } });
     expect(two.title).toBe("2 open drives need a higher CGPA or another branch.");
+    // A single drive that lacks both needs both.
+    const both = step({ ineligible: { count: 1, reasons: ["CGPA_TOO_LOW", "BRANCH_NOT_ALLOWED"] } });
+    expect(both.title).toBe("1 open drive needs a higher CGPA and another branch.");
     expect(two.text).not.toContain("change your profile");
     expect(two.text).toContain("post a job");
   });
@@ -242,8 +260,12 @@ describe("following the steps from one role to the next", () => {
     .flatMap((demo) => [true, false].map((profileComplete) => ({ demo, profileComplete })))
     .filter(({ demo, profileComplete }) => {
       const applications = demo.flatMap((j) => j.drives.flatMap((d) => d.application ?? []));
-      // Applying takes a profile, and a student can accept only one offer.
-      return (profileComplete || applications.length === 0) && applications.filter((a) => a === "ACCEPTED").length < 2;
+      // Applying takes a profile that fits the job, and a student can accept only one offer.
+      return (
+        (profileComplete || applications.length === 0) &&
+        demo.every((j) => j.fits || j.drives.every((d) => !d.application)) &&
+        applications.filter((a) => a === "ACCEPTED").length < 2
+      );
     });
 
   /** The step each role would see in this demo, by the address of its login. */
@@ -278,21 +300,18 @@ describe("following the steps from one role to the next", () => {
     };
   }
 
-  it("never leads back to a role that was already there, in any small demo", () => {
-    expect(DEMOS.length).toBeGreaterThan(2000);
-    const circles = DEMOS.flatMap((world) => {
+  it("always leads to a role that has something to do itself, in any small demo", () => {
+    expect(DEMOS.length).toBeGreaterThan(1000);
+    // A role that only sends the visitor on to the next one has nothing to do. So this also rules out circles.
+    const passedOn = DEMOS.flatMap((world) => {
       const step = steps(world);
-      return Object.keys(step).flatMap((start) => {
-        const path = [start];
-        // Ends at a step without a link, or with a link to one of the role's own pages.
-        for (let next = step[start]?.link?.href; next && step[next]; next = step[next]?.link?.href) {
-          if (path.includes(next)) return [{ world, path: [...path, next] }];
-          path.push(next);
-        }
-        return [];
+      return Object.keys(step).flatMap((from) => {
+        const to = step[from]?.link?.href ?? "";
+        const then = step[to]?.link?.href ?? "";
+        return step[then] ? [{ world, path: [from, to, then] }] : [];
       });
     });
-    expect(circles).toEqual([]);
+    expect(passedOn).toEqual([]);
   });
 });
 

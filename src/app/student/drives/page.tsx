@@ -34,9 +34,10 @@ export default function StudentDrivesPage({ searchParams }: PageProps<"/student/
  * Only CGPA and branch can show up here: the list holds approved drives at the student's own college
  * that they haven't applied to.
  */
-function ineligibleLine({ count, reasons }: StudentDrives["ineligible"], filtering: boolean): string | null {
+function ineligibleLine(ineligible: StudentDrives["ineligible"], filtering: boolean): string | null {
+  const { count } = ineligible;
   if (count === 0) return null;
-  const what = formatNeeds(reasons);
+  const what = formatNeeds(ineligible);
   const where = filtering ? "matching your filters" : "at your college";
   return count === 1 ? `1 more drive ${where} needs ${what}.` : `${count} more drives ${where} need ${what}.`;
 }

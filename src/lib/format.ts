@@ -31,9 +31,9 @@ const NEED: Partial<Record<EligibilityReason, string>> = {
   BRANCH_NOT_ALLOWED: "another branch",
 };
 
-/** "a higher CGPA or another branch" */
-export function formatNeeds(reasons: EligibilityReason[]): string {
-  return reasons.flatMap((r) => NEED[r] ?? []).join(" or ");
+/** "a higher CGPA or another branch" for several drives together; a single drive that lacks both needs one and the other. */
+export function formatNeeds({ count, reasons }: { count: number; reasons: EligibilityReason[] }): string {
+  return reasons.flatMap((r) => NEED[r] ?? []).join(count === 1 ? " and " : " or ");
 }
 
 const DATE = new Intl.DateTimeFormat("en-IN", { day: "numeric", month: "short", year: "numeric", timeZone: "UTC" });
