@@ -126,6 +126,21 @@ test("a window that is left open doesn't block the page the visitor goes back to
   await expect(page).toHaveURL(at("/officer"));
   await page.getByRole("link", { name: "Reports" }).click();
   await expect(page).toHaveURL(at("/officer/reports"));
+  // Nor is it still there when the visitor comes to its page again.
+  await page.goBack();
+  await page.goForward();
+  await (await profileMenu(page)).getByRole("link", { name: "Account" }).click();
+  await expect(endDemo(page)).toBeVisible();
+  await expect(page.getByRole("alertdialog")).toHaveCount(0);
+});
+
+test("the page a step leads to can be used at once, though the window was open until then", async ({ page }) => {
+  await createOfficer(page);
+  await page.goto("/account");
+  await confirmStep(endDemo(page), "End this demo", "End this demo");
+  await expect(page).toHaveURL(at("/"));
+  await page.getByRole("link", { name: "Benchmarks", exact: true }).click();
+  await expect(page).toHaveURL(at("/benchmarks"));
 });
 
 test("after a step, a keyboard user goes on from the card it was about", async ({ page }) => {
