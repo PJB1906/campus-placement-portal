@@ -1,5 +1,7 @@
 // A second copy of the built app with the CAPTCHA switched on, used by captcha.spec.ts only. Every other test
 // uses the shared server, which has no site key and so asks for no check.
+// The two NEXT_PUBLIC_ values were fixed when the shared server built the app, for the local stack. They are passed
+// again only so that both servers are started alike; the other two are read while it runs.
 import { spawn } from "node:child_process";
 import { localSupabaseEnv } from "./local-supabase";
 

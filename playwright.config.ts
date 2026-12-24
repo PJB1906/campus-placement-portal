@@ -47,6 +47,8 @@ export default defineConfig({
       NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY: supabase.publishableKey,
       DATABASE_URL: supabase.databaseUrl,
       E2E_DATABASE_URL: supabase.databaseUrl,
+      // Off, even if .env.local sets it: the tests never contact Cloudflare.
+      TURNSTILE_SITE_KEY: "",
     },
   },
 });
