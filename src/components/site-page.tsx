@@ -43,8 +43,8 @@ export function SitePage({ wayIn = <LogInLink />, children }: { wayIn?: ReactNod
           <div className="flex max-w-md min-w-0 flex-col gap-2">
             <p className="font-semibold">{SITE_NAME}</p>
             <p className="text-sm text-muted">
-              A portfolio project. It has no real users, and every person, college and company in the demo is made up.
-              The figures on the Benchmarks page are real, each with its source.
+              A portfolio project with no real users. The people, colleges and companies in a demo are made up by
+              whoever tries it. The figures on the Benchmarks page are real, each with its source.
             </p>
           </div>
           <nav aria-label="More" className="flex flex-col items-start gap-1 text-sm">

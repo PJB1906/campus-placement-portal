@@ -71,7 +71,7 @@ const PROMISES: { icon: IconName; title: string; text: string }[] = [
   {
     icon: "lock",
     title: "Private by design",
-    text: "Every visitor gets a demo of their own that nobody else can see. The site's own logs and counts hold no personal data.",
+    text: "Every visitor gets a demo of their own, which other visitors never see. The site's own logs and counts hold no personal data.",
   },
 ];
 
@@ -201,8 +201,8 @@ export default function Home() {
         <div className="flex max-w-prose min-w-0 flex-col gap-1">
           <h2 className="text-2xl tracking-tight">Try it with made-up names</h2>
           <p>
-            Your first login starts a private demo in this browser. It is deleted after 30 days, and you can end it any
-            time before.
+            Your first login starts a private demo in this browser. It is deleted after 30 days. You can end it before
+            that, but what you typed stays stored until then.
           </p>
         </div>
         <Link href={LOGIN} className={BUTTON.onBrand}>
