@@ -1,6 +1,6 @@
 /**
  * Shared connection settings for scripts. Local servers use plain connections; Supabase uses TLS
- * verified against its own root CA (DB_CA_CERT_PATH). Verification is never turned off.
+ * verified against its own root CA (DB_CA_CERT or DB_CA_CERT_PATH). Verification is never turned off.
  */
 import { readFileSync } from "node:fs";
 import type { ConnectionOptions } from "node:tls";
@@ -20,15 +20,26 @@ export function isLocalUrl(url: string): boolean {
 // certificate checks off, sslmode=require drops our CA), so remote URLs may not carry them.
 const SSL_URL_PARAMS = new Set(["ssl", "sslmode", "sslrootcert", "sslcert", "sslkey", "uselibpqcompat"]);
 
+/** The database's root certificate: as text on a host that has no files to read, or else from a file. */
+function rootCertificate(): string | undefined {
+  const text = process.env.DB_CA_CERT;
+  const path = process.env.DB_CA_CERT_PATH;
+  if (text && path) throw new Error("Set DB_CA_CERT or DB_CA_CERT_PATH, not both.");
+  if (text && !text.includes("-----BEGIN CERTIFICATE-----")) throw new Error("DB_CA_CERT is not a certificate.");
+  return text || (path ? readFileSync(path, "utf8") : undefined);
+}
+
 export function sslFor(url: string): false | ConnectionOptions {
   if (isLocalUrl(url)) return false;
   for (const key of new URL(url).searchParams.keys()) {
     if (SSL_URL_PARAMS.has(key.toLowerCase())) {
-      throw new Error(`Remove "${key}" from the database URL: TLS settings come from DB_CA_CERT_PATH only.`);
+      throw new Error(
+        `Remove "${key}" from the database URL: TLS settings come from DB_CA_CERT or DB_CA_CERT_PATH only.`,
+      );
     }
   }
-  const caPath = process.env.DB_CA_CERT_PATH;
-  return { rejectUnauthorized: true, ...(caPath ? { ca: readFileSync(caPath, "utf8") } : {}) };
+  const ca = rootCertificate();
+  return { rejectUnauthorized: true, ...(ca ? { ca } : {}) };
 }
 
 /** An error description safe to print: no URLs, credentials, Supabase hosts or pooler user names. */
