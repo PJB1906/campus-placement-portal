@@ -45,6 +45,13 @@ function ineligibleLine({ count, reasons }: StudentDrives["ineligible"], filteri
   return count === 1 ? `1 more drive ${where} needs ${what}.` : `${count} more drives ${where} need ${what}.`;
 }
 
+/** Tells the student why a drive they expect isn't listed yet. */
+function waitingLine(count: number): string | null {
+  if (count === 0) return null;
+  const drives = count === 1 ? "1 drive at your college is" : `${count} drives at your college are`;
+  return `${drives} waiting for the placement officer's approval.`;
+}
+
 async function Drives({ searchParams }: { searchParams: PageProps<"/student/drives">["searchParams"] }) {
   const actor = await requireActor("STUDENT");
   const parsed = DriveFilters.safeParse(await searchParams);
@@ -53,6 +60,7 @@ async function Drives({ searchParams }: { searchParams: PageProps<"/student/driv
   const filtering = Object.values(filters).some((v) => v !== undefined);
   const drives = await listStudentDrives(getPrisma(), actor, filters);
   const extra = ineligibleLine(drives.ineligible, filtering);
+  const waiting = waitingLine(drives.waiting);
 
   return (
     <>
@@ -154,6 +162,7 @@ async function Drives({ searchParams }: { searchParams: PageProps<"/student/driv
           </ul>
         )}
         {extra && <p className="text-sm text-zinc-700 dark:text-zinc-300">{extra}</p>}
+        {waiting && <p className="text-sm text-zinc-700 dark:text-zinc-300">{waiting}</p>}
       </section>
     </>
   );

@@ -10,7 +10,7 @@ import { createPrismaClient } from "@/lib/db";
 import { gradYearRange } from "@/lib/validation";
 import type { ThrowawayDatabase } from "../../scripts/lib/throwaway-db";
 import { migratedDatabase } from "./helpers/db";
-import { drive as makeDrive, JOB, visitor as makeVisitor, type Visitor } from "./helpers/demo-world";
+import { drive as makeDrive, JOB, strayRequests, visitor as makeVisitor, type Visitor } from "./helpers/demo-world";
 
 const current = vi.hoisted(() => ({ prisma: null as unknown, actor: null as unknown }));
 vi.mock("@/lib/auth/actor", () => ({ getActor: async () => current.actor }));
@@ -143,11 +143,13 @@ describe("the drives list", () => {
   it("asks for a complete profile first, without counting drives", async () => {
     const v = await visitor();
     await drive(v);
+    await drive(v, { title: "Not Approved Yet" }, "REQUESTED");
     expect(await listStudentDrives(prisma, v.STUDENT, {})).toEqual({
       profileComplete: false,
       placed: false,
       eligible: [],
       ineligible: NOTHING,
+      waiting: 0,
     });
   });
 
@@ -172,6 +174,20 @@ describe("the drives list", () => {
       maxPackage: 900000,
       branches: [],
     });
+  });
+
+  it("counts the drives that wait for approval, and only those at the student's college", async () => {
+    const v = await visitor();
+    await saveStudentDetail(prisma, v.STUDENT, PROFILE);
+    await strayRequests(prisma, v);
+    expect((await listStudentDrives(prisma, v.STUDENT, {})).waiting).toBe(0);
+
+    await drive(v, {}, "REQUESTED");
+    await drive(v, { title: "Second Role" }, "REQUESTED");
+    for (const status of ["APPROVED", "REJECTED", "CLOSED"] as const) await drive(v, {}, status);
+    expect((await listStudentDrives(prisma, v.STUDENT, {})).waiting).toBe(2);
+    // The count is about the college, so filters don't change it.
+    expect((await listStudentDrives(prisma, v.STUDENT, { title: "nothing like this" })).waiting).toBe(2);
   });
 
   it("never shows another visitor's drives", async () => {
@@ -203,6 +219,7 @@ describe("the drives list", () => {
     await saveStudentDetail(prisma, v.STUDENT, PROFILE);
     const applicationId = await apply(v, await drive(v, { title: "Accepted Role" }));
     await drive(v, { title: "Another Role" });
+    await drive(v, { title: "Not Approved Yet" }, "REQUESTED");
     // An accepted offer (PR 4.3 writes the events too; the list only looks at the offer).
     await prisma.$transaction([
       prisma.application.update({ where: { id: applicationId }, data: { status: "ACCEPTED" } }),
@@ -211,7 +228,7 @@ describe("the drives list", () => {
       }),
     ]);
     const list = await listStudentDrives(prisma, v.STUDENT, {});
-    expect(list).toEqual({ profileComplete: true, placed: true, eligible: [], ineligible: NOTHING });
+    expect(list).toEqual({ profileComplete: true, placed: true, eligible: [], ineligible: NOTHING, waiting: 0 });
   });
 });
 

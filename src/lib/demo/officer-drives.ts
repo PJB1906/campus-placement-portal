@@ -145,6 +145,12 @@ export async function setDriveDate(
   return { status: "ok", message: input.driveDate ? "Drive date saved." : "Drive date cleared." };
 }
 
+/** How many drive requests at the officer's college wait for an answer. */
+export async function countWaitingDrives(db: PrismaClient, actor: Actor): Promise<number> {
+  const where = collegeDrives(actor);
+  return where ? db.drive.count({ where: { ...where, status: "REQUESTED" } }) : 0;
+}
+
 /** The drives at the officer's college, newest first. Empty for any other role. */
 export async function listCollegeDrives(db: PrismaClient, actor: Actor): Promise<CollegeDriveView[]> {
   const where = collegeDrives(actor);

@@ -12,7 +12,7 @@ import { gradYearRange, todayInIndia } from "@/lib/validation";
 import { runReconciliation } from "../../scripts/lib/reconcile";
 import type { ThrowawayDatabase } from "../../scripts/lib/throwaway-db";
 import { migratedDatabase } from "./helpers/db";
-import { drive as makeDrive, JOB, visitor as makeVisitor, type Visitor } from "./helpers/demo-world";
+import { drive as makeDrive, JOB, strayRequests, visitor as makeVisitor, type Visitor } from "./helpers/demo-world";
 import { holdOpen, outcome, untilWaitingOrDone } from "./helpers/locks";
 
 const current = vi.hoisted(() => ({ prisma: null as unknown, actor: null as unknown }));
@@ -23,7 +23,7 @@ vi.mock("@/lib/db", async (importOriginal) => ({
 }));
 vi.mock("next/cache", () => ({ refresh: vi.fn() }));
 
-const { approveDrive, closeDrive, listCollegeDrives, rejectDrive, setDriveDate } =
+const { approveDrive, closeDrive, countWaitingDrives, listCollegeDrives, rejectDrive, setDriveDate } =
   await import("@/lib/demo/officer-drives");
 const { changeStage } = await import("@/lib/demo/applications");
 const { requestDrives, updateJob } = await import("@/lib/demo/jobs");
@@ -296,6 +296,19 @@ describe("the officer's own college only", () => {
       driveDate: null,
       requestedOn: expect.stringMatching(/^\d{4}-\d{2}-\d{2}$/),
     });
+  });
+
+  it("counts only the requests at the officer's college that wait for an answer", async () => {
+    const v = await visitor();
+    await strayRequests(prisma, v);
+    expect(await countWaitingDrives(prisma, v.OFFICER)).toBe(0);
+    const id = await drive(v);
+    await drive(v);
+    for (const status of ["APPROVED", "REJECTED", "CLOSED"] as const) await drive(v, status);
+    expect(await countWaitingDrives(prisma, v.OFFICER)).toBe(2);
+    await approveDrive(prisma, v.OFFICER, { driveId: id });
+    expect(await countWaitingDrives(prisma, v.OFFICER)).toBe(1);
+    expect(await countWaitingDrives(prisma, v.STUDENT)).toBe(0);
   });
 
   it("is empty for another role's view of the same world, even the student at that college", async () => {

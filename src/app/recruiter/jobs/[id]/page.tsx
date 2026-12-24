@@ -72,6 +72,12 @@ async function Job({ params }: { params: PageProps<"/recruiter/jobs/[id]">["para
             ))}
           </ul>
         )}
+        {job.drives.some((d) => d.status === "REQUESTED") && (
+          <p className="text-zinc-700 dark:text-zinc-300">
+            Students can&apos;t see a requested drive until the college&apos;s placement officer approves it. In this
+            demo that is you: switch role to the officer and open Drive requests.
+          </p>
+        )}
         {colleges.length === 0 ? (
           <p className="text-zinc-700 dark:text-zinc-300">
             To request a drive you need a college. Create one as a placement officer first.

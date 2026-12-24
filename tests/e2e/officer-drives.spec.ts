@@ -59,6 +59,38 @@ test("an officer approves drives and they become visible to eligible students", 
   );
 });
 
+test("every role is told that a requested drive waits for the officer", async ({ page }) => {
+  await switchTo(page, "student");
+  await page.getByRole("link", { name: "Find drives" }).click();
+  const list = page.getByRole("region", { name: "Drives you can apply to" });
+  await expect(list).toContainText("2 drives at your college are waiting for the placement officer's approval.");
+
+  await switchTo(page, "recruiter");
+  await page.getByRole("link", { name: "Graduate Engineer" }).click();
+  const drives = page.getByRole("region", { name: "Drives" });
+  await expect(drives).toContainText("Students can't see a requested drive until the college's placement officer");
+
+  await switchTo(page, "officer");
+  await expect(page.getByTestId("waiting-drives")).toHaveText("2 requests are waiting for your answer.");
+  await page.getByRole("link", { name: "Drive requests" }).click();
+  await officerDriveCard(page, "Graduate Engineer")
+    .getByRole("button", { name: "Approve Graduate Engineer at Example Labs" })
+    .click();
+  await expect(officerDriveCard(page, "Graduate Engineer").getByTestId("drive-status")).toHaveText("Approved");
+  await page.getByRole("link", { name: "Back to your college" }).click();
+  await expect(page.getByTestId("waiting-drives")).toHaveText("1 request is waiting for your answer.");
+
+  // Once approved, the recruiter's note goes away, and the student sees one drive and hears about the other.
+  await switchTo(page, "recruiter");
+  await page.getByRole("link", { name: "Graduate Engineer" }).click();
+  await expect(drives.getByTestId("drive-list")).toContainText("Approved");
+  await expect(drives).not.toContainText("Students can't see a requested drive");
+  await switchTo(page, "student");
+  await page.getByRole("link", { name: "Find drives" }).click();
+  await expect(list.getByRole("heading", { name: "Graduate Engineer" })).toBeVisible();
+  await expect(list).toContainText("1 drive at your college is waiting for the placement officer's approval.");
+});
+
 test("an officer rejects a drive request only after confirming", async ({ page }) => {
   const card = officerDriveCard(page, "Graduate Engineer");
   const reject = card.getByRole("button", { name: "Reject Graduate Engineer at Example Labs" });

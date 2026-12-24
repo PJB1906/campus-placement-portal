@@ -44,6 +44,11 @@ async function buildWorld(page: Page): Promise<Target[]> {
   const jobPath = new URL(page.url()).pathname;
   await requestDrive(page, `${LONG_COLLEGE}, Pune`);
   await approveAsOfficer(page, LONG_TITLE);
+  // A second drive stays requested, so every role's page says that it waits for the officer.
+  await postJob(page, { title: "Waiting Role" });
+  await expect(page).toHaveURL(/\/recruiter\/jobs\/[0-9a-f-]{36}$/);
+  const waitingJobPath = new URL(page.url()).pathname;
+  await requestDrive(page, `${LONG_COLLEGE}, Pune`);
   await switchTo(page, "student");
   await applyTo(page, LONG_TITLE);
   return [
@@ -56,6 +61,8 @@ async function buildWorld(page: Page): Promise<Target[]> {
     { path: "/recruiter", role: "recruiter", name: "recruiter home" },
     { path: "/recruiter/jobs/new", role: "recruiter", name: "new job" },
     { path: jobPath, role: "recruiter", name: "job page" },
+    // The same page for another job, so it has the same title.
+    { path: waitingJobPath, role: "recruiter", name: "job page with a waiting drive", keepsPageTitle: true },
     {
       path: "/recruiter/jobs/00000000-0000-4000-8000-000000000000",
       role: "recruiter",
