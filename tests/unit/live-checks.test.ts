@@ -26,6 +26,7 @@ function healthySite(): Record<string, Answer> {
     "https://demo.example.test/recruiter": home,
     "https://demo.example.test/officer": home,
     "https://demo.example.test/officer/reports/export": home,
+    "https://demo.example.test/cron/cleanup": { status: 401 },
     "https://demo.example.test/no-such-page": { status: 404, body: "<h1>Page not found</h1>" },
   };
 }
@@ -103,6 +104,12 @@ describe("checkLive", () => {
     ["moves visitors to another site", { status: 308, headers: { location: "https://elsewhere.example.test/" } }],
   ])("finds that plain http %s", async (_fault, answer) => {
     expect(await failures({ ...healthySite(), "http://demo.example.test/": answer })).toEqual(["plain http"]);
+  });
+
+  it("finds that anyone can start the cleanup", async () => {
+    expect(await failures({ ...healthySite(), [`${SITE}/cron/cleanup`]: { status: 200, body: "{}" } })).toEqual([
+      "cleanup needs its secret",
+    ]);
   });
 
   it("finds a closed page that sends visitors to another site", async () => {
