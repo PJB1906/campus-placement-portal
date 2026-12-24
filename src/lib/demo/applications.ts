@@ -10,7 +10,7 @@
  */
 import type { Prisma, PrismaClient } from "@/generated/prisma/client";
 import type { ApplicationStatus, OfferStatus, Role } from "@/generated/prisma/enums";
-import { assertTransition, allowedNextStatuses, InvalidTransitionError } from "@/lib/application-state";
+import { assertTransition, allowedNextStatuses, InvalidTransitionError, isTerminal } from "@/lib/application-state";
 import { DomainError, type ActionState, type Actor } from "@/lib/auth/action-core";
 import { APPLICATION_STATUS_LABEL, formatInr } from "@/lib/format";
 import { dateOnly } from "@/lib/validation";
@@ -23,9 +23,10 @@ export type ApplicantView = {
   id: string;
   studentName: string;
   collegeName: string;
-  /** Null, and no skills, until the student fills in their profile (Phase 4). */
+  /** Null until the student fills in their profile (Phase 4). Locked since they applied (D18). */
   branch: string | null;
   cgpa: number | null;
+  /** As they are now. Left out once the application has ended without a hire (D26). */
   gradYear: number | null;
   skills: string[];
   status: ApplicationStatus;
@@ -63,20 +64,29 @@ export async function listJobApplicants(
     },
     orderBy: [{ appliedAt: "asc" }, { id: "asc" }],
   });
-  return rows.map((a) => ({
-    id: a.id,
-    studentName: a.student.fullName,
-    collegeName: a.drive.college.name,
-    branch: a.student.studentDetail?.branch ?? null,
-    cgpa: a.student.studentDetail?.cgpa.toNumber() ?? null,
-    gradYear: a.student.studentDetail?.gradYear ?? null,
-    skills: a.student.studentDetail?.skills ?? [],
-    status: a.status,
-    next: allowedNextStatuses(a.status, "RECRUITER"),
-    offer: a.offer
-      ? { offerPackage: a.offer.package.toNumber(), joiningDate: dateOnly(a.offer.joiningDate), status: a.offer.status }
-      : null,
-  }));
+  return rows.map((a) => {
+    const profile = a.student.studentDetail;
+    // A student may still change their year and skills. A recruiter who is done with them has no need to see that.
+    const done = isTerminal(a.status) && a.status !== "ACCEPTED";
+    return {
+      id: a.id,
+      studentName: a.student.fullName,
+      collegeName: a.drive.college.name,
+      branch: profile?.branch ?? null,
+      cgpa: profile?.cgpa.toNumber() ?? null,
+      gradYear: done ? null : (profile?.gradYear ?? null),
+      skills: done ? [] : (profile?.skills ?? []),
+      status: a.status,
+      next: allowedNextStatuses(a.status, "RECRUITER"),
+      offer: a.offer
+        ? {
+            offerPackage: a.offer.package.toNumber(),
+            joiningDate: dateOnly(a.offer.joiningDate),
+            status: a.offer.status,
+          }
+        : null,
+    };
+  });
 }
 
 /** How many applicants each of the recruiter's drives has in each status. A status with none is left out. */

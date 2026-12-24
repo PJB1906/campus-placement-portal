@@ -29,7 +29,7 @@ const { createOfficer, createRecruiter, createStudent, listWorldColleges, loadAc
 const { createJob, requestDrives } = await import("@/lib/demo/jobs");
 const { changeStage, countApplicants, createApplication, listJobApplicants, makeOffer } =
   await import("@/lib/demo/applications");
-const { withdrawApplication } = await import("@/lib/demo/student-applications");
+const { acceptOffer, declineOffer, withdrawApplication } = await import("@/lib/demo/student-applications");
 const actions = await import("@/app/actions/applications");
 
 let db: ThrowawayDatabase;
@@ -152,6 +152,33 @@ describe("the applicant list", () => {
     const detail = { branch: "CSE", cgpa: 8.25, gradYear: 2027, skills: ["Python", "SQL"] };
     await prisma.studentDetail.create({ data: { profileId: actor.bala.STUDENT.profileId, ...detail } });
     expect(await profile()).toEqual(detail);
+  });
+
+  it("leaves out the year and skills, which a student may still change, once it has ended without a hire", async () => {
+    const detail = { branch: "CSE", cgpa: 8.25, gradYear: 2027, skills: ["Python", "SQL"] };
+    const profileId = actor.bala.STUDENT.profileId;
+    await prisma.studentDetail.upsert({ where: { profileId }, create: { profileId, ...detail }, update: detail });
+    const shownAfter = async (end: "reject" | "withdraw" | "decline" | "accept") => {
+      const { jobId, id } = await applicationFor("bala");
+      const application = { applicationId: id };
+      if (end === "reject") {
+        await changeStage(prisma, actor.bala.RECRUITER, { ...application, to: "REJECTED" });
+      } else if (end === "withdraw") {
+        await withdrawApplication(prisma, actor.bala.STUDENT, application);
+      } else {
+        await moveTo("bala", id, "INTERVIEWED");
+        const offer = { offerPackage: 700000, joiningDate: JOINING };
+        await makeOffer(prisma, actor.bala.RECRUITER, { ...application, ...offer });
+        await (end === "accept" ? acceptOffer : declineOffer)(prisma, actor.bala.STUDENT, application);
+      }
+      const [a] = (await listJobApplicants(prisma, actor.bala.RECRUITER, jobId))!;
+      return { branch: a!.branch, cgpa: a!.cgpa, gradYear: a!.gradYear, skills: a!.skills };
+    };
+    const lockedOnly = { ...detail, gradYear: null, skills: [] };
+    expect(await shownAfter("reject")).toEqual(lockedOnly);
+    expect(await shownAfter("withdraw")).toEqual(lockedOnly);
+    expect(await shownAfter("decline")).toEqual(lockedOnly);
+    expect(await shownAfter("accept")).toEqual(detail);
   });
 
   it("never shows another visitor's applicants", async () => {

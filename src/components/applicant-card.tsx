@@ -28,8 +28,10 @@ function profileFacts(a: ApplicantView): Fact[] {
   facts.push(
     { icon: "cap", name: "Branch", value: BRANCH_LABEL[a.branch as Branch] ?? a.branch },
     { icon: "star", name: "CGPA", value: `CGPA ${a.cgpa}` },
-    { icon: "calendar", name: "Graduation year", value: `Graduating ${a.gradYear}` },
   );
+  if (a.gradYear !== null) {
+    facts.push({ icon: "calendar", name: "Graduation year", value: `Graduating ${a.gradYear}` });
+  }
   if (a.skills.length > 0) facts.push({ icon: "checklist", name: "Skills", value: `Skills: ${a.skills.join(", ")}` });
   return facts;
 }
@@ -47,7 +49,7 @@ export function ApplicantCard({
   const forward = a.next.find((s) => s in FORWARD_LABEL);
 
   return (
-    <li className={`${CARD} flex flex-col gap-4 p-4 sm:p-5`}>
+    <li className={`${CARD} flex flex-col gap-4 p-4 sm:p-6`}>
       <CardTop title={a.studentName} status={<ApplicationBadge status={a.status} />}>
         <Facts facts={profileFacts(a)} />
       </CardTop>
