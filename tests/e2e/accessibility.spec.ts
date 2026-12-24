@@ -248,13 +248,16 @@ test.describe("on a phone", () => {
       await page.goto(path);
       const link = page.getByRole("main").getByRole("link", { name, exact: true });
       await expect(link).toBeVisible();
+      // A link in a sentence may wrap onto the next line with the text, so each line of it is measured
+      // on its own (a font that is a little wider, as on Linux, wraps "Find drives" at 412px).
       const look = await link.evaluate((el) => ({
         display: getComputedStyle(el).display,
-        height: el.getBoundingClientRect().height,
+        lineHeights: [...el.getClientRects()].map((r) => r.height),
       }));
       expect(look.display, `${name} on ${path}`).toBe("inline");
-      // One line of text, not a 44px box in the middle of the sentence.
-      expect(look.height, `${name} on ${path}`).toBeLessThan(30);
+      // Each line is one line of text, not a 44px box in the middle of the sentence.
+      expect(look.lineHeights.length, `${name} on ${path}`).toBeGreaterThan(0);
+      for (const h of look.lineHeights) expect(h, `${name} on ${path}`).toBeLessThan(30);
     }
   });
 
