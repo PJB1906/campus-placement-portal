@@ -1,0 +1,50 @@
+/** Filters in one row above a list. They are sent in the page's address, so a filtered list can be linked and reloaded. */
+import Link from "next/link";
+import type { ReactNode } from "react";
+import { BUTTON, TEXT_LINK } from "@/components/button-style";
+import { Icon } from "@/components/icons";
+import { CARD, Notice } from "@/components/page-parts";
+
+export function FilterBar({
+  label,
+  clearHref,
+  problem,
+  children,
+}: {
+  label: string;
+  /** The page without filters, while there is something to clear. */
+  clearHref: string | null;
+  problem: string | null;
+  children: ReactNode;
+}) {
+  return (
+    <form role="search" aria-label={label} method="get" className={`${CARD} flex flex-col gap-4 p-4`}>
+      {problem && (
+        <Notice tone="danger" role="alert">
+          {problem}
+        </Notice>
+      )}
+      <div className="flex flex-wrap items-end gap-x-4 gap-y-3">
+        {children}
+        <button type="submit" className={BUTTON.secondary}>
+          <Icon name="filter" />
+          Filter
+        </button>
+        {clearHref && (
+          <Link href={clearHref} className={`py-2 ${TEXT_LINK}`}>
+            Clear filters
+          </Link>
+        )}
+      </div>
+    </form>
+  );
+}
+
+export function Filter({ label, children }: { label: string; children: ReactNode }) {
+  return (
+    <label className="flex min-w-40 flex-1 flex-col gap-1">
+      <span className="text-sm font-medium">{label}</span>
+      {children}
+    </label>
+  );
+}

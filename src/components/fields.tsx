@@ -8,18 +8,19 @@
  * screen reader reads them after the field's name rather than as part of it. Fields are required unless
  * marked "(optional)".
  */
-import { useContext, useId } from "react";
-import { FieldErrors } from "@/components/action-form";
+import { useContext, useId, type ReactNode } from "react";
+import { FieldErrors, fieldId } from "@/components/action-form";
 import { INPUT, INPUT_INVALID, INVALID_EDGE } from "@/components/input-style";
+import { Select } from "@/components/select";
 
-const HINT = "text-sm text-zinc-600 dark:text-zinc-400";
-const ERROR = "text-sm text-red-700 dark:text-red-400";
+const HINT = "text-sm text-muted";
+const ERROR = "text-sm font-medium text-danger";
 
 /** The ids, messages and description of one field. */
 function useField(name: string, hint: string | undefined) {
   const form = useContext(FieldErrors);
   const ownId = useId();
-  const id = `${form?.formId ?? ownId}-${name}`;
+  const id = fieldId(form?.formId ?? ownId, name);
   const messages = form?.errors[name] ?? [];
   const hintId = hint ? `${id}-hint` : undefined;
   const errorId = messages.length > 0 ? `${id}-error` : undefined;
@@ -46,7 +47,7 @@ function controlProps(f: Field) {
 }
 
 function Optional() {
-  return <span className="font-normal text-zinc-600 dark:text-zinc-400"> (optional)</span>;
+  return <span className="font-normal text-muted"> (optional)</span>;
 }
 
 function Label({ field, label, required }: { field: Field; label: string; required: boolean }) {
@@ -119,7 +120,7 @@ export function SelectField({
   return (
     <div className="flex flex-col gap-1">
       <Label field={f} label={label} required />
-      <select name={name} required defaultValue={defaultValue ?? (placeholder ? "" : undefined)} {...controlProps(f)}>
+      <Select name={name} required defaultValue={defaultValue ?? (placeholder ? "" : undefined)} {...controlProps(f)}>
         {placeholder && (
           <option value="" disabled>
             {placeholder}
@@ -130,7 +131,7 @@ export function SelectField({
             {o.label}
           </option>
         ))}
-      </select>
+      </Select>
       <Notes field={f} hint={undefined} />
     </div>
   );
@@ -262,18 +263,20 @@ export function CheckboxGroup({
           {hint}
         </p>
       )}
-      <div className={`grid grid-cols-1 gap-2 sm:grid-cols-2 ${f.invalid ? `rounded p-3 ${INVALID_EDGE}` : ""}`}>
-        {options.map((o) => (
-          <label key={o.value} className="flex items-center gap-2">
+      <div className={`grid grid-cols-1 gap-2 sm:grid-cols-2 ${f.invalid ? `rounded-lg p-3 ${INVALID_EDGE}` : ""}`}>
+        {options.map((o, i) => (
+          <label key={o.value} className="flex items-center gap-3">
             <input
+              // The group has no control of its own, so its first box stands for it.
+              id={i === 0 ? f.id : undefined}
               type="checkbox"
               name={name}
               value={o.value}
               defaultChecked={checked.includes(o.value)}
               aria-invalid={f.invalid || undefined}
-              className="size-5"
+              className="size-5 shrink-0"
             />
-            <span>{o.label}</span>
+            <span className="min-w-0">{o.label}</span>
           </label>
         ))}
       </div>
@@ -283,5 +286,27 @@ export function CheckboxGroup({
         </p>
       )}
     </fieldset>
+  );
+}
+
+/** The box to tick before a step that can't be undone. The browser asks for it, and the server checks it again. */
+export function Confirm({ children }: { children: ReactNode }) {
+  const f = useField("confirm", undefined);
+  return (
+    <div className="flex flex-col gap-1">
+      <label className="flex items-center gap-3">
+        <input
+          id={f.id}
+          type="checkbox"
+          name="confirm"
+          required
+          aria-invalid={f.invalid || undefined}
+          aria-describedby={f.describedBy}
+          className="size-5 shrink-0"
+        />
+        <span className="min-w-0">{children}</span>
+      </label>
+      <Notes field={f} hint={undefined} />
+    </div>
   );
 }

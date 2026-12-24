@@ -1,9 +1,9 @@
 "use client";
 /**
  * A form wired to a server action through useActionState. After submitting it shows the action's
- * message. When the server refuses, it lists the problems (with each field's label) and moves focus
- * there, so a screen reader reads them out, and each field shows its own message (FieldErrors, read by
- * src/components/fields.tsx).
+ * message beside the button. When the server refuses, it lists the problems above the fields (with each
+ * field's label, which leads to the field) and moves focus there, so a screen reader reads them out, and
+ * each field shows its own message (FieldErrors, read by src/components/fields.tsx).
  *
  * React resets a form after its action runs, which would wipe what the visitor typed when the
  * server rejects it. So with JavaScript on, submit goes through a transition instead (no reset);
@@ -17,12 +17,18 @@ import {
   useId,
   useRef,
   type FormEvent,
+  type MouseEvent,
   type ReactNode,
 } from "react";
+import { BUTTON } from "@/components/button-style";
+import { Icon } from "@/components/icons";
 import type { ActionState } from "@/lib/auth/action-core";
 
 const IDLE: ActionState = { status: "idle" };
 const NO_ERRORS: Record<string, string[] | undefined> = {};
+
+/** The id of a form's field, which the list of problems links to. */
+export const fieldId = (formId: string, field: string) => `${formId}-${field}`;
 
 /** What the fields of a form need: a prefix for their ids, and the server's messages by field name. */
 export const FieldErrors = createContext<{ formId: string; errors: Record<string, string[] | undefined> } | null>(null);
@@ -32,6 +38,7 @@ export function ActionForm({
   submitLabel,
   pendingLabel = "Saving…",
   submitName,
+  tone = "primary",
   fieldLabels,
   blocked = false,
   note = null,
@@ -46,10 +53,11 @@ export function ActionForm({
    * drive). It must start with the visible label, so voice control still finds the button.
    */
   submitName?: string;
+  tone?: keyof typeof BUTTON;
   fieldLabels: Record<string, string>;
   /** True while the form can't be sent yet. `note` can say what it is waiting for. */
   blocked?: boolean;
-  /** Shown above the button until the server has saved something. */
+  /** Shown beside the button until the server has saved something. */
   note?: string | null;
   children: ReactNode;
 }) {
@@ -74,39 +82,61 @@ export function ActionForm({
     startTransition(() => formAction(data));
   }
 
+  // The link only names the field: moving there must not add a step to the browser's Back button.
+  function goToField(event: MouseEvent<HTMLAnchorElement>) {
+    event.preventDefault();
+    document.getElementById(event.currentTarget.hash.slice(1))?.focus();
+  }
+
   return (
     <FieldErrors.Provider value={{ formId, errors }}>
-      <form action={formAction} onSubmit={submitKeepingInput} className="flex flex-col gap-3">
-        {children}
+      <form action={formAction} onSubmit={submitKeepingInput} className="flex flex-col gap-4">
         {state.status === "error" && (
-          <div ref={problems} tabIndex={-1} role="alert" className="text-sm text-red-700 dark:text-red-400">
-            <p>{state.message}</p>
-            {fieldErrors.length > 0 && (
-              <ul className="list-disc pl-5">
-                {fieldErrors.map(([field, messages]) => (
-                  <li key={field}>
-                    {fieldLabels[field] ?? field}: {messages?.join(" ")}
-                  </li>
-                ))}
-              </ul>
-            )}
+          <div
+            ref={problems}
+            tabIndex={-1}
+            role="alert"
+            className="flex gap-3 rounded-lg bg-danger-soft px-4 py-3 text-danger"
+          >
+            <Icon name="alert" className="mt-0.5 size-5" />
+            <div className="min-w-0">
+              <p className="font-medium">{state.message}</p>
+              {fieldErrors.length > 0 && (
+                <ul className="list-disc pl-5">
+                  {fieldErrors.map(([field, messages]) => (
+                    <li key={field}>
+                      <a href={`#${fieldId(formId, field)}`} onClick={goToField} className="inline underline">
+                        {fieldLabels[field] ?? field}
+                      </a>
+                      : {messages?.join(" ")}
+                    </li>
+                  ))}
+                </ul>
+              )}
+            </div>
           </div>
         )}
-        {/* Always on the page (hidden while empty), so a screen reader announces the message when it arrives. */}
-        <p
-          role="status"
-          className={`text-sm empty:sr-only ${state.status === "ok" ? "text-green-700 dark:text-green-400" : "text-zinc-600 dark:text-zinc-400"}`}
-        >
-          {state.status === "ok" ? state.message : note}
-        </p>
-        <button
-          type="submit"
-          disabled={pending || blocked}
-          aria-label={submitName}
-          className="self-start rounded bg-zinc-900 px-4 py-2 text-white hover:bg-zinc-700 dark:hover:bg-zinc-300 disabled:opacity-60 dark:bg-zinc-100 dark:text-zinc-900"
-        >
-          {pending ? pendingLabel : submitLabel}
-        </button>
+        {children}
+        <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
+          <button type="submit" disabled={pending || blocked} aria-label={submitName} className={BUTTON[tone]}>
+            {pending && <Icon name="spinner" className="size-5 animate-spin" />}
+            {pending ? pendingLabel : submitLabel}
+          </button>
+          {/* Always on the page (hidden while empty), so a screen reader announces the message when it arrives. */}
+          <p
+            role="status"
+            className={`flex items-center gap-2 empty:sr-only ${state.status === "ok" ? "font-medium text-success" : "text-sm text-muted"}`}
+          >
+            {state.status === "ok" ? (
+              <>
+                <Icon name="check" />
+                {state.message}
+              </>
+            ) : (
+              note
+            )}
+          </p>
+        </div>
       </form>
     </FieldErrors.Provider>
   );

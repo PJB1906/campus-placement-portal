@@ -1,38 +1,162 @@
 @import "tailwindcss";
 
+/*
+ * The colours, by what they are for. Text on any surface below has a contrast of at least 4.5:1, and the edge of a
+ * control at least 3:1, in light and in dark (tests/unit/theme.test.ts). Each `-soft` colour is the background for
+ * the text colour of the same name.
+ */
 :root {
-  --background: #ffffff;
-  --foreground: #171717;
-  --focus: #1d4ed8;
   /* Native controls (date picker, select list, scroll bars) follow the page's light or dark. */
   color-scheme: light dark;
-}
 
-@theme inline {
-  --color-background: var(--background);
-  --color-foreground: var(--foreground);
+  --background: #f0f9ff;
+  --card: #ffffff;
+  --subtle: #e7eff5;
+  --foreground: #0c4a6e;
+  --muted: #475569;
+
+  /* `border` only separates things. `control` is the edge of something a visitor can use. */
+  --border: #bae6fd;
+  --control: #64748b;
+
+  --primary: #0369a1;
+  --primary-strong: #075985;
+  --on-primary: #ffffff;
+  --primary-soft: #e0f2fe;
+
+  --success: #166534;
+  --success-soft: #dcfce7;
+  --warning: #854d0e;
+  --warning-soft: #fef3c7;
+  --danger: #b91c1c;
+  --danger-soft: #fee2e2;
+  --neutral: #475569;
+  --neutral-soft: #e7eff5;
+
+  --chart: #0369a1;
+  --chart-track: #e0f2fe;
 }
 
 @media (prefers-color-scheme: dark) {
   :root {
-    --background: #0a0a0a;
-    --foreground: #ededed;
-    --focus: #93c5fd;
+    --background: #0a1520;
+    --card: #0f1f2e;
+    --subtle: #16293b;
+    --foreground: #e0f2fe;
+    --muted: #a8bfd1;
+
+    --border: #1f3d56;
+    --control: #6f8ba3;
+
+    --primary: #38bdf8;
+    --primary-strong: #7dd3fc;
+    --on-primary: #082f49;
+    --primary-soft: #0c3350;
+
+    --success: #86efac;
+    --success-soft: #0d3321;
+    --warning: #fcd34d;
+    --warning-soft: #3a2a08;
+    --danger: #fca5a5;
+    --danger-soft: #431818;
+    --neutral: #b6c8d6;
+    --neutral-soft: #1b2f42;
+
+    --chart: #0ea5e9;
+    --chart-track: #12334a;
   }
 }
 
-body {
-  background: var(--background);
-  color: var(--foreground);
-  font-family: system-ui, sans-serif;
-  /* Names, titles and ids are typed by visitors and may have no space to wrap at. */
-  overflow-wrap: anywhere;
+@theme inline {
+  /* Tailwind's own colours are switched off, so a page can only use the ones above. */
+  --color-*: initial;
+  --color-background: var(--background);
+  --color-card: var(--card);
+  --color-subtle: var(--subtle);
+  --color-foreground: var(--foreground);
+  --color-muted: var(--muted);
+  --color-border: var(--border);
+  --color-control: var(--control);
+  --color-primary: var(--primary);
+  --color-primary-strong: var(--primary-strong);
+  --color-on-primary: var(--on-primary);
+  --color-primary-soft: var(--primary-soft);
+  --color-success: var(--success);
+  --color-success-soft: var(--success-soft);
+  --color-warning: var(--warning);
+  --color-warning-soft: var(--warning-soft);
+  --color-danger: var(--danger);
+  --color-danger-soft: var(--danger-soft);
+  --color-neutral: var(--neutral);
+  --color-neutral-soft: var(--neutral-soft);
+  --color-chart: var(--chart);
+  --color-chart-track: var(--chart-track);
+
+  --font-sans: var(--font-source-sans), system-ui, sans-serif;
+  --font-heading: var(--font-lexend), system-ui, sans-serif;
+
+  /* Source Sans runs small, so the smaller text size is 15px instead of 14px. */
+  --text-sm: 0.9375rem;
+  --text-sm--line-height: 1.4;
 }
 
-/* One focus ring for keyboard users, in a colour that shows on the page and on the dark buttons. */
+@layer base {
+  body {
+    background: var(--background);
+    color: var(--foreground);
+    font-family: var(--font-sans);
+    /* Names, titles and ids are typed by visitors and may have no space to wrap at. */
+    overflow-wrap: anywhere;
+  }
+
+  h1,
+  h2,
+  h3 {
+    font-family: var(--font-heading);
+    font-weight: 600;
+    text-wrap: balance;
+  }
+
+  button:not(:disabled),
+  select,
+  summary,
+  label:has(> input[type="checkbox"]) {
+    cursor: pointer;
+  }
+
+  /* No wait for a possible double tap. */
+  a,
+  button,
+  input,
+  label,
+  select,
+  summary {
+    touch-action: manipulation;
+  }
+
+  input[type="checkbox"] {
+    accent-color: var(--primary);
+  }
+}
+
+/* One focus ring for keyboard users, in a colour that shows on every surface. */
 :focus-visible {
-  outline: 2px solid var(--focus);
+  outline: 2px solid var(--primary-strong);
   outline-offset: 2px;
+}
+
+/* The skip link moves focus to the page's content, which is not a control. */
+main:focus-visible {
+  outline: none;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  ::before,
+  ::after {
+    animation: none !important;
+    transition: none !important;
+  }
 }
 
 /*
@@ -44,6 +168,7 @@ body {
   @media (pointer: coarse), (max-width: 40rem) {
     button,
     select,
+    summary,
     textarea,
     input:not([type="checkbox"], [type="hidden"]) {
       min-height: 2.75rem;
