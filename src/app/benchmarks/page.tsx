@@ -1,13 +1,16 @@
+import type { Metadata } from "next";
 import Link from "next/link";
 import { Suspense } from "react";
 import { cohortSummary, listBenchmarks, safeLink, type BenchmarkYear } from "@/lib/benchmarks-view";
 import { getPrisma } from "@/lib/db";
 import { formatInr } from "@/lib/format";
 
+export const metadata: Metadata = { title: "Benchmarks" };
+
 /** Public and read only: real, sourced figures (D9, D14). Nothing here is simulated. */
 export default function BenchmarksPage() {
   return (
-    <main className="mx-auto flex w-full max-w-3xl flex-1 flex-col gap-6 px-4 py-12 sm:px-8">
+    <main className="mx-auto flex w-full max-w-3xl flex-1 flex-col gap-6 px-4 py-8 sm:px-8 sm:py-12">
       <h1 className="text-2xl font-semibold sm:text-3xl">Benchmarks</h1>
       <Link href="/" className="self-start underline">
         Back to the home page
@@ -30,7 +33,7 @@ export default function BenchmarksPage() {
         </p>
       </section>
 
-      <Suspense fallback={<p className="text-zinc-500">Loading…</p>}>
+      <Suspense fallback={<p className="text-zinc-600 dark:text-zinc-400">Loading…</p>}>
         <Figures />
       </Suspense>
     </main>
@@ -51,8 +54,8 @@ function YearRow({ row }: { row: BenchmarkYear }) {
         <span key={`${s.url}-${s.page}-${s.tableRef}`} className="text-sm text-zinc-700 dark:text-zinc-300">
           Source:{" "}
           {safeLink(s.url) ? (
-            <a href={safeLink(s.url)!} className="underline" rel="noopener noreferrer" target="_blank">
-              NIRF {s.nirfYear} submission
+            <a href={safeLink(s.url)!} className="inline underline" rel="noopener noreferrer" target="_blank">
+              NIRF {s.nirfYear} submission (opens in a new tab)
             </a>
           ) : (
             <>NIRF {s.nirfYear} submission</>
@@ -123,7 +126,7 @@ async function Figures() {
                 rel="noopener noreferrer"
                 target="_blank"
               >
-                Dataset source
+                Dataset source (opens in a new tab)
               </a>
             )}
           </>

@@ -1,3 +1,4 @@
+import type { Metadata } from "next";
 import Link from "next/link";
 import { Suspense } from "react";
 import { saveCompany } from "@/app/actions/settings";
@@ -10,11 +11,13 @@ import { getPrisma } from "@/lib/db";
 import { listCompanyJobs } from "@/lib/demo/jobs";
 import { DRIVE_STATUS_LABEL, formatPackageRange } from "@/lib/format";
 
+export const metadata: Metadata = { title: "Recruiter home" };
+
 export default function RecruiterPage() {
   return (
-    <main className="mx-auto flex w-full max-w-3xl flex-1 flex-col gap-6 px-4 py-12 sm:px-8">
+    <main className="mx-auto flex w-full max-w-3xl flex-1 flex-col gap-6 px-4 py-8 sm:px-8 sm:py-12">
       <h1 className="text-2xl font-semibold sm:text-3xl">Recruiter</h1>
-      <Suspense fallback={<p className="text-zinc-500">Loading…</p>}>
+      <Suspense fallback={<p className="text-zinc-600 dark:text-zinc-400">Loading…</p>}>
         <RecruiterHome />
       </Suspense>
     </main>
@@ -44,7 +47,7 @@ async function RecruiterHome() {
           </h2>
           <Link
             href="/recruiter/jobs/new"
-            className="rounded bg-zinc-900 px-4 py-2 text-white hover:bg-zinc-700 dark:bg-zinc-100 dark:text-zinc-900"
+            className="rounded bg-zinc-900 px-4 py-2 text-white hover:bg-zinc-700 dark:hover:bg-zinc-300 dark:bg-zinc-100 dark:text-zinc-900"
           >
             Post a job
           </Link>

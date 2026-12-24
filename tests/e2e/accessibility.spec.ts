@@ -1,0 +1,292 @@
+// Accessibility and layout checks on every page (Phase 8, PR 8.1), against the local Supabase stack.
+// One visitor holds all three roles, with a job title, college name, company name and display names of the
+// longest allowed length and no spaces, so wrapping is really tested. Each page is checked for:
+//  - axe rules (WCAG 2.0 to 2.2 A and AA, includes contrast, names, landmarks, heading order), in light and dark;
+//  - a title of its own;
+//  - no sideways scrolling at this project's width.
+// Phone-only tests check the 360px width and that tap targets are at least 44px tall.
+// Problems are collected and reported together, so one run shows everything that is wrong.
+// All names are synthetic.
+import AxeBuilder from "@axe-core/playwright";
+import { expect, test, type Page } from "@playwright/test";
+import {
+  applyTo,
+  approveAsOfficer,
+  createOfficer,
+  createRecruiter,
+  createStudent,
+  fillProfile,
+  postJob,
+  requestDrive,
+  startDemo,
+  switchTo,
+} from "./demo-steps";
+
+const SITE = "Campus Placement Portal";
+// The longest values the forms accept (job title and college 100, names 60), with no space to wrap at.
+const LONG_TITLE = `Graduate${"x".repeat(92)}`;
+const LONG_COLLEGE = `Sunrise${"x".repeat(93)}`;
+const LONG_NAME = `Person${"x".repeat(54)}`;
+const LONG_COMPANY = `Company${"x".repeat(53)}`;
+
+type Role = "officer" | "recruiter" | "student";
+type Target = { path: string; role: Role | null; name: string; keepsPageTitle?: true };
+
+/** Builds a world with every page filled in; returns the pages to visit, grouped by the role to act as. */
+async function buildWorld(page: Page): Promise<Target[]> {
+  await startDemo(page);
+  await createOfficer(page, LONG_COLLEGE, LONG_NAME);
+  await createStudent(page, LONG_NAME);
+  await fillProfile(page, "8");
+  await createRecruiter(page, LONG_NAME, LONG_COMPANY);
+  await postJob(page, { title: LONG_TITLE });
+  await expect(page).toHaveURL(/\/recruiter\/jobs\/[0-9a-f-]{36}$/);
+  const jobPath = new URL(page.url()).pathname;
+  await requestDrive(page, `${LONG_COLLEGE}, Pune`);
+  await approveAsOfficer(page, LONG_TITLE);
+  await switchTo(page, "student");
+  await applyTo(page, LONG_TITLE);
+  return [
+    { path: "/onboarding", role: null, name: "onboarding" },
+    { path: "/account", role: null, name: "account" },
+    { path: "/benchmarks", role: null, name: "benchmarks" },
+    { path: "/student", role: "student", name: "student home" },
+    { path: "/student/drives", role: "student", name: "student drives" },
+    { path: "/student/applications", role: "student", name: "student applications" },
+    { path: "/recruiter", role: "recruiter", name: "recruiter home" },
+    { path: "/recruiter/jobs/new", role: "recruiter", name: "new job" },
+    { path: jobPath, role: "recruiter", name: "job page" },
+    {
+      path: "/recruiter/jobs/00000000-0000-4000-8000-000000000000",
+      role: "recruiter",
+      name: "unknown job (404)",
+      keepsPageTitle: true,
+    },
+    { path: "/officer", role: "officer", name: "officer home" },
+    { path: "/officer/drives", role: "officer", name: "officer drives" },
+    { path: "/officer/applications", role: "officer", name: "officer applications" },
+    { path: "/officer/reports", role: "officer", name: "officer reports" },
+    { path: "/officer/reconciliation", role: "officer", name: "officer reconciliation" },
+    { path: "/officer/usage", role: "officer", name: "officer usage" },
+  ];
+}
+
+/** Opens each page (switching role when it changes; the world ends with the visitor acting as a student) and runs `check` on it; returns the problems found. */
+async function visitAll(page: Page, targets: Target[], check: (t: Target) => Promise<string[]>): Promise<string[]> {
+  const problems: string[] = [];
+  let acting: Role | null = "student";
+  for (const t of targets) {
+    if (t.role && t.role !== acting) {
+      await switchTo(page, t.role);
+      acting = t.role;
+    }
+    await page.goto(t.path);
+    await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
+    // Pages show a "Loading…" or "Checking…" line until their data arrives.
+    await expect(page.getByText(/^(Loading…|Checking…)$/)).toHaveCount(0);
+    problems.push(...(await check(t)).map((p) => `${t.name} (${t.path}): ${p}`));
+  }
+  return problems;
+}
+
+async function axeProblems(page: Page): Promise<string[]> {
+  const result = await new AxeBuilder({ page })
+    .withTags(["wcag2a", "wcag2aa", "wcag21a", "wcag21aa", "wcag22aa"])
+    .analyze();
+  return result.violations.map((v) => {
+    const where = v.nodes
+      .slice(0, 3)
+      .map((n) => n.target.join(" "))
+      .join(" | ");
+    return `${v.id} [${v.impact}] ${v.nodes.length} place(s): ${where}`;
+  });
+}
+
+async function overflowProblems(page: Page): Promise<string[]> {
+  const o = await page.evaluate(() => ({
+    scroll: document.documentElement.scrollWidth,
+    client: document.documentElement.clientWidth,
+  }));
+  return o.scroll > o.client ? [`scrolls sideways: content ${o.scroll}px wide in a ${o.client}px window`] : [];
+}
+
+/**
+ * WCAG 1.4.11: the edge of a text box, list or outlined button must stand out from the page behind it
+ * by at least 3:1. Axe doesn't measure this. Colours are read through a canvas so any CSS colour format works.
+ */
+async function borderContrastProblems(page: Page): Promise<string[]> {
+  return page.evaluate(() => {
+    const ctx = document.createElement("canvas").getContext("2d", { willReadFrequently: true })!;
+    const rgb = (css: string): number[] => {
+      ctx.clearRect(0, 0, 1, 1);
+      ctx.fillStyle = "#000";
+      ctx.fillStyle = css;
+      ctx.fillRect(0, 0, 1, 1);
+      return [...ctx.getImageData(0, 0, 1, 1).data.slice(0, 3)];
+    };
+    const lum = (c: number[]) => {
+      const [r, g, b] = c.map((v) => {
+        const s = v / 255;
+        return s <= 0.03928 ? s / 12.92 : ((s + 0.055) / 1.055) ** 2.4;
+      });
+      return 0.2126 * r! + 0.7152 * g! + 0.0722 * b!;
+    };
+    const ratio = (a: number[], b: number[]) => {
+      const [hi, lo] = [lum(a), lum(b)].sort((x, y) => y - x);
+      return (hi! + 0.05) / (lo! + 0.05);
+    };
+    const pageColour = rgb(getComputedStyle(document.body).backgroundColor);
+    const found: string[] = [];
+    const controls = document.querySelectorAll<HTMLElement>(
+      "input:not([type=hidden]):not([type=checkbox]), select, textarea, a[href], button",
+    );
+    for (const el of controls) {
+      const s = getComputedStyle(el);
+      if (s.borderTopStyle === "none" || Number.parseFloat(s.borderTopWidth) === 0) continue;
+      if (el.getBoundingClientRect().height === 0) continue;
+      // A transparent edge is no edge; the canvas would read it as black and so pass it for the wrong reason.
+      if (/rgba(.*,s*0)$|^transparent$/.test(s.borderTopColor)) continue;
+      const against = ratio(rgb(s.borderTopColor), pageColour);
+      if (against < 3) {
+        const name = (el.getAttribute("aria-label") ?? el.textContent ?? el.getAttribute("name") ?? "").trim();
+        found.push(`${el.tagName.toLowerCase()} "${name.slice(0, 30)}" has an edge of only ${against.toFixed(1)}:1`);
+      }
+    }
+    return found;
+  });
+}
+
+test("every page passes the accessibility rules in light and dark, has its own title and fits the width", async ({
+  page,
+}) => {
+  test.setTimeout(180_000);
+  const problems: string[] = [];
+
+  // The home page, before a visitor starts the demo.
+  await page.goto("/");
+  await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
+  for (const scheme of ["light", "dark"] as const) {
+    await page.emulateMedia({ colorScheme: scheme });
+    problems.push(...(await axeProblems(page)).map((p) => `home (/) in ${scheme}: ${p}`));
+  }
+  problems.push(...(await overflowProblems(page)).map((p) => `home (/): ${p}`));
+  await page.emulateMedia({ colorScheme: "light" });
+
+  const targets = await buildWorld(page);
+  const titles = new Map<string, string>();
+  problems.push(
+    ...(await visitAll(page, targets, async (t) => {
+      const found: string[] = [];
+      const title = await page.title();
+      if (title === SITE || !title.endsWith(` | ${SITE}`)) found.push(`title is "${title}", not "<page> | ${SITE}"`);
+      // Each page has a title of its own, so a screen reader user can tell the open tabs apart.
+      // The unknown-job page streams, so Next has sent the job page's title before it finds the job missing.
+      const same = t.keepsPageTitle ? undefined : titles.get(title);
+      if (same) found.push(`title "${title}" is also the title of ${same}`);
+      titles.set(title, t.name);
+      found.push(...(await overflowProblems(page)));
+      for (const scheme of ["light", "dark"] as const) {
+        await page.emulateMedia({ colorScheme: scheme });
+        found.push(...(await axeProblems(page)).map((p) => `in ${scheme}: ${p}`));
+        found.push(...(await borderContrastProblems(page)).map((p) => `in ${scheme}: ${p}`));
+      }
+      await page.emulateMedia({ colorScheme: "light" });
+      return found;
+    })),
+  );
+
+  expect(problems).toEqual([]);
+});
+
+test("an unknown job shows a friendly 404 page, not Next's default", async ({ page }) => {
+  await startDemo(page);
+  await createOfficer(page);
+  await createRecruiter(page);
+  // The job page streams its content, so Next has already sent the status when it finds the job missing;
+  // what the visitor sees is the friendly page.
+  await page.goto("/recruiter/jobs/00000000-0000-4000-8000-000000000000");
+  await expect(page.getByRole("heading", { level: 1, name: "Page not found" })).toBeVisible();
+  await expect(page.getByRole("link", { name: "Go to the home page" })).toBeVisible();
+});
+
+test("a keyboard user sees where focus is", async ({ page }) => {
+  await page.goto("/");
+  await page.keyboard.press("Tab");
+  // The first stop is one of the page's own controls, and its focus ring is drawn.
+  const ring = await page.evaluate(() => {
+    const el = document.activeElement as HTMLElement;
+    const s = getComputedStyle(el);
+    return { tag: el.tagName, style: s.outlineStyle, width: Number.parseFloat(s.outlineWidth) };
+  });
+  expect(["A", "BUTTON"]).toContain(ring.tag);
+  expect(ring.style).not.toBe("none");
+  expect(ring.width).toBeGreaterThanOrEqual(2);
+});
+
+test.describe("on a phone", () => {
+  test.beforeEach(({ isMobile }) => {
+    test.skip(!isMobile, "phone only: the 360px width and the tap-target size");
+  });
+
+  test("no page scrolls sideways at 360px wide", async ({ page }) => {
+    test.setTimeout(180_000);
+    const targets = await buildWorld(page);
+    await page.setViewportSize({ width: 360, height: 740 });
+    const problems = await visitAll(page, targets, () => overflowProblems(page));
+    expect(problems).toEqual([]);
+  });
+
+  test("a link set in a sentence stays in the line of text", async ({ page }) => {
+    // The empty states: a student with no profile yet and no applications.
+    await startDemo(page);
+    await createOfficer(page);
+    await createStudent(page);
+    for (const [path, name] of [
+      ["/student/applications", "Find drives"],
+      ["/student/drives", "Go to your profile"],
+    ] as const) {
+      await page.goto(path);
+      const link = page.getByRole("main").getByRole("link", { name, exact: true });
+      await expect(link).toBeVisible();
+      // A link in a sentence may wrap onto the next line with the text, so each line of it is measured
+      // on its own (a font that is a little wider, as on Linux, wraps "Find drives" at 412px).
+      const look = await link.evaluate((el) => ({
+        display: getComputedStyle(el).display,
+        lineHeights: [...el.getClientRects()].map((r) => r.height),
+      }));
+      expect(look.display, `${name} on ${path}`).toBe("inline");
+      // Each line is one line of text, not a 44px box in the middle of the sentence.
+      expect(look.lineHeights.length, `${name} on ${path}`).toBeGreaterThan(0);
+      for (const h of look.lineHeights) expect(h, `${name} on ${path}`).toBeLessThan(30);
+    }
+  });
+
+  test("every link, button, field and tick box is at least 44px tall", async ({ page }) => {
+    test.setTimeout(180_000);
+    const targets = await buildWorld(page);
+    const problems = await visitAll(page, targets, async () =>
+      page.evaluate(() => {
+        const MIN = 44;
+        const found: string[] = [];
+        const controls = document.querySelectorAll<HTMLElement>(
+          "a[href], button, select, textarea, input:not([type=hidden])",
+        );
+        for (const el of controls) {
+          // A tick box is clicked through its label, so the label's size counts.
+          const box = el instanceof HTMLInputElement && el.type === "checkbox" ? (el.closest("label") ?? el) : el;
+          const r = box.getBoundingClientRect();
+          const style = getComputedStyle(box);
+          if (r.height === 0 || style.visibility === "hidden" || box.closest("[aria-hidden=true]")) continue;
+          // A link set in a line of text is exempt, as in WCAG 2.2.
+          if (el instanceof HTMLAnchorElement && style.display === "inline") continue;
+          if (r.height < MIN - 0.5) {
+            const name = (el.getAttribute("aria-label") ?? el.textContent ?? el.getAttribute("name") ?? "").trim();
+            found.push(`${el.tagName.toLowerCase()} "${name.slice(0, 40)}" is ${Math.round(r.height)}px tall`);
+          }
+        }
+        return found;
+      }),
+    );
+    expect(problems).toEqual([]);
+  });
+});

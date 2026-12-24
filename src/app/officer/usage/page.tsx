@@ -1,3 +1,4 @@
+import type { Metadata } from "next";
 import Link from "next/link";
 import { Suspense } from "react";
 import { AreaHeader } from "@/components/area-header";
@@ -7,11 +8,13 @@ import { getPrisma } from "@/lib/db";
 import { formatDate } from "@/lib/format";
 import { TOP_ROUTES, USAGE_WINDOW_DAYS, usageReport } from "@/lib/usage-report";
 
+export const metadata: Metadata = { title: "Usage" };
+
 export default function OfficerUsagePage() {
   return (
-    <main className="mx-auto flex w-full max-w-3xl flex-1 flex-col gap-6 px-4 py-12 sm:px-8">
+    <main className="mx-auto flex w-full max-w-3xl flex-1 flex-col gap-6 px-4 py-8 sm:px-8 sm:py-12">
       <h1 className="text-2xl font-semibold sm:text-3xl">Usage</h1>
-      <Suspense fallback={<p className="text-zinc-500">Loading…</p>}>
+      <Suspense fallback={<p className="text-zinc-600 dark:text-zinc-400">Loading…</p>}>
         <Usage />
       </Suspense>
     </main>

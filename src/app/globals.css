@@ -3,6 +3,9 @@
 :root {
   --background: #ffffff;
   --foreground: #171717;
+  --focus: #1d4ed8;
+  /* Native controls (date picker, select list, scroll bars) follow the page's light or dark. */
+  color-scheme: light dark;
 }
 
 @theme inline {
@@ -14,6 +17,7 @@
   :root {
     --background: #0a0a0a;
     --foreground: #ededed;
+    --focus: #93c5fd;
   }
 }
 
@@ -21,4 +25,36 @@ body {
   background: var(--background);
   color: var(--foreground);
   font-family: system-ui, sans-serif;
+  /* Names, titles and ids are typed by visitors and may have no space to wrap at. */
+  overflow-wrap: anywhere;
+}
+
+/* One focus ring for keyboard users, in a colour that shows on the page and on the dark buttons. */
+:focus-visible {
+  outline: 2px solid var(--focus);
+  outline-offset: 2px;
+}
+
+/*
+ * Tap targets are at least 44px tall on a phone or any touch screen. These sit in the components layer, so a
+ * Tailwind utility on one element can override them. A link set in a line of text gets the `inline` class
+ * (WCAG 2.2 exempts it); a link on its own line keeps the full height.
+ */
+@layer components {
+  @media (pointer: coarse), (max-width: 40rem) {
+    button,
+    select,
+    textarea,
+    input:not([type="checkbox"], [type="hidden"]) {
+      min-height: 2.75rem;
+    }
+    a[href] {
+      display: inline-flex;
+      align-items: center;
+      min-height: 2.75rem;
+    }
+    label:has(> input[type="checkbox"]) {
+      min-height: 2.75rem;
+    }
+  }
 }

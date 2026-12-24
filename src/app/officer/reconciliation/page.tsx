@@ -1,3 +1,4 @@
+import type { Metadata } from "next";
 import Link from "next/link";
 import { Suspense } from "react";
 import { AreaHeader } from "@/components/area-header";
@@ -6,11 +7,13 @@ import { getPrisma } from "@/lib/db";
 import { worldReconciliation } from "@/lib/reconciliation";
 import { CHECK_RECORD, CHECK_TITLES } from "@/lib/reconciliation-sql";
 
+export const metadata: Metadata = { title: "Reconciliation" };
+
 export default function OfficerReconciliationPage() {
   return (
-    <main className="mx-auto flex w-full max-w-3xl flex-1 flex-col gap-6 px-4 py-12 sm:px-8">
+    <main className="mx-auto flex w-full max-w-3xl flex-1 flex-col gap-6 px-4 py-8 sm:px-8 sm:py-12">
       <h1 className="text-2xl font-semibold sm:text-3xl">Reconciliation</h1>
-      <Suspense fallback={<p className="text-zinc-500">Checking…</p>}>
+      <Suspense fallback={<p className="text-zinc-600 dark:text-zinc-400">Checking…</p>}>
         <Reconciliation />
       </Suspense>
     </main>

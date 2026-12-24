@@ -1,7 +1,8 @@
 /** Labelled form inputs. Limits mirror src/lib/validation.ts; the server checks again. */
 
-const INPUT =
-  "w-full rounded border border-zinc-400 bg-white px-3 py-2 text-base dark:border-zinc-600 dark:bg-zinc-900";
+/** The look of every text box and list; the filter forms on two pages use it too. */
+export const INPUT =
+  "w-full rounded border border-zinc-500 bg-white px-3 py-2 text-base dark:border-zinc-400 dark:bg-zinc-900";
 
 export function TextField({
   name,
@@ -22,7 +23,7 @@ export function TextField({
     <label className="flex flex-col gap-1">
       <span className="font-medium">
         {label}
-        {!required && <span className="font-normal text-zinc-500"> (optional)</span>}
+        {!required && <span className="font-normal text-zinc-600 dark:text-zinc-400"> (optional)</span>}
       </span>
       <input name={name} defaultValue={defaultValue} maxLength={maxLength} required={required} className={INPUT} />
       {hint && <span className="text-sm text-zinc-600 dark:text-zinc-400">{hint}</span>}
@@ -105,7 +106,7 @@ export function NumberField({
     <label className="flex flex-col gap-1">
       <span className="font-medium">
         {label}
-        {!required && <span className="font-normal text-zinc-500"> (optional)</span>}
+        {!required && <span className="font-normal text-zinc-600 dark:text-zinc-400"> (optional)</span>}
       </span>
       <input
         type="number"

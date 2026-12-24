@@ -1,3 +1,4 @@
+import type { Metadata } from "next";
 import Link from "next/link";
 import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
@@ -15,9 +16,11 @@ import { listPersonas, listWorldColleges, ROLE_LABEL, ROLE_ORDER, type Persona }
 const TITLE: Record<Role, string> = { OFFICER: "Placement officer", RECRUITER: "Recruiter", STUDENT: "Student" };
 const NAME_LABELS = { fullName: "Your display name" };
 
+export const metadata: Metadata = { title: "Your roles" };
+
 export default function OnboardingPage() {
   return (
-    <main className="mx-auto flex w-full max-w-3xl flex-1 flex-col gap-6 px-4 py-12 sm:px-8">
+    <main className="mx-auto flex w-full max-w-3xl flex-1 flex-col gap-6 px-4 py-8 sm:px-8 sm:py-12">
       <div className="flex flex-col gap-2">
         <h1 className="text-2xl font-semibold sm:text-3xl">Your demo roles</h1>
         <p className="text-zinc-700 dark:text-zinc-300">
@@ -25,7 +28,7 @@ export default function OnboardingPage() {
           create stays in your own private demo; other visitors never see it.
         </p>
       </div>
-      <Suspense fallback={<p className="text-zinc-500">Loading…</p>}>
+      <Suspense fallback={<p className="text-zinc-600 dark:text-zinc-400">Loading…</p>}>
         <Roles />
       </Suspense>
     </main>
@@ -86,7 +89,7 @@ function ExistingRole({ persona, active }: { persona: Persona; active: boolean }
           <input type="hidden" name="role" value={persona.role} />
           <button
             type="submit"
-            className="rounded border border-zinc-400 px-4 py-2 hover:bg-zinc-100 dark:hover:bg-zinc-800"
+            className="rounded border border-zinc-500 px-4 py-2 dark:border-zinc-400 hover:bg-zinc-100 dark:hover:bg-zinc-800"
           >
             Act as {ROLE_LABEL[persona.role]}
           </button>

@@ -3,8 +3,11 @@ import { Suspense } from "react";
 import "./globals.css";
 import { UsageBeacon } from "./usage-beacon";
 
+const SITE = "Campus Placement Portal";
+
 export const metadata: Metadata = {
-  title: "Campus Placement Portal",
+  // A page that sets its own title becomes "Reports | Campus Placement Portal".
+  title: { default: SITE, template: `%s | ${SITE}` },
   description: "Portfolio demo of a campus placement portal. No real users.",
 };
 
