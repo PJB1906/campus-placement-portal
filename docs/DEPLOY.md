@@ -1,10 +1,17 @@
 # Deploying
 
-The app runs on Vercel and the database and sign-in on Supabase, both on their free plans and both in Mumbai, so each request stays close to its data. Only `main` is deployed (`vercel.json`). Other branches are never put online, so unreviewed code can't reach the live database.
+The app runs on Vercel, and the database and sign-in on Supabase, both on their free plans. The pages and their database queries run in Mumbai, next to the database. Only the proxy (`src/proxy.ts`), which looks at each request first and never touches the database, may run somewhere else.
+
+Only `main` is deployed (`vercel.json`). Some settings outside the code belong to that:
+
+- In Vercel, leave Git Fork Protection on, and set the variables below for **Production** only. Then even a preview that was built by mistake couldn't reach the live database.
+- In GitHub, turn on branch protection for `main` once the repo is public. A private repo on the free plan can't have it, and until then a direct push to `main` would go live without waiting for the checks.
+
+Anonymous sign-ins stay off in Supabase until "Try the demo" asks for a CAPTCHA and a daily job deletes old demos (D15). Until both exist, the public pages can be online, but nobody can start a demo.
 
 ## Settings on the host
 
-Set these in the Vercel project, for **Production** only.
+Set these in the Vercel project, for Production only.
 
 | Name                                   | What it is                                                                                                               | Secret? |
 | -------------------------------------- | ------------------------------------------------------------------------------------------------------------------------ | ------- |
@@ -17,13 +24,14 @@ The other names in `.env.example` are for a developer's computer: `DIRECT_URL`, 
 
 ## Releasing a change
 
-1. If the change needs a migration, apply it first: `npm run migrate:safe -- <name> --target dev` shows what it would do, and the same command with `--apply` does it. (`dev` is the name of the Supabase project in the scripts. It is the live one.)
-2. Merge the pull request once every check is green. Vercel then builds and publishes `main`.
-3. Check the site from outside, reading only: `npm run check:live -- https://<address>`.
+1. Wait until every check on the pull request is green.
+2. If it brings a migration, apply it now, before merging. `npm run migrate:safe -- <name> --target dev` shows what it would do, and adding `--apply` does it. (`dev` is the scripts' name for the Supabase project. It is the live one.) From then on, the migration's files must not change. One that removes or rewrites something is different: its pull request needs the `destructive-approved` label, and it is applied after the merge, with `--allow-destructive` as well.
+3. Merge. Vercel then builds and publishes `main`.
+4. Check the site from outside, reading only: `npm run check:live -- https://<address>`.
 
 ## Going back
 
-- **A bad release:** in Vercel, open Deployments, choose the last good one and pick "Instant Rollback". Then fix `main`.
+- **A bad release:** use Instant Rollback in Vercel. The free plan can go back only one release; for anything older, revert the change on `main` instead. After a rollback, Vercel stops publishing `main` by itself. So once `main` is fixed, open its newest deployment and choose "Promote to Production". From then on, merges are published again.
 - **A bad migration:** each has a tested `rollback.sql`. Running it on the live database is a decision for the owner, because data may already depend on the change.
 - **Trouble with the demo only:** turn off anonymous sign-ins in Supabase (Authentication, Sign In / Providers). The public pages stay up.
 
