@@ -1,9 +1,17 @@
 import type { NextConfig } from "next";
 
-/** Sent with every response. scripts/lib/live-checks.ts holds the copy that the tests and the live check expect. */
+/**
+ * Sent with every page, file, redirect and other answer of the app. (Next's own redirects that only tidy up an
+ * address, such as /benchmarks/ to /benchmarks, go out without them. They show nothing.)
+ * scripts/lib/live-checks.ts holds the copy that the tests and the live check expect.
+ */
 const SECURITY_HEADERS = [
-  // No other site may show this one inside its own page. The second header is for older browsers.
-  { key: "Content-Security-Policy", value: "frame-ancestors 'none'" },
+  // No other site may show this one inside its own page (X-Frame-Options says so to older browsers). Forms may
+  // only be sent to this site, relative links can't be pointed elsewhere, and plug-ins are off.
+  {
+    key: "Content-Security-Policy",
+    value: "frame-ancestors 'none'; form-action 'self'; base-uri 'self'; object-src 'none'",
+  },
   { key: "X-Frame-Options", value: "DENY" },
   // The browser must use the content type we send, not guess one.
   { key: "X-Content-Type-Options", value: "nosniff" },

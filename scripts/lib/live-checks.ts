@@ -3,9 +3,9 @@
  * nothing signs in, and no page view is counted (that takes a browser running the page's script).
  */
 
-/** What every response must carry. A copy on purpose: next.config.ts sets the real ones. */
+/** What each answer must carry. A copy on purpose: next.config.ts sets the real ones. */
 export const SECURITY_HEADERS: Record<string, string> = {
-  "content-security-policy": "frame-ancestors 'none'",
+  "content-security-policy": "frame-ancestors 'none'; form-action 'self'; base-uri 'self'; object-src 'none'",
   "x-frame-options": "DENY",
   "x-content-type-options": "nosniff",
   "referrer-policy": "strict-origin-when-cross-origin",
@@ -38,56 +38,76 @@ export function countFigures(html: string): number {
   return [...text.matchAll(row)].flatMap((m) => m.slice(1)).filter((value) => value !== "not published").length;
 }
 
-/** Runs every check at once. `figures` is how many benchmark figures the live database holds. */
-export async function checkLive(site: string, figures: number, get: typeof fetch = fetch): Promise<CheckResult[]> {
-  async function check(
-    name: string,
-    url: string,
-    judge: (response: Response) => string | null | Promise<string | null>,
-  ): Promise<CheckResult> {
-    try {
-      const response = await get(url, { redirect: "manual", signal: AbortSignal.timeout(20_000) });
-      return { name, problem: await judge(response) };
-    } catch (err) {
-      return { name, problem: `no answer (${err instanceof Error ? err.name : "unknown error"})` };
-    }
-  }
+type Answer = { status: number; headers: Headers; body: string };
 
-  /** The page answers with this status and shows this text. */
-  const shows = (status: number, text: string) => async (response: Response) => {
-    if (response.status !== status) return `answered ${response.status}, not ${status}`;
-    return (await response.text()).includes(text) ? null : `doesn't show "${text}"`;
+/** Asks for one address, without following a redirect. When no answer comes, says why instead. */
+async function ask(url: string, get: typeof fetch): Promise<Answer | string> {
+  try {
+    const response = await get(url, { redirect: "manual", signal: AbortSignal.timeout(20_000) });
+    return { status: response.status, headers: response.headers, body: await response.text() };
+  } catch (err) {
+    return `no answer (${err instanceof Error ? err.name : "unknown error"})`;
+  }
+}
+
+/** The page answers with this status and shows this text. */
+const shows =
+  (status: number, text: string) =>
+  (answer: Answer): string | null => {
+    if (answer.status !== status) return `answered ${answer.status}, not ${status}`;
+    return answer.body.includes(text) ? null : `doesn't show "${text}"`;
   };
 
-  const checks = [
-    check("home page", `${site}/`, shows(200, "Campus Placement Portal")),
-    check("security headers", `${site}/`, (response) => {
-      const wrong = Object.entries(SECURITY_HEADERS).filter(([name, value]) => response.headers.get(name) !== value);
-      return wrong.length === 0 ? null : `missing or different: ${wrong.map(([name]) => name).join(", ")}`;
-    }),
-    check("benchmark figures", `${site}/benchmarks`, async (response) => {
-      if (response.status !== 200) return `answered ${response.status}, not 200`;
-      const shown = countFigures(await response.text());
+/** Asks for each page once, then runs every check. `figures` is how many benchmark figures the live database holds. */
+export async function checkLive(site: string, figures: number, get: typeof fetch = fetch): Promise<CheckResult[]> {
+  const paths = ["/", "/benchmarks", "/no-such-page", ...CLOSED_PAGES];
+  const overHttp = site.startsWith("https:") ? ask(`${site.replace("https:", "http:")}/`, get) : null;
+  const answers = new Map(await Promise.all(paths.map(async (path) => [path, await ask(site + path, get)] as const)));
+
+  const check = (name: string, answer: Answer | string, judge: (answer: Answer) => string | null): CheckResult => ({
+    name,
+    problem: typeof answer === "string" ? answer : judge(answer),
+  });
+  /** The redirect leads to this site's home page: the same site, not only the same path. */
+  const leadsHome = ({ headers }: Answer): boolean => {
+    const target = headers.get("location") ?? "";
+    return target !== "" && URL.canParse(target, site) && new URL(target, site).href === `${site}/`;
+  };
+
+  const results = [
+    check("home page", answers.get("/")!, shows(200, "Campus Placement Portal")),
+    check("benchmark figures", answers.get("/benchmarks")!, ({ status, body }) => {
+      if (status !== 200) return `answered ${status}, not 200`;
+      const shown = countFigures(body);
       return shown === figures ? null : `shows ${shown} figures, not ${figures}`;
     }),
-    ...CLOSED_PAGES.map((page) =>
-      check(`${page} is closed`, `${site}${page}`, (response) => {
-        const target = response.headers.get("location");
-        if (response.status !== 307 || !target) return `answered ${response.status} instead of sending visitors home`;
-        const { pathname } = new URL(target, site);
-        return pathname === "/" ? null : `sends visitors to ${pathname}, not to the home page`;
+    check("unknown page", answers.get("/no-such-page")!, shows(404, "Page not found")),
+    ...CLOSED_PAGES.map((path) =>
+      check(`${path} is closed`, answers.get(path)!, (answer) => {
+        if (answer.status !== 307) return `answered ${answer.status} instead of sending visitors home`;
+        return leadsHome(answer) ? null : "sends visitors somewhere other than this site's home page";
       }),
     ),
-    check("unknown page", `${site}/no-such-page`, shows(404, "Page not found")),
   ];
-  if (site.startsWith("https:")) {
-    checks.push(
-      check("plain http", `${site.replace("https:", "http:")}/`, (response) => {
-        const target = response.headers.get("location") ?? "";
-        const sentOn = [301, 308].includes(response.status) && target.startsWith("https://");
-        return sentOn ? null : `answered ${response.status} instead of moving to https`;
-      }),
+
+  const wrongHeaders = [...answers].flatMap(([path, answer]) =>
+    typeof answer === "string"
+      ? [] // its own check above says that it didn't answer
+      : Object.entries(SECURITY_HEADERS)
+          .filter(([name, value]) => answer.headers.get(name) !== value)
+          .map(([name]) => `${name} on ${path}`),
+  );
+  results.push({
+    name: "security headers",
+    problem: wrongHeaders.length === 0 ? null : `missing or different: ${wrongHeaders.join(", ")}`,
+  });
+
+  if (overHttp) {
+    results.push(
+      check("plain http", await overHttp, (answer) =>
+        [301, 308].includes(answer.status) && leadsHome(answer) ? null : "doesn't move visitors to the https address",
+      ),
     );
   }
-  return Promise.all(checks);
+  return results;
 }
