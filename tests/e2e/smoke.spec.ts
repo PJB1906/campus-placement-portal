@@ -15,12 +15,15 @@ test("the check of the live site finds nothing wrong with this build", async ({ 
 
 test("pages, redirects, files and other answers carry the security headers", async ({ request }) => {
   const asIs = { maxRedirects: 0 };
+  const script = /\/_next\/static\/[^"]+\.js/.exec(await (await request.get("/")).text())?.[0];
+  expect(script, "the home page loads a script").toBeDefined();
   const answers = [
     ["a page", 200, await request.get("/", asIs)],
     ["a page with data", 200, await request.get("/benchmarks", asIs)],
     ["a page that doesn't exist", 404, await request.get("/does-not-exist", asIs)],
     ["a redirect away from a closed page", 307, await request.get("/officer", asIs)],
-    ["a file", 200, await request.get("/favicon.ico", asIs)],
+    ["the site's icon", 200, await request.get("/favicon.ico", asIs)],
+    ["a script file", 200, await request.get(script!, asIs)],
     // Refused as a page view, because it says no site it comes from; the answer is the same either way.
     ["an answer without a page", 204, await request.post("/usage/page-view", { data: {} })],
   ] as const;

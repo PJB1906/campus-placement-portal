@@ -1,5 +1,5 @@
 /**
- * Checks of the live site from outside, used by `npm run check:live`. They only read: each asks for one page,
+ * Checks of the live site from outside, used by `npm run check:live`. They only read: each page is asked for once,
  * nothing signs in, and no page view is counted (that takes a browser running the page's script).
  */
 
