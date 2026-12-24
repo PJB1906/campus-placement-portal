@@ -232,7 +232,8 @@ main:focus-visible {
   outline: none;
 }
 
-@media (prefers-reduced-motion: reduce) {
+/* On paper nothing moves either: what has yet to arrive would be printed as it is then, see-through. */
+@media print, (prefers-reduced-motion: reduce) {
   *,
   ::before,
   ::after,
@@ -289,17 +290,12 @@ main:focus-visible {
     --place: 3;
   }
 
-  /*
-   * On a long public page, a part arrives when it is scrolled into sight, as far as the browser can do that. On paper
-   * nothing is scrolled, so there everything is simply there.
-   */
-  @media screen {
-    @supports (animation-timeline: view()) {
-      main > .on-sight {
-        animation: arrive linear both;
-        animation-timeline: view();
-        animation-range: entry 0% entry 35%;
-      }
+  /* On a long public page, a part arrives when it is scrolled into sight, as far as the browser can do that. */
+  @supports (animation-timeline: view()) {
+    main > .on-sight {
+      animation: arrive linear both;
+      animation-timeline: view();
+      animation-range: entry 0% entry 35%;
     }
   }
 

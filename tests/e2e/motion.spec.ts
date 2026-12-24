@@ -132,14 +132,16 @@ test("every part of the home page is there once it is scrolled to, and on paper"
   await expect(parts).toHaveCount(6);
   const seen = (i: number) =>
     parts.nth(i).evaluate((el) => `${getComputedStyle(el).opacity} ${getComputedStyle(el).translate}`);
-  expect(await seen(5), "the last part, before the visitor gets there").toMatch(/^0 /);
+  await expect.poll(() => seen(5), "the last part, before the visitor gets there").toMatch(/^0 /);
   for (let i = 0; i < 6; i++) {
     await parts.nth(i).evaluate((el) => el.scrollIntoView({ block: "center" }));
     await expect.poll(() => seen(i), `part ${i + 1}`).toBe("1 0px");
   }
+  // On paper all of it is there at once, also what the visitor can't see on the screen at that moment.
   await page.evaluate(() => window.scrollTo(0, 0));
+  await expect.poll(() => seen(5)).toMatch(/^0 /);
   await page.emulateMedia({ media: "print" });
-  for (let i = 0; i < 6; i++) await expect.poll(() => seen(i), `part ${i + 1} on paper`).toMatch(/^1 /);
+  for (let i = 0; i < 6; i++) expect(await seen(i), `part ${i + 1} on paper`).toBe("1 none");
 });
 
 test("the marker in the menu glides to the page that opens", async ({ page }) => {
