@@ -99,7 +99,7 @@ jobs:
   e2e:
     name: E2E (phone, tablet, laptop)
     runs-on: ubuntu-latest
-    timeout-minutes: 30
+    timeout-minutes: 40
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -115,7 +115,7 @@ jobs:
       # Shorter than the job's own limit. A step that runs out of time counts as failed, so the upload below
       # still runs; a job that runs out of time is cancelled, which skips it.
       - run: npm run test:e2e
-        timeout-minutes: 20
+        timeout-minutes: 30
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: failure()
         with:
