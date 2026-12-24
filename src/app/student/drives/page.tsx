@@ -4,7 +4,7 @@ import { Suspense } from "react";
 import { applyAction } from "@/app/actions/students";
 import { ActionForm } from "@/components/action-form";
 import { AreaHeader } from "@/components/area-header";
-import { INPUT } from "@/components/fields";
+import { INPUT } from "@/components/input-style";
 import { requireActor } from "@/lib/auth/actor";
 import { getPrisma } from "@/lib/db";
 import { listStudentDrives, type DriveFilterValues, type StudentDrives } from "@/lib/demo/students";
