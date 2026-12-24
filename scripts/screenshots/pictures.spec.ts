@@ -32,10 +32,16 @@ async function asWebp(page: Page, png: Buffer): Promise<Buffer> {
 
 test("one placement, from job to report", async ({ page }, info) => {
   test.setTimeout(180_000);
+  /** Waits until the visitor's sign is there, if the page has one, and the message about the last step is gone. */
+  const settled = async () => {
+    if (!page.url().endsWith("/login")) await expect(page.getByRole("button", { name: /^Logged in as/ })).toBeVisible();
+    await expect(message(page)).toHaveCount(0);
+  };
+
   /** Saves a picture, on both widths or only on the one the README uses it for. */
   const save = async (name: string, only?: "laptop" | "phone") => {
     if (info.project.name === "home" || (only && only !== info.project.name)) return;
-    await expect(message(page)).toHaveCount(0);
+    await settled();
     await page.screenshot({ path: `docs/images/${info.project.name}-${name}.png` });
   };
 
@@ -45,7 +51,7 @@ test("one placement, from job to report", async ({ page }, info) => {
    */
   const saveForHome = async (name: string, project: "home" | "phone", from?: Locator) => {
     if (project !== info.project.name) return;
-    await expect(message(page)).toHaveCount(0);
+    await settled();
     await page.mouse.move(0, 0);
     const top = from ? (await from.boundingBox())!.y + (await page.evaluate(() => window.scrollY)) - 24 : 0;
     for (const colorScheme of ["light", "dark"] as const) {
@@ -64,7 +70,8 @@ test("one placement, from job to report", async ({ page }, info) => {
   await page.goto("/login");
   await expect(page.getByRole("link", { name: "Log in as officer" })).toBeVisible();
   await save("login", "laptop");
-  await createOfficer(page);
+  // No real college may stand beside these made-up figures, so its name says that it is an example.
+  await createOfficer(page, "Example College");
   await createStudent(page);
   await fillProfile(page, "8.2");
   await createRecruiter(page);
@@ -74,7 +81,7 @@ test("one placement, from job to report", async ({ page }, info) => {
     ["Graduate Engineer", "7.5"],
   ] as const) {
     await postJob(page, { title, minCgpa });
-    await requestDrive(page);
+    await requestDrive(page, "Example College, Pune");
     await approveAsOfficer(page, title);
   }
 
@@ -119,7 +126,7 @@ test("one placement, from job to report", async ({ page }, info) => {
   // One more job, whose request still waits, so the overview has something of everything.
   await switchTo(page, "recruiter");
   await postJob(page, { title: "Support Engineer" });
-  await requestDrive(page);
+  await requestDrive(page, "Example College, Pune");
   await switchTo(page, "officer");
   await expect(page.getByTestId("next-step")).toHaveText("1 request is waiting for your answer.");
   // Tall enough for the whole chart of applications.
