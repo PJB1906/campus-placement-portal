@@ -201,7 +201,7 @@ export default function Home() {
         <div className="flex max-w-prose min-w-0 flex-col gap-1">
           <h2 className="text-2xl tracking-tight">Try it with made-up names</h2>
           <p>
-            Your first login starts a private demo in this browser. It is deleted 30 days later, and you can end it any
+            Your first login starts a private demo in this browser. It is deleted after 30 days, and you can end it any
             time before.
           </p>
         </div>
