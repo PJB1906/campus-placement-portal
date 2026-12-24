@@ -30,12 +30,12 @@ test.afterAll(async () => {
   await server?.stop();
 });
 
-/** Opens the home page, with the stand-in or with Cloudflare out of reach. */
-async function openHome(page: Page, cloudflare: "stand-in" | "out of reach" = "stand-in") {
+/** Opens the home page with the stand-in, with Cloudflare out of reach, or with a filter's empty script in its place. */
+async function openHome(page: Page, cloudflare: "stand-in" | "out of reach" | "replaced" = "stand-in") {
   await page.route("https://challenges.cloudflare.com/**", (route) =>
-    cloudflare === "stand-in"
-      ? route.fulfill({ contentType: "text/javascript", body: STAND_IN })
-      : route.abort("connectionrefused"),
+    cloudflare === "out of reach"
+      ? route.abort("connectionrefused")
+      : route.fulfill({ contentType: "text/javascript", body: cloudflare === "stand-in" ? STAND_IN : "" }),
   );
   await page.goto(server.url);
 }
@@ -88,19 +88,21 @@ test("a visitor is told when the check fails, and can go on once it passes", asy
   await expect(button(page)).toBeEnabled();
 });
 
-test("a visitor is told when the check can't load", async ({ page }) => {
-  await openHome(page, "out of reach");
-  await expect(page.getByRole("main").getByRole("alert")).toContainText("The check of your browser didn't work");
-  await expect(button(page)).toBeDisabled();
-});
+for (const cloudflare of ["out of reach", "replaced"] as const) {
+  test(`a visitor is told when the check can't load: Cloudflare's script is ${cloudflare}`, async ({ page }) => {
+    await openHome(page, cloudflare);
+    await expect(page.getByRole("main").getByRole("alert")).toContainText("The check of your browser didn't work");
+    await expect(button(page)).toBeDisabled();
+  });
+}
 
 test("a form sent without the check is refused, and each try after that gets a new check", async ({
   page,
   context,
 }) => {
   await openHome(page);
-  // Twice, because the second refusal leads to the address the visitor is already on, so nothing on the page is
-  // rebuilt by itself. A token works once: a try that was refused must not leave an old check behind.
+  // A used token is no good for another try, so a refused one must not leave its check behind. Next rebuilds this
+  // part of the page after each refusal. Twice, because the second refusal leads to the address already open.
   for (const time of ["the first time", "the second time"]) {
     await page.waitForFunction(() => (window as WithCheck).check !== undefined);
     const shownBefore = await page.evaluate(() => (window as WithCheck).checksShown!);
@@ -134,6 +136,18 @@ test("coming back to the home page asks for a new check", async ({ page }) => {
   await answer(page, "passes");
   await button(page).click();
   await expect(page).toHaveURL(/\/onboarding$/);
+});
+
+test("coming back after a failed check starts afresh, without the old message", async ({ page }) => {
+  await openHome(page);
+  await answer(page, "fails");
+  await expect(page.getByRole("main").getByRole("alert")).toBeVisible();
+  await page.getByRole("link", { name: /^Benchmarks/ }).click();
+  await expect(page).toHaveURL(/\/benchmarks$/);
+  await page.getByRole("link", { name: "Back to the home page" }).click();
+  await page.waitForFunction(() => (window as WithCheck).checksShown === 2);
+  await expect(page.getByRole("main").getByRole("alert")).toHaveCount(0);
+  await expect(page.getByRole("status")).toHaveText("Checking your browser. This usually takes a moment.");
 });
 
 test("the home page passes the accessibility rules with the check on it", async ({ page }) => {

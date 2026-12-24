@@ -94,6 +94,8 @@ describe("when Supabase says no", () => {
   it.each([
     ["over_request_rate_limit", 429, "/?error=busy"],
     ["anonymous_provider_disabled", 422, "/?error=signin"],
+    // Supabase wants a check that this copy of the app never showed, so "try the check again" would be no help.
+    ["captcha_failed", 400, "/?error=signin"],
     [undefined, undefined, "/?error=signin"],
   ])("answers %s with the message that fits", async (code, status, target) => {
     vi.stubEnv("TURNSTILE_SITE_KEY", "");
