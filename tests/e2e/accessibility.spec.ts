@@ -63,9 +63,11 @@ async function buildWorld(page: Page): Promise<Target[]> {
     { path: "/account", role: null, name: "account" },
     { path: "/benchmarks", role: null, name: "benchmarks" },
     { path: "/student", role: "student", name: "student home" },
+    { path: "/student/settings", role: "student", name: "student settings" },
     { path: "/student/drives", role: "student", name: "student drives" },
     { path: "/student/applications", role: "student", name: "student applications" },
     { path: "/recruiter", role: "recruiter", name: "recruiter home" },
+    { path: "/recruiter/settings", role: "recruiter", name: "recruiter settings" },
     { path: "/recruiter/jobs/new", role: "recruiter", name: "new job" },
     { path: jobPath, role: "recruiter", name: "job page" },
     // The same page for another job, so it has the same title.
@@ -77,6 +79,7 @@ async function buildWorld(page: Page): Promise<Target[]> {
       keepsPageTitle: true,
     },
     { path: "/officer", role: "officer", name: "officer home" },
+    { path: "/officer/settings", role: "officer", name: "officer settings" },
     { path: "/officer/drives", role: "officer", name: "officer drives" },
     { path: "/officer/applications", role: "officer", name: "officer applications" },
     { path: "/officer/reports", role: "officer", name: "officer reports" },
@@ -307,13 +310,12 @@ test("in a low window the menu beside the page scrolls, and nothing in it is squ
   await createOfficer(page);
   // What is left of a small laptop's screen once the browser has taken its share and the visitor has zoomed in.
   await page.setViewportSize({ width: 1366, height: 480 });
-  const header = page.getByRole("banner");
-  const box = async (name: string) => (await header.getByRole("link", { name }).boundingBox())!;
+  const box = async (name: string) => (await page.getByRole("link", { name }).boundingBox())!;
   const brand = await box("Campus Placement Portal");
   expect(brand.y).toBeGreaterThanOrEqual(0);
   expect(brand.y + brand.height, "the app's name ends above the menu").toBeLessThanOrEqual((await box("Overview")).y);
-  await header.getByRole("button", { name: "Log out" }).click();
-  await expect(page).toHaveURL(/\/login$/);
+  await page.getByRole("link", { name: "Usage" }).click();
+  await expect(page).toHaveURL(/\/officer\/usage$/);
 });
 
 test.describe("on a phone", () => {

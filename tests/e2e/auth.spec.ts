@@ -2,7 +2,7 @@
 // project). The first login to any role opens it; /account shows it and ends it. The role logins themselves are
 // in roles.spec.ts.
 import { expect, test, type Page } from "@playwright/test";
-import { at, createOfficer, openLogin } from "./demo-steps";
+import { at, createOfficer, openLogin, profileMenu } from "./demo-steps";
 
 const sessionCookies = async (page: Page) =>
   (await page.context().cookies()).filter((c) => /^sb-.+-auth-token/.test(c.name));
@@ -52,7 +52,7 @@ test("a visitor can start a private demo with their first login, and end it for 
 
 test("a demo started after another one ended shows only its own records", async ({ page }) => {
   await createOfficer(page, "Sunrise College", "First Officer");
-  await page.getByRole("link", { name: "Account" }).click();
+  await (await profileMenu(page)).getByRole("link", { name: "Account" }).click();
   await expect(page).toHaveURL(at("/account"));
   await endDemo(page);
 
@@ -68,6 +68,7 @@ test("a demo started after another one ended shows only its own records", async 
   await page.getByLabel("City").fill("Nagpur");
   await page.getByRole("button", { name: "Log in as officer" }).click();
   await expect(page).toHaveURL(at("/officer"));
+  await (await profileMenu(page)).getByRole("link", { name: "Profile and settings" }).click();
   const college = page.getByRole("region", { name: "Your college" });
   await expect(college.getByLabel("College name")).toHaveValue("Moonlight College");
   await expect(page.getByText("First Officer")).toHaveCount(0);
