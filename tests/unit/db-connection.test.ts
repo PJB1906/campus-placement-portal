@@ -1,4 +1,7 @@
-import { describe, expect, it } from "vitest";
+import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { describeError, isLocalUrl, sslFor } from "../../scripts/lib/db-connection";
 import { parseVerifyQueries } from "../../scripts/lib/migrations";
 import { createThrowawayDatabase } from "../../scripts/lib/throwaway-db";
@@ -98,6 +101,49 @@ describe("parseVerifyQueries safety", () => {
 });
 
 describe("sslFor", () => {
+  const REMOTE = "postgresql://u@db.remote.example.test:5432/db";
+  const CERT = "-----BEGIN CERTIFICATE-----\nbWFkZSB1cA==\n-----END CERTIFICATE-----\n";
+
+  // Whatever this computer has set must not reach these tests.
+  beforeEach(() => {
+    vi.stubEnv("DB_CA_CERT", "");
+    vi.stubEnv("DB_CA_CERT_PATH", "");
+  });
+  afterEach(() => vi.unstubAllEnvs());
+
+  it("takes the certificate as text, for a host that has no files", () => {
+    vi.stubEnv("DB_CA_CERT", CERT);
+    expect(sslFor(REMOTE)).toEqual({ rejectUnauthorized: true, ca: CERT });
+  });
+
+  it("takes the certificate from a file", () => {
+    const dir = mkdtempSync(join(tmpdir(), "ca-"));
+    try {
+      const path = join(dir, "ca.crt");
+      writeFileSync(path, CERT);
+      vi.stubEnv("DB_CA_CERT_PATH", path);
+      expect(sslFor(REMOTE)).toEqual({ rejectUnauthorized: true, ca: CERT });
+    } finally {
+      rmSync(dir, { recursive: true });
+    }
+  });
+
+  it("refuses both at once, so it is never unclear which one is used", () => {
+    vi.stubEnv("DB_CA_CERT", CERT);
+    vi.stubEnv("DB_CA_CERT_PATH", "certs/ca.crt");
+    expect(() => sslFor(REMOTE)).toThrow(/not both/);
+  });
+
+  it("refuses text that is not a certificate, without repeating it", () => {
+    vi.stubEnv("DB_CA_CERT", "certs/pasted-by-mistake.crt");
+    expect(() => sslFor(REMOTE)).toThrow(/DB_CA_CERT is not a certificate/);
+    expect(() => sslFor(REMOTE)).not.toThrow(/pasted-by-mistake/);
+  });
+
+  it("still checks certificates when none is given", () => {
+    expect(sslFor(REMOTE)).toEqual({ rejectUnauthorized: true });
+  });
+
   it("uses no TLS for local databases", () => {
     expect(sslFor("postgresql://u@127.0.0.1:5432/db")).toBe(false);
   });
