@@ -7,7 +7,7 @@ import { NeedsJavaScript } from "@/components/needs-javascript";
 import { Loading } from "@/components/loading";
 import { Banner, CARD, PageHeader } from "@/components/page-parts";
 import { ExistingLogin } from "@/components/role-login";
-import { SitePage } from "@/components/site-page";
+import { PublicPage } from "@/components/public-page";
 import type { Role } from "@/generated/prisma/enums";
 import { claimedRole } from "@/lib/auth/actor";
 import { ROLE_LOGIN } from "@/lib/auth/routes";
@@ -21,7 +21,7 @@ export const metadata: Metadata = { title: "Log in" };
 /** Choosing a role to log in to (D25). A visitor who is logged in switches roles here. */
 export default function LoginPage() {
   return (
-    <SitePage>
+    <PublicPage>
       <Banner className="rounded-2xl border border-border">
         <PageHeader title="Log in">
           Choose a role. No email or password is needed: your first login starts a private demo in this browser, and you
@@ -33,7 +33,7 @@ export default function LoginPage() {
       <Suspense fallback={<Loading shape="roles" />}>
         <Roles />
       </Suspense>
-    </SitePage>
+    </PublicPage>
   );
 }
 
@@ -58,7 +58,9 @@ async function Roles() {
           <section
             key={role}
             aria-label={ROLE_TITLE[role]}
-            className={`${CARD} flex flex-col items-start gap-3 p-5 sm:p-6`}
+            // Its one link or button covers the whole card, so a click anywhere on it counts. It must not shrink while it is
+            // pressed, as others do: its cover would shrink to its own size, away from under the pointer.
+            className={`${CARD} relative flex flex-col items-start gap-3 p-5 transition-[translate,box-shadow,border-color] duration-200 hover:-translate-y-1 hover:border-control hover:shadow-lg sm:p-6 [&_:is(a,button)]:scale-none! [&_:is(a,button)]:after:absolute [&_:is(a,button)]:after:inset-0 [&_:is(a,button)]:after:rounded-xl`}
           >
             <div className="flex w-full items-center justify-between gap-3">
               <span className="flex size-12 items-center justify-center rounded-xl bg-primary-soft text-primary-strong">

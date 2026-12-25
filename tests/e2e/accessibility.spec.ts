@@ -31,6 +31,8 @@ const LONG_NAME = `Person${"x".repeat(54)}`;
 /** Of ordinary words, because the test for broken words passes over those that nobody could fit in. */
 const STUDENT_NAME = "Teststudent Longfamilyname";
 const LONG_COMPANY = `Company${"x".repeat(53)}`;
+/** Of long but ordinary words, for the same reason. */
+const JOB_TITLE = "Telecommunications Infrastructure Trainee";
 
 /** What a visitor sees before their demo starts: the home page, and the login pages with their first-login forms. */
 const BEFORE_THE_DEMO = ["/", "/login", "/login/officer", "/login/recruiter", "/login/student"];
@@ -49,6 +51,9 @@ async function buildWorld(page: Page): Promise<Target[]> {
   const jobPath = new URL(page.url()).pathname;
   await requestDrive(page, `${LONG_COLLEGE}, Pune`);
   await approveAsOfficer(page, LONG_TITLE);
+  await postJob(page, { title: JOB_TITLE });
+  await requestDrive(page, `${LONG_COLLEGE}, Pune`);
+  await approveAsOfficer(page, JOB_TITLE);
   // A second drive stays requested, so every role's page says that it waits for the officer.
   await postJob(page, { title: "Waiting Role" });
   await expect(page).toHaveURL(/\/recruiter\/jobs\/[0-9a-f-]{36}$/);
@@ -56,6 +61,7 @@ async function buildWorld(page: Page): Promise<Target[]> {
   await requestDrive(page, `${LONG_COLLEGE}, Pune`);
   await switchTo(page, "student");
   await applyTo(page, LONG_TITLE);
+  await applyTo(page, JOB_TITLE);
   return [
     { path: "/login", role: null, name: "login" },
     { path: "/login/officer", role: null, name: "officer login" },

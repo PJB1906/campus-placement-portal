@@ -1,33 +1,59 @@
-/** Filters in one row above a list. They are sent in the page's address, so a filtered list can be linked and reloaded. */
+"use client";
+/**
+ * Filters in one row above a list. They are sent in the page's address, so a filtered list can be linked and reloaded.
+ * Next's form changes the address without loading the whole page again, so the page itself has to say what was found
+ * and where the keyboard goes on.
+ */
+import Form from "next/form";
 import Link from "next/link";
-import type { ReactNode } from "react";
+import { useEffect, useRef, type ReactNode } from "react";
 import { BUTTON, TEXT_LINK } from "@/components/button-style";
-import { Icon } from "@/components/icons";
+import { useFocusGoesOn } from "@/components/focus-goes-on";
 import { CARD, Notice } from "@/components/page-parts";
+import { SubmitButton } from "@/components/submit-button";
 
 export function FilterBar({
   label,
+  page,
   current,
-  clearHref,
+  filtered,
+  found,
   problem,
   children,
 }: {
   label: string;
-  /** The filters in the page's address. */
-  current: object;
-  /** The page without filters, while there is something to clear. */
-  clearHref: string | null;
+  /** The page with the list, without any filter. */
+  page: string;
+  /** What the page's address asks for now, by the names of the fields. */
+  current: Record<string, string | number | undefined>;
+  /** Whether there is something to clear. */
+  filtered: boolean;
+  /** What the list shows now, in words. A screen reader reads it out whenever it changes. */
+  found: string;
   problem: string | null;
   children: ReactNode;
 }) {
+  const form = useRef<HTMLFormElement>(null);
+
+  // The page stays in place when only its address changes, and a field uses its default value once. So after Back or
+  // "Clear filters" the fields are told what the address says. Not before it has changed: on a slow connection a
+  // visitor may have typed something before this script ran.
+  const address = useRef(current);
+  useEffect(() => {
+    if (address.current === current) return;
+    address.current = current;
+    for (const field of form.current?.querySelectorAll("input, select") ?? []) {
+      const { name } = field as HTMLInputElement | HTMLSelectElement;
+      (field as HTMLInputElement | HTMLSelectElement).value = String(current[name] ?? "");
+    }
+  }, [current]);
+
   return (
-    // The page stays in place when only its filters change, and a field uses its default value once. The key makes new
-    // fields when the address changes, so they match the list again.
-    <form
-      key={JSON.stringify(current)}
+    <Form
+      ref={form}
+      action={page}
       role="search"
       aria-label={label}
-      method="get"
       className={`${CARD} flex flex-col gap-4 p-4 sm:p-6`}
     >
       {problem && (
@@ -37,24 +63,43 @@ export function FilterBar({
       )}
       <div className="flex flex-wrap items-end gap-x-4 gap-y-3">
         {children}
-        <button type="submit" className={BUTTON.secondary}>
-          <Icon name="filter" />
+        <SubmitButton icon="filter" className={BUTTON.secondary}>
           Filter
-        </button>
-        {clearHref && (
-          <Link href={clearHref} className={`py-2 ${TEXT_LINK}`}>
-            Clear filters
-          </Link>
-        )}
+        </SubmitButton>
+        {filtered && <ClearFilters href={page} />}
       </div>
-    </form>
+      <p role="status" className="sr-only">
+        {/* A new element for each address, so the same words twice are read out twice. */}
+        <span key={JSON.stringify(current)}>{found}</span>
+      </p>
+    </Form>
   );
 }
 
-export function Filter({ label, children }: { label: string; children: ReactNode }) {
+/** It goes away with the filters, so the keyboard goes on from the start of the page's content. */
+function ClearFilters({ href }: { href: string }) {
+  const link = useRef<HTMLAnchorElement>(null);
+  const done = useFocusGoesOn(link);
+  return (
+    <Link ref={link} href={href} onClick={done} className={`py-2 ${TEXT_LINK}`}>
+      Clear filters
+    </Link>
+  );
+}
+
+export function Filter({
+  label,
+  className = "flex",
+  children,
+}: {
+  label: string;
+  /** Where it is shown: a value goes along with the others even while its field is out of sight. */
+  className?: string;
+  children: ReactNode;
+}) {
   return (
     // 10rem wide at least, unless the bar itself is narrower: a phone with its text size turned up.
-    <label className="flex min-w-[min(10rem,100%)] flex-1 flex-col gap-1">
+    <label className={`${className} min-w-[min(10rem,100%)] flex-1 flex-col gap-1`}>
       <span className="text-sm font-medium">{label}</span>
       {children}
     </label>

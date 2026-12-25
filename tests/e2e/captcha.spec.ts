@@ -50,7 +50,7 @@ async function open(page: Page, path: string, cloudflare: Parameters<typeof answ
 
 /** Goes on to another role's login with links only, so the browser keeps the page and its scripts. */
 async function chooseRole(page: Page, role: "officer" | "recruiter") {
-  await page.getByRole("link", { name: "Choose another role" }).click();
+  await page.getByRole("banner").getByRole("link", { name: "Log in" }).click();
   await expect(page).toHaveURL(at("/login"));
   await page.getByRole("link", { name: `Log in as ${role}` }).click();
   await expect(page).toHaveURL(at(`/login/${role}`));

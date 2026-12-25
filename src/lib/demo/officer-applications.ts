@@ -3,13 +3,13 @@
  * moves on applications. Limited to the officer's own demo college and jobs in their own world (D16).
  */
 import type { Prisma, PrismaClient } from "@/generated/prisma/client";
-import type { ApplicationStatus, OfferStatus } from "@/generated/prisma/enums";
+import type { ApplicationStatus } from "@/generated/prisma/enums";
 import type { StatusCounts } from "@/lib/application-state";
 import type { Actor } from "@/lib/auth/action-core";
-import { dateInIndia, type ApplicationFilterValues } from "@/lib/validation";
+import type { SortColumn } from "@/lib/application-list";
+import { dateInIndia, type ApplicationFilterValues, type ApplicationSort } from "@/lib/validation";
 
-/** The most rows the page shows; the count says how many match in all. */
-export const APPLICATIONS_SHOWN = 200;
+export const APPLICATIONS_A_PAGE = 20;
 
 export type CollegeApplicationView = {
   id: string;
@@ -22,7 +22,7 @@ export type CollegeApplicationView = {
   status: ApplicationStatus;
   /** YYYY-MM-DD in India's calendar. */
   appliedOn: string;
-  offer: { offerPackage: number; status: OfferStatus } | null;
+  offer: { offerPackage: number } | null;
 };
 
 const insensitive = (value: string | undefined) =>
@@ -48,14 +48,26 @@ export async function countCollegeApplications(db: PrismaClient, actor: Actor): 
   return Object.fromEntries(groups.map((g) => [g.status, g._count]));
 }
 
+const ORDER: Record<SortColumn, (order: Prisma.SortOrder) => Prisma.ApplicationOrderByWithRelationInput> = {
+  applied: (order) => ({ appliedAt: order }),
+  job: (order) => ({ drive: { job: { title: order } } }),
+  // The database knows the statuses in the order of the stages.
+  status: (order) => ({ status: order }),
+};
+
+/** One page of the list, and how many applications and pages there are. A page after the last one is the last one. */
 export async function listCollegeApplications(
   db: PrismaClient,
   actor: Actor,
   filters: ApplicationFilterValues,
-  limit = APPLICATIONS_SHOWN,
-): Promise<{ rows: CollegeApplicationView[]; total: number }> {
+  {
+    sort = "-applied",
+    page = 1,
+    size = APPLICATIONS_A_PAGE,
+  }: { sort?: ApplicationSort; page?: number; size?: number } = {},
+): Promise<{ rows: CollegeApplicationView[]; total: number; page: number; pages: number }> {
   const own = collegeApplications(actor);
-  if (!own) return { rows: [], total: 0 };
+  if (!own) return { rows: [], total: 0, page: 1, pages: 1 };
   const where: Prisma.ApplicationWhereInput = {
     AND: [
       own,
@@ -68,24 +80,29 @@ export async function listCollegeApplications(
       },
     ],
   };
-  const [rows, total] = await Promise.all([
-    db.application.findMany({
-      where,
-      select: {
-        id: true,
-        status: true,
-        appliedAt: true,
-        student: { select: { fullName: true, studentDetail: { select: { branch: true, cgpa: true } } } },
-        drive: { select: { job: { select: { title: true, company: { select: { name: true } } } } } },
-        offer: { select: { package: true, status: true } },
-      },
-      orderBy: [{ appliedAt: "desc" }, { id: "asc" }],
-      take: limit,
-    }),
-    db.application.count({ where }),
-  ]);
+  const total = await db.application.count({ where });
+  const pages = Math.max(1, Math.ceil(total / size));
+  const shown = Math.min(page, pages);
+  const column = sort.replace("-", "") as SortColumn;
+  const rows = await db.application.findMany({
+    where,
+    select: {
+      id: true,
+      status: true,
+      appliedAt: true,
+      student: { select: { fullName: true, studentDetail: { select: { branch: true, cgpa: true } } } },
+      drive: { select: { job: { select: { title: true, company: { select: { name: true } } } } } },
+      offer: { select: { package: true } },
+    },
+    // The newest first among equals, and the id last, so that no application changes its page between two clicks.
+    orderBy: [ORDER[column](sort.startsWith("-") ? "desc" : "asc"), { appliedAt: "desc" }, { id: "asc" }],
+    skip: (shown - 1) * size,
+    take: size,
+  });
   return {
     total,
+    page: shown,
+    pages,
     rows: rows.map((a) => ({
       id: a.id,
       studentName: a.student.fullName,
@@ -95,7 +112,7 @@ export async function listCollegeApplications(
       companyName: a.drive.job.company.name,
       status: a.status,
       appliedOn: dateInIndia(a.appliedAt),
-      offer: a.offer ? { offerPackage: a.offer.package.toNumber(), status: a.offer.status } : null,
+      offer: a.offer ? { offerPackage: a.offer.package.toNumber() } : null,
     })),
   };
 }

@@ -60,13 +60,26 @@ async function Drives({ searchParams }: { searchParams: PageProps<"/student/driv
   const drives = await listStudentDrives(getPrisma(), actor, filters);
   const extra = ineligibleLine(drives.ineligible, filtering);
   const waiting = waitingLine(drives.waiting);
+  const count = drives.eligible.length;
+  const nothing = filtering ? "No drives match your filters." : "No drives you can apply to yet.";
 
   return (
     <>
       <FilterBar
         label="Filter drives"
+        page="/student/drives"
         current={filters}
-        clearHref={filtering || !parsed.success ? "/student/drives" : null}
+        filtered={filtering || !parsed.success}
+        // Before the profile is filled in, and after an accepted offer, the list says why it is empty.
+        found={
+          !drives.profileComplete || drives.placed
+            ? ""
+            : count === 0
+              ? nothing
+              : count === 1
+                ? "1 drive"
+                : `${count} drives`
+        }
         problem={
           parsed.success
             ? null
@@ -102,8 +115,8 @@ async function Drives({ searchParams }: { searchParams: PageProps<"/student/driv
           </Empty>
         ) : drives.placed ? (
           <Empty icon="check">You have accepted an offer, so you can&apos;t apply to more drives.</Empty>
-        ) : drives.eligible.length === 0 ? (
-          <Empty icon="search">{filtering ? "No drives match your filters." : "No drives you can apply to yet."}</Empty>
+        ) : count === 0 ? (
+          <Empty icon="search">{nothing}</Empty>
         ) : (
           <ul className="in-turn flex flex-col gap-4">
             {drives.eligible.map((d) => (

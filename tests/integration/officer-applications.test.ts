@@ -10,7 +10,7 @@ import { migratedDatabase } from "./helpers/db";
 import { drive as makeDrive, JOB, visitor as makeVisitor, type Visitor } from "./helpers/demo-world";
 
 const { changeStage, makeOffer } = await import("@/lib/demo/applications");
-const { APPLICATIONS_SHOWN, countCollegeApplications, listCollegeApplications } =
+const { APPLICATIONS_A_PAGE, countCollegeApplications, listCollegeApplications } =
   await import("@/lib/demo/officer-applications");
 const { saveStudentDetail } = await import("@/lib/demo/students");
 const { acceptOffer, applyToDrive } = await import("@/lib/demo/student-applications");
@@ -67,6 +67,8 @@ afterAll(async () => {
   await db?.drop();
 });
 
+const NOTHING = { rows: [], total: 0, page: 1, pages: 1 };
+
 describe("the college's applications", () => {
   it("lists every application at the officer's college, newest first, with the student and any offer", async () => {
     const started = todayInIndia();
@@ -85,7 +87,7 @@ describe("the college's applications", () => {
       companyName: "Example Labs",
       status: "ACCEPTED",
       appliedOn: today,
-      offer: { offerPackage: 800000, status: "ACCEPTED" },
+      offer: { offerPackage: 800000 },
     });
     expect(result.rows[0]).toMatchObject({ status: "APPLIED", offer: null });
   });
@@ -102,12 +104,12 @@ describe("the college's applications", () => {
 
   it.each(["STUDENT", "RECRUITER"] as const)("is empty for the same world's %s", async (role) => {
     const { v } = await busyWorld();
-    expect(await listCollegeApplications(prisma, v[role], {})).toEqual({ rows: [], total: 0 });
+    expect(await listCollegeApplications(prisma, v[role], {})).toEqual(NOTHING);
   });
 
   it("is empty for an officer whose college has no applications", async () => {
     const v = await student();
-    expect(await listCollegeApplications(prisma, v.OFFICER, {})).toEqual({ rows: [], total: 0 });
+    expect(await listCollegeApplications(prisma, v.OFFICER, {})).toEqual(NOTHING);
   });
 });
 
@@ -162,15 +164,53 @@ describe("the filters", () => {
   });
 });
 
-describe("the row limit", () => {
-  it("has a page limit of 200 rows (the limit itself is tested with a smaller one below)", () => {
-    expect(APPLICATIONS_SHOWN).toBe(200);
+describe("the order", () => {
+  it.each([
+    ["-applied", ["Graduate Engineer", "Data Analyst", "Backend Engineer"]],
+    ["applied", ["Backend Engineer", "Data Analyst", "Graduate Engineer"]],
+    ["job", ["Backend Engineer", "Data Analyst", "Graduate Engineer"]],
+    ["-job", ["Graduate Engineer", "Data Analyst", "Backend Engineer"]],
+    // In the order of the stages: applied, shortlisted, accepted.
+    ["status", ["Graduate Engineer", "Data Analyst", "Backend Engineer"]],
+    ["-status", ["Backend Engineer", "Data Analyst", "Graduate Engineer"]],
+  ] as const)("by %s", async (sort, titles) => {
+    const { v } = await busyWorld();
+    const { rows } = await listCollegeApplications(prisma, v.OFFICER, {}, { sort });
+    expect(rows.map((r) => r.title)).toEqual(titles);
+  });
+});
+
+it("puts the newest first among equals, whichever way the list is sorted", async () => {
+  const v = await student();
+  const older = await applied(v, "Graduate Engineer");
+  const newer = await applied(v, "Graduate Engineer");
+  for (const sort of ["job", "-job", "status", "-status"] as const) {
+    const { rows } = await listCollegeApplications(prisma, v.OFFICER, {}, { sort });
+    expect(
+      rows.map((r) => r.id),
+      sort,
+    ).toEqual([newer, older]);
+  }
+});
+
+describe("the pages", () => {
+  it("hold 20 applications each (tested with smaller ones below)", () => {
+    expect(APPLICATIONS_A_PAGE).toBe(20);
   });
 
-  it("returns the newest rows up to the limit, with the full count", async () => {
-    const { v, plain, shortlisted } = await busyWorld();
-    const result = await listCollegeApplications(prisma, v.OFFICER, {}, 2);
-    expect(result.rows.map((r) => r.id)).toEqual([plain, shortlisted]);
-    expect(result.total).toBe(3);
+  it("split the list without losing or repeating one, and count all of it", async () => {
+    const { v, plain, shortlisted, accepted } = await busyWorld();
+    const page = (n: number) => listCollegeApplications(prisma, v.OFFICER, {}, { page: n, size: 2 });
+    const [first, second] = [await page(1), await page(2)];
+    expect(first).toMatchObject({ total: 3, page: 1, pages: 2 });
+    expect(second).toMatchObject({ total: 3, page: 2, pages: 2 });
+    expect([...first.rows, ...second.rows].map((r) => r.id)).toEqual([plain, shortlisted, accepted]);
+  });
+
+  it("end with the last one: a link to a later page shows that", async () => {
+    const { v, accepted } = await busyWorld();
+    const result = await listCollegeApplications(prisma, v.OFFICER, {}, { page: 9, size: 2 });
+    expect(result).toMatchObject({ total: 3, page: 2, pages: 2 });
+    expect(result.rows.map((r) => r.id)).toEqual([accepted]);
   });
 });

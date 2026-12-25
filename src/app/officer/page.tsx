@@ -41,7 +41,7 @@ async function OfficerHome() {
     countCollegeDrives(db, actor),
     countDrivesWithoutApplicants(db, actor),
     countCollegeApplications(db, actor),
-    listCollegeApplications(db, actor, {}, RECENT),
+    listCollegeApplications(db, actor, {}, { size: RECENT }),
     collegeReport(db, actor),
   ]);
   const students = report?.students ?? 0;

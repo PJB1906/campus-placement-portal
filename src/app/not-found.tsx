@@ -1,15 +1,15 @@
 import type { Metadata } from "next";
 import { NotFoundText } from "@/components/not-found-text";
 import { PageHeader } from "@/components/page-parts";
-import { SitePage } from "@/components/site-page";
+import { PublicPage } from "@/components/public-page";
 
 export const metadata: Metadata = { title: "Page not found" };
 
 export default function NotFound() {
   return (
-    <SitePage>
+    <PublicPage>
       <PageHeader title="Page not found" />
       <NotFoundText />
-    </SitePage>
+    </PublicPage>
   );
 }

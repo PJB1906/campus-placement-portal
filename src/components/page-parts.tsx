@@ -69,11 +69,10 @@ export function TitleBar({
  * A titled part of a page, with its content below the bar. It is named by `aria-label` and not by its heading's id:
  * Next keeps recent pages in the document, hidden, and two pages with the same id would name each other's sections.
  */
-export function Section({ title, icon, intro, action, children }: Titled & { intro?: ReactNode; children: ReactNode }) {
+export function Section({ title, icon, action, children }: Titled & { children: ReactNode }) {
   return (
     <section aria-label={title} className="flex flex-col gap-4">
       <TitleBar title={title} icon={icon} action={action} className="rounded-lg" />
-      {intro && <p className="max-w-prose text-muted">{intro}</p>}
       {children}
     </section>
   );
