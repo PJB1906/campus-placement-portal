@@ -7,7 +7,6 @@ import type { ReactNode } from "react";
 import { Brand } from "@/components/brand";
 import { BRAND_LINK, TEXT_LINK } from "@/components/button-style";
 import { Icon } from "@/components/icons";
-import { ThemeChoice } from "@/components/theme-choice";
 import { LOGIN } from "@/lib/auth/routes";
 import { SITE_NAME, SOURCE_URL } from "@/lib/site";
 
@@ -59,9 +58,6 @@ export function SitePage({ wayIn = <LogInLink />, children }: { wayIn?: ReactNod
               <Icon name="external" className="ml-1 inline size-4" />
             </a>
           </nav>
-          <div className="-mx-3 w-72 max-w-full">
-            <ThemeChoice />
-          </div>
         </div>
       </footer>
     </>
