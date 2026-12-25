@@ -1,6 +1,6 @@
+import Image, { type StaticImageData } from "next/image";
 import Link from "next/link";
 import type { ReactNode } from "react";
-import { AppPicture, type Picture } from "@/components/app-picture";
 import { BUTTON, TEXT_LINK } from "@/components/button-style";
 import { Icon, ROLE_ICON, type IconName } from "@/components/icons";
 import { NeedsJavaScript } from "@/components/needs-javascript";
@@ -10,16 +10,15 @@ import type { Role } from "@/generated/prisma/enums";
 import { LOGIN, ROLE_LOGIN } from "@/lib/auth/routes";
 import { ROLE_DOES, ROLE_LABEL, ROLE_TITLE } from "@/lib/roles";
 import { SITE_NAME } from "@/lib/site";
+import "./hero-devices.css";
+import desktopFrame from "./pictures/desktop-frame.webp";
+import iphoneFrame from "./pictures/iphone-frame.webp";
+import iphoneStatus from "./pictures/iphone-status.webp";
 // Taken from the app by `npm run screenshots`.
-import officerDark from "./pictures/officer-dark.webp";
 import officerLight from "./pictures/officer-light.webp";
-import overviewDark from "./pictures/overview-dark.webp";
 import overviewLight from "./pictures/overview-light.webp";
-import phoneDark from "./pictures/phone-dark.webp";
 import phoneLight from "./pictures/phone-light.webp";
-import recruiterDark from "./pictures/recruiter-dark.webp";
 import recruiterLight from "./pictures/recruiter-light.webp";
-import studentDark from "./pictures/student-dark.webp";
 import studentLight from "./pictures/student-light.webp";
 
 /** One placement from start to end, and who makes each move. */
@@ -33,26 +32,26 @@ const STEPS: { role: Role; title: string; text: string }[] = [
 ];
 
 /** What each role sees, with a page of the app itself. */
-const SIDES: { role: Role; title: string; text: string; picture: Picture; alt: string }[] = [
+const SIDES: { role: Role; title: string; text: string; picture: StaticImageData; alt: string }[] = [
   {
     role: "RECRUITER",
     title: "From the job post to the offer, on one page",
     text: "A job, its drives and everyone who applied stand together. Each applicant shows only the moves that are allowed next.",
-    picture: { light: recruiterLight, dark: recruiterDark },
+    picture: recruiterLight,
     alt: "A recruiter's job page: an applicant's profile and the form for an offer",
   },
   {
     role: "OFFICER",
     title: "A placement report that adds up",
     text: "The rate, the packages by branch and by company: all of it is worked out from the applications themselves, so no total can drift away from the records.",
-    picture: { light: officerLight, dark: officerDark },
+    picture: officerLight,
     alt: "The officer's report: the placement rate as a ring, and the packages by branch",
   },
   {
     role: "STUDENT",
     title: "Always clear what comes next",
     text: "Students see the drives they qualify for, and where each of their applications stands. An offer waits until they answer it.",
-    picture: { light: studentLight, dark: studentDark },
+    picture: studentLight,
     alt: "A student's application: the stages it has passed, and an offer to accept or decline",
   },
 ];
@@ -98,21 +97,27 @@ export default function Home() {
             </Link>
           </div>
           <NeedsJavaScript />
-          <div className="relative mt-4 w-full max-w-5xl max-sm:max-w-64">
-            <Frame className="max-sm:hidden lg:mr-20">
-              <AppPicture
-                picture={{ light: overviewLight, dark: overviewDark }}
+          <div className="hero-devices">
+            <div className="hero-desktop">
+              <Image src={desktopFrame} alt="" sizes="(min-width: 64rem) 54rem, 100vw" />
+              <Image
+                src={overviewLight}
                 alt="The placement officer's overview: what to do next, four figures, the newest applications and a chart by status"
-                sizes="(min-width: 64rem) 59rem, 100vw"
-                className="rounded-lg"
+                sizes="(min-width: 64rem) 54rem, 100vw"
+                className="hero-desktop-screen"
               />
-            </Frame>
-            <div className="overflow-hidden rounded-4xl border-6 border-brand bg-card shadow-2xl sm:hidden lg:absolute lg:right-0 lg:-bottom-6 lg:block lg:w-52">
-              <AppPicture
-                picture={{ light: phoneLight, dark: phoneDark }}
-                alt="A student's applications on a phone: one shortlisted, and one with an offer"
-                sizes="16rem"
-              />
+            </div>
+            <div className="hero-phone">
+              <Image src={iphoneFrame} alt="" sizes="16rem" />
+              <div className="hero-phone-screen">
+                <Image src={iphoneStatus} alt="" sizes="15rem" className="hero-phone-status" />
+                <Image
+                  src={phoneLight}
+                  alt="A student's applications on a phone: one shortlisted, and one with an offer"
+                  sizes="15rem"
+                />
+                <div className="hero-phone-home" aria-hidden="true" />
+              </div>
             </div>
           </div>
         </div>
@@ -162,12 +167,7 @@ export default function Home() {
             </Link>
           </div>
           <Frame>
-            <AppPicture
-              picture={side.picture}
-              alt={side.alt}
-              sizes="(min-width: 64rem) 42rem, 100vw"
-              className="rounded-lg"
-            />
+            <Image src={side.picture} alt={side.alt} sizes="(min-width: 64rem) 42rem, 100vw" className="rounded-lg" />
           </Frame>
         </section>
       ))}

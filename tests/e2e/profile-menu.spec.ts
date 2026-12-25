@@ -1,5 +1,5 @@
 // The menu behind the visitor's sign at the top of every page of a role (D27), against the local Supabase stack: who is
-// logged in, the settings, straight to another role, light or dark, and out. All names are synthetic.
+// logged in, the settings, straight to another role, and out. All names are synthetic.
 import { expect, test, type Page } from "@playwright/test";
 import { axeProblems } from "./axe";
 import { at, createOfficer, createRecruiter, postJob, profileMenu, requestDrive } from "./demo-steps";
@@ -33,7 +33,7 @@ test("the sign opens a menu that says who is logged in, and closes without losin
   await expect(sign).toBeFocused();
   // The same after a click on words in it, which take no focus.
   await sign.click();
-  await menu.getByText("Appearance").click();
+  await menu.getByText("Other roles in your demo").click();
   await page.keyboard.press("Escape");
   await expect(menu).toBeHidden();
   await expect(sign).toBeFocused();
@@ -94,48 +94,23 @@ test("in a low window every entry of the menu can still be reached", async ({ pa
   const menu = await profileMenu(page);
   const box = (await menu.boundingBox())!;
   expect(box.y + box.height).toBeLessThanOrEqual(360);
-  await menu.getByText("Dark", { exact: true }).click();
-  await expect(menu.getByRole("radio", { name: "Dark" })).toBeChecked();
   await menu.getByRole("button", { name: "Log out" }).click();
   await expect(page).toHaveURL(at("/login"));
 });
 
-test("light or dark can be chosen, stays chosen, and can follow the device again", async ({ page }) => {
-  await page.emulateMedia({ colorScheme: "light" });
+test("role pages stay light for visitors with a previous dark preference", async ({ page }) => {
   await createOfficer(page);
   const light = await background(page);
-  const choose = async (name: string) => {
-    const menu = await profileMenu(page);
-    // By its label, as a visitor does: the radio button itself is only there for the keyboard and screen readers.
-    await menu.getByText(name, { exact: true }).click();
-    await expect(menu.getByRole("radio", { name })).toBeChecked();
-  };
-  await expect((await profileMenu(page)).getByRole("radio", { name: "Automatic" })).toBeChecked();
+  await page.evaluate(() => localStorage.setItem("theme", "dark"));
+  await page.emulateMedia({ colorScheme: "dark" });
 
-  const otherTab = await page.context().newPage();
-  await otherTab.emulateMedia({ colorScheme: "light" });
-  await otherTab.goto("/");
-  await choose("Dark");
-  const dark = await background(page);
-  expect(dark).not.toBe(light);
-  // At once in another tab,
-  await expect.poll(() => background(otherTab)).toBe(dark);
-  await otherTab.close();
-  // after a reload, on another page and outside the role's area.
   for (const path of ["/officer/reports", "/", "/officer"]) {
     await page.goto(path);
-    expect(await background(page), path).toBe(dark);
+    expect(await background(page), path).toBe(light);
+    await expect(page.locator("html")).toHaveCSS("color-scheme", "light");
   }
-  await expect((await profileMenu(page)).getByRole("radio", { name: "Dark" })).toBeChecked();
 
-  // The choice beats the device, whichever way round.
-  await choose("Light");
-  await page.emulateMedia({ colorScheme: "dark" });
-  expect(await background(page)).toBe(light);
-  await choose("Automatic");
-  expect(await background(page)).toBe(dark);
-  await page.reload();
-  expect(await background(page)).toBe(dark);
+  await expect((await profileMenu(page)).getByText("Appearance", { exact: true })).toHaveCount(0);
 });
 
 test("the title and the sign stay in sight on a long page", async ({ page, isMobile }) => {

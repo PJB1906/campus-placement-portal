@@ -46,7 +46,7 @@ test("one placement, from job to report", async ({ page }, info) => {
   };
 
   /**
-   * Saves a picture for the home page, in light and in dark: the whole window, or the page beside the menu from one of
+   * Saves a picture for the home page: the whole window, or the page beside the menu from one of
    * its parts on.
    */
   const saveForHome = async (name: string, project: "home" | "phone", from?: Locator) => {
@@ -54,14 +54,10 @@ test("one placement, from job to report", async ({ page }, info) => {
     await settled();
     await page.mouse.move(0, 0);
     const top = from ? (await from.boundingBox())!.y + (await page.evaluate(() => window.scrollY)) - 24 : 0;
-    for (const colorScheme of ["light", "dark"] as const) {
-      await page.emulateMedia({ colorScheme });
-      const png = await page.screenshot(
-        from ? { fullPage: true, clip: { x: 256, y: top, width: 1024, height: 680 } } : {},
-      );
-      writeFileSync(`src/app/pictures/${name}-${colorScheme}.webp`, await asWebp(page, png));
-    }
-    await page.emulateMedia({ colorScheme: "light" });
+    const png = await page.screenshot(
+      from ? { fullPage: true, clip: { x: 256, y: top, width: 1024, height: 680 } } : {},
+    );
+    writeFileSync(`src/app/pictures/${name}-light.webp`, await asWebp(page, png));
   };
 
   /** Scrolls until this part starts right below the bar at the top, so nothing of the part before it peeks out. */

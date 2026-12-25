@@ -2,56 +2,46 @@
 
 /*
  * The colours, by what they are for. Text on any surface below has a contrast of at least 4.5:1, and the edge of a
- * control at least 3:1, in light and in dark (tests/unit/theme.test.ts). Each `-soft` colour is the background for
- * the text colour of the same name. The first value is for light, the second for dark.
+ * control at least 3:1 (tests/unit/theme.test.ts). Each soft colour is the background for its matching text colour.
  */
 :root {
-  /* Which of the two values counts: the device decides, unless the visitor has chosen (src/lib/theme.ts). Native
-     controls (date picker, select list, scroll bars) follow too. */
-  color-scheme: light dark;
+  color-scheme: light;
 
-  --background: light-dark(#f6f6f4, #15181c);
-  --card: light-dark(#ffffff, #1d2126);
-  --subtle: light-dark(#eff1f2, #272c32);
-  --foreground: light-dark(#2b3137, #e8eaed);
-  --muted: light-dark(#565e68, #a9b1ba);
+  --background: #f7f8f4;
+  --card: #ffffff;
+  --subtle: #eef2eb;
+  --foreground: #25342c;
+  --muted: #526158;
 
   /* `border` only separates things. `control` is the edge of something a visitor can use. */
-  --border: light-dark(#dde1e5, #343a41);
-  --control: light-dark(#6e7883, #808b96);
+  --border: #dce4dc;
+  --control: #697b70;
 
   /* The block with the app's name, and the page that is open in the menu. `raised` is for what stands out on it. */
-  --brand: light-dark(#435b76, #2e4156);
-  --brand-raised: light-dark(#5a7390, #435d78);
-  --on-brand: light-dark(#ffffff, #ffffff);
+  --brand: #295240;
+  --brand-raised: #416c55;
+  --on-brand: #ffffff;
 
-  /* The bars behind the titles: blue-grey, and cream for the part at the side. */
-  --band: light-dark(#d3dee7, #2b3a49);
-  --band-warm: light-dark(#f7e8d5, #40362a);
+  /* The bars behind the titles: sage and cream. */
+  --band: #d8e7db;
+  --band-warm: #f4e8d5;
 
-  --primary: light-dark(#435b76, #9fbad6);
-  --primary-strong: light-dark(#2f4358, #c3d6ea);
-  --on-primary: light-dark(#ffffff, #16212d);
-  --primary-soft: light-dark(#dde6ee, #2a3847);
+  --primary: #295240;
+  --primary-strong: #203e30;
+  --on-primary: #ffffff;
+  --primary-soft: #e1eee3;
 
-  --success: light-dark(#2d6a45, #93d3a9);
-  --success-soft: light-dark(#dfeee3, #1d3828);
-  --warning: light-dark(#7c4f07, #f1c983);
-  --warning-soft: light-dark(#fbe5b6, #453610);
-  --danger: light-dark(#a5352c, #f2a79f);
-  --danger-soft: light-dark(#f9dcd8, #472421);
-  --neutral: light-dark(#565e68, #b4bbc3);
-  --neutral-soft: light-dark(#e9ebed, #2d333a);
+  --success: #2d6a45;
+  --success-soft: #dfeee3;
+  --warning: #7c4f07;
+  --warning-soft: #fbe5b6;
+  --danger: #a5352c;
+  --danger-soft: #f9dcd8;
+  --neutral: #526158;
+  --neutral-soft: #e8eee8;
 
-  --chart: light-dark(#4c6785, #6f93b8);
-  --chart-track: light-dark(#e3e9ee, #2b3540);
-}
-
-:root[data-theme="light"] {
-  color-scheme: light;
-}
-:root[data-theme="dark"] {
-  color-scheme: dark;
+  --chart: #477058;
+  --chart-track: #e2ece3;
 }
 
 @theme inline {
@@ -296,25 +286,6 @@ main:focus-visible {
       animation: arrive linear both;
       animation-timeline: view();
       animation-range: entry 0% entry 35%;
-    }
-  }
-
-  /* A picture that is there twice, for light pages and for dark ones (AppPicture). */
-  .in-dark {
-    display: none;
-  }
-  :root[data-theme="dark"] .in-dark {
-    display: block;
-  }
-  :root[data-theme="dark"] .in-light {
-    display: none;
-  }
-  @media (prefers-color-scheme: dark) {
-    :root:not([data-theme]) .in-dark {
-      display: block;
-    }
-    :root:not([data-theme]) .in-light {
-      display: none;
     }
   }
 

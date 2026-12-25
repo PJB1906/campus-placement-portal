@@ -66,20 +66,15 @@ test("a click anywhere on a role's card counts, before and after its first login
   await expect(page).toHaveURL(at("/officer"));
 });
 
-test("the home page shows the app itself, in light or in dark as the page is", async ({ page, isMobile }) => {
+test("the home page shows the device-framed app in light mode", async ({ page, isMobile }) => {
+  await page.emulateMedia({ colorScheme: "dark" });
   await page.goto("/");
   const picture = page.getByRole("img", { name: isMobile ? /on a phone/ : /^The placement officer's overview/ });
-  const shown = async () => {
-    await expect(picture).toHaveCount(1);
-    await expect.poll(() => picture.evaluate((el: HTMLImageElement) => el.naturalWidth)).toBeGreaterThan(0);
-    return picture.evaluate((el: HTMLImageElement) => el.currentSrc);
-  };
-  expect(await shown()).toContain("-light");
-  await page.emulateMedia({ colorScheme: "dark" });
-  expect(await shown()).toContain("-dark");
-  // The choice in the footer beats the device, here as in the role areas.
-  await page.getByRole("contentinfo").getByText("Light", { exact: true }).click();
-  expect(await shown()).toContain("-light");
+  await expect(picture).toHaveCount(1);
+  await expect.poll(() => picture.evaluate((el: HTMLImageElement) => el.naturalWidth)).toBeGreaterThan(0);
+  expect(await picture.evaluate((el: HTMLImageElement) => el.currentSrc)).toContain("-light");
+  await expect(page.locator("html")).toHaveCSS("color-scheme", "light");
+  await expect(page.getByRole("contentinfo").getByText("Appearance", { exact: true })).toHaveCount(0);
 });
 
 test("the visitor doesn't load a picture that isn't shown", async ({ page }) => {

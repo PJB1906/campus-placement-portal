@@ -1,14 +1,13 @@
-// The colours in src/app/globals.css: what is read or used must stand out from what is behind it, in light and in dark.
+// The colours in src/app/globals.css: what is read or used must stand out from what is behind it.
 // The limits are those of WCAG 2.2: 4.5:1 for text, 3:1 for the edge of a control and for a bar in a chart.
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 
 const CSS = readFileSync("src/app/globals.css", "utf8");
 
-/** Each colour by name, first as it is in light and then as it is in dark. */
-const PAIRS = [...CSS.matchAll(/--([a-z-]+):\s*light-dark\((#[0-9a-f]{6}), (#[0-9a-f]{6})\);/g)];
-const LIGHT = Object.fromEntries(PAIRS.map(([, name, light]) => [name!, light!]));
-const DARK = Object.fromEntries(PAIRS.map(([, name, , dark]) => [name!, dark!]));
+const COLORS = Object.fromEntries(
+  [...CSS.matchAll(/--([a-z-]+):\s*(#[0-9a-f]{6});/g)].map(([, name, color]) => [name!, color!]),
+);
 
 /**
  * Each text colour, and the surfaces it is written on. A pair turned round has the same contrast: `card` on `danger` in
@@ -66,28 +65,25 @@ describe("contrast", () => {
   });
 });
 
-describe.each([
-  ["light", LIGHT],
-  ["dark", DARK],
-])("the %s colours", (_, colours) => {
+describe("the site colours", () => {
   it("keep text readable on every surface it is written on", () => {
-    expect(tooClose(colours, TEXT, 4.5)).toEqual([]);
+    expect(tooClose(COLORS, TEXT, 4.5)).toEqual([]);
   });
 
   it("keep controls, the focus ring and bars visible", () => {
-    expect(tooClose(colours, EDGES, 3)).toEqual([]);
+    expect(tooClose(COLORS, EDGES, 3)).toEqual([]);
   });
 });
 
 describe("the list of colours", () => {
-  it("gives every colour a page can use a value for light and one for dark", () => {
+  it("gives every colour a page can use a value", () => {
     const used = [...CSS.matchAll(/--color-[a-z-]+: var\(--([a-z-]+)\);/g)].map(([, name]) => name!);
     expect(used.length).toBeGreaterThan(20);
-    expect(used.toSorted()).toEqual(Object.keys(LIGHT).toSorted());
+    expect(used.toSorted()).toEqual(Object.keys(COLORS).toSorted());
   });
 
   it("has no colour that this file doesn't check", () => {
     const checked = new Set([...TEXT, ...EDGES].flatMap(([front, behind]) => [front, ...behind]));
-    expect(Object.keys(LIGHT).filter((name) => !checked.has(name))).toEqual([]);
+    expect(Object.keys(COLORS).filter((name) => !checked.has(name))).toEqual([]);
   });
 });

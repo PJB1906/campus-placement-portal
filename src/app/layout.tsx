@@ -4,8 +4,7 @@ import { Suspense } from "react";
 import "./globals.css";
 import { Messages } from "@/components/messages";
 import { SkipLink } from "@/components/skip-link";
-import { SITE_ABOUT, SITE_NAME, SITE_URL } from "@/lib/site";
-import { THEME_SCRIPT } from "@/lib/theme";
+import { BRAND_COLOR, SITE_ABOUT, SITE_NAME, SITE_URL } from "@/lib/site";
 import { UsageBeacon } from "./usage-beacon";
 
 // Next downloads the font when the app is built and serves it itself, so visitors never contact Google.
@@ -21,24 +20,12 @@ export const metadata: Metadata = {
   twitter: { card: "summary_large_image" },
 };
 
-/**
- * The colour of the browser's own bar on a phone: that of the bar at the top of the page. It follows the device, also
- * for a visitor who has chosen the other theme.
- */
-export const viewport: Viewport = {
-  themeColor: [
-    { media: "(prefers-color-scheme: light)", color: "#435b76" },
-    { media: "(prefers-color-scheme: dark)", color: "#2e4156" },
-  ],
-};
+// The browser bar on a phone uses the same colour as the site header.
+export const viewport: Viewport = { themeColor: BRAND_COLOR, colorScheme: "light" };
 
 export default function RootLayout({ children }: LayoutProps<"/">) {
   return (
-    // The script in the head may have set the visitor's theme on this element before React sees it.
-    <html lang="en" className={`h-full antialiased ${inter.variable}`} suppressHydrationWarning>
-      <head>
-        <script dangerouslySetInnerHTML={{ __html: THEME_SCRIPT }} />
-      </head>
+    <html lang="en" className={`h-full antialiased ${inter.variable}`}>
       <body className="flex min-h-full flex-col">
         <SkipLink />
         {children}

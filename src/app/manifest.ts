@@ -1,5 +1,5 @@
 import type { MetadataRoute } from "next";
-import { SITE_ABOUT, SITE_NAME } from "@/lib/site";
+import { BRAND_COLOR, SITE_ABOUT, SITE_NAME } from "@/lib/site";
 
 /** The site's name and icon on the home screen of an Android phone. (An iPhone takes apple-icon.png.) */
 export default function manifest(): MetadataRoute.Manifest {
@@ -10,8 +10,8 @@ export default function manifest(): MetadataRoute.Manifest {
     start_url: "/",
     // It opens in the browser as always: the demo has no buttons of its own for going back.
     display: "browser",
-    background_color: "#f6f6f4",
-    theme_color: "#435b76",
+    background_color: "#f7f8f4",
+    theme_color: BRAND_COLOR,
     // "maskable": Android may cut the icon to a shape of its own. The cap stands far enough from the edges for that.
     icons: [192, 512].flatMap((size) =>
       (["any", "maskable"] as const).map((purpose) => ({

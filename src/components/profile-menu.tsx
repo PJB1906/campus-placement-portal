@@ -1,7 +1,7 @@
 "use client";
 /**
  * The visitor's sign at the top of every page of a role, and the menu behind it: who is logged in, the settings,
- * straight to another role, light or dark, the account and out. It closes with Escape, with a click beside it, and
+ * straight to another role, the account and out. It closes with Escape, with a click beside it, and
  * when the focus or the visitor moves on.
  */
 import Link from "next/link";
@@ -10,7 +10,6 @@ import { useEffect, useId, useRef, useState, type ReactNode } from "react";
 import { logIn, logOut } from "@/app/actions/login";
 import { Icon, ROLE_ICON, type IconName } from "@/components/icons";
 import { SubmitButton } from "@/components/submit-button";
-import { ThemeChoice } from "@/components/theme-choice";
 import type { Role } from "@/generated/prisma/enums";
 import { ROLE_LOGIN, ROLE_SETTINGS } from "@/lib/auth/routes";
 import { initials } from "@/lib/format";
@@ -134,9 +133,6 @@ export function ProfileMenu({
               </EntryLink>
             ),
           )}
-        </div>
-        <div className={PART}>
-          <ThemeChoice />
         </div>
         <form action={logOut} className={PART}>
           <SubmitButton icon="logout" iconClassName="text-muted" className={ENTRY}>
