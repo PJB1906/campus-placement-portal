@@ -468,12 +468,12 @@ describe("the real application actions", () => {
     expect(await prisma.offer.count({ where: { applicationId: id } })).toBe(0);
   });
 
-  it("rejects only with the confirmation ticked", async () => {
+  it("rejects only if that is confirmed", async () => {
     const { id } = await applicationFor("asha");
     current.actor = actor.asha.RECRUITER;
     const unconfirmed = await actions.changeStageAction(IDLE, form({ applicationId: id, to: "REJECTED" }));
     expect(unconfirmed.status === "error" && unconfirmed.fieldErrors?.confirm).toEqual([
-      "Tick the box to confirm the rejection.",
+      "Please confirm that you want to reject this applicant.",
     ]);
     expect(await statusOf(id)).toBe("APPLIED");
     const confirmed = await actions.changeStageAction(IDLE, form({ applicationId: id, to: "REJECTED", confirm: "on" }));

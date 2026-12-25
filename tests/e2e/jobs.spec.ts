@@ -1,7 +1,7 @@
 // Recruiter jobs and drive requests (PR 3.1), against the local Supabase stack. Phase 3's "Done when":
 // a recruiter posts a job and requests a drive. All names are synthetic.
 import { expect, test } from "@playwright/test";
-import { createOfficer, createRecruiter, open, postJob } from "./demo-steps";
+import { confirmStep, createOfficer, createRecruiter, open, postJob } from "./demo-steps";
 
 test("a recruiter posts a job and requests a drive", async ({ page }) => {
   await createOfficer(page);
@@ -52,15 +52,14 @@ test("a job without drives can be deleted, and a recruiter without a college is 
   await postJob(page, { title: "Short-lived Role" });
   await expect(page.getByRole("region", { name: "Drives" })).toContainText("Create one as a placement officer first");
 
-  // Deleting can't be undone, so the box must be ticked (the server checks it too).
+  // Deleting can't be undone, so a window asks first.
   const manage = page.getByRole("region", { name: "Manage this job" });
-  await open(manage, "Delete job");
-  const remove = manage.getByRole("button", { name: "Delete job" });
-  const confirm = manage.getByLabel("Yes, delete this job. This can't be undone.");
-  await remove.click();
-  expect(await confirm.evaluate((el: HTMLInputElement) => el.validity.valueMissing)).toBe(true);
-  await confirm.check();
-  await remove.click();
+  await manage.getByRole("button", { name: "Delete job" }).click();
+  const window = manage.getByRole("alertdialog", { name: "Delete Short-lived Role?" });
+  await expect(window).toHaveAccessibleDescription("This can't be undone.");
+  await window.getByRole("button", { name: "Cancel" }).click();
+  await expect(page.getByRole("heading", { level: 1, name: "Short-lived Role" })).toBeVisible();
+  await confirmStep(manage, "Delete job", "Delete job");
   await expect(page).toHaveURL(/\/recruiter$/);
   await expect(page.getByRole("region", { name: "Your jobs" })).toContainText("No jobs yet.");
 });

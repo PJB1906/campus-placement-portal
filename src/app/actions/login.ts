@@ -17,6 +17,7 @@ import { getViewer } from "@/lib/auth/viewer";
 import { getPrisma } from "@/lib/db";
 import { createOfficer, createRecruiter, createStudent, loadActor } from "@/lib/demo/world";
 import { createLogger } from "@/lib/logger";
+import { leaveMessage } from "@/lib/messages-next";
 import { createSupabaseServerClient } from "@/lib/supabase/server";
 import { EndDemoInput, LoginInput, OfficerFirstLogin, RecruiterFirstLogin, StudentFirstLogin } from "@/lib/validation";
 
@@ -76,6 +77,7 @@ export async function logIn(formData: FormData): Promise<void> {
 /** Leaves the role. The demo stays in this browser, so the visitor can log in again. */
 export async function logOut(): Promise<void> {
   await clearActiveRole();
+  await leaveMessage("loggedOut");
   redirect(LOGIN);
 }
 
@@ -90,5 +92,6 @@ export async function endDemo(_prev: ActionState, formData: FormData): Promise<A
     return { status: "error", message: "Your demo could not be ended. Please try again in a minute." };
   }
   await clearActiveRole();
+  await leaveMessage("ended");
   redirect("/");
 }

@@ -3,7 +3,8 @@ import { Fragment, Suspense } from "react";
 import { DayChart } from "@/components/day-chart";
 import { Disclosure, Disclosures } from "@/components/disclosure";
 import { BarList, HeroFigure } from "@/components/figures";
-import { AreaHeader, Columns, Loading, Panel } from "@/components/page-parts";
+import { Loading } from "@/components/loading";
+import { AreaHeader, Columns, Panel } from "@/components/page-parts";
 import { requireActor } from "@/lib/auth/actor";
 import { getPrisma } from "@/lib/db";
 import { formatCount, formatDate } from "@/lib/format";
@@ -15,7 +16,7 @@ export default function OfficerUsagePage() {
   return (
     <>
       <AreaHeader title="Usage">How the whole site is used, every visitor&apos;s demo together.</AreaHeader>
-      <Suspense fallback={<Loading />}>
+      <Suspense fallback={<Loading shape="parts" />}>
         <Usage />
       </Suspense>
     </>
@@ -33,7 +34,7 @@ async function Usage() {
 
   return (
     <>
-      <HeroFigure value={formatCount(report.total)} testId="usage-total">
+      <HeroFigure value={report.total} testId="usage-total">
         {report.total === 1 ? "event" : "events"} in the last {USAGE_WINDOW_DAYS} days
       </HeroFigure>
 

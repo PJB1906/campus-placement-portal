@@ -3,7 +3,8 @@ import { Suspense } from "react";
 import { BUTTON } from "@/components/button-style";
 import { Bar, BarList, Ring } from "@/components/figures";
 import { Icon, type IconName } from "@/components/icons";
-import { AreaHeader, Loading, Panel } from "@/components/page-parts";
+import { Loading } from "@/components/loading";
+import { AreaHeader, Panel } from "@/components/page-parts";
 import { requireActor } from "@/lib/auth/actor";
 import { BRANCH_LABEL, type Branch } from "@/lib/branches";
 import { getPrisma } from "@/lib/db";
@@ -19,7 +20,7 @@ export default function OfficerReportsPage() {
         Worked out from your college&apos;s records each time you open this page. A student counts as placed once they
         accept an offer.
       </AreaHeader>
-      <Suspense fallback={<Loading />}>
+      <Suspense fallback={<Loading shape="panels" />}>
         <Reports />
       </Suspense>
     </>

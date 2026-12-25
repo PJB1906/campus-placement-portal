@@ -5,12 +5,12 @@ import { expect, test, type Page } from "@playwright/test";
 import {
   applyTo,
   approveAsOfficer,
+  confirmStep,
   createOfficer,
   createRecruiter,
   createStudent,
   fillProfile,
   GRAD_YEAR,
-  open,
   postJob,
   switchTo,
 } from "./demo-steps";
@@ -78,15 +78,12 @@ test("a recruiter shortlists an applicant, interviews them and makes an offer", 
 
 test("a recruiter rejects an applicant only after confirming", async ({ page }) => {
   const card = await jobWithApplicant(page);
-  await open(card, "Reject");
-  const reject = card.getByRole("button", { name: "Reject" });
-  const confirm = card.getByLabel("Yes, reject this applicant");
-  await reject.click();
-  // The browser blocks the submit until the confirmation box is ticked (the server checks it too).
-  expect(await confirm.evaluate((el: HTMLInputElement) => el.validity.valueMissing)).toBe(true);
+  const window = card.getByRole("alertdialog", { name: "Reject Test Student?" });
+  await card.getByRole("button", { name: "Reject Test Student" }).click();
+  await expect(window).toHaveAccessibleDescription("This can't be undone.");
+  await window.getByRole("button", { name: "Cancel" }).click();
   await expect(card.getByTestId("application-status")).toHaveText("Applied");
-  await confirm.check();
-  await reject.click();
+  await confirmStep(card, "Reject Test Student", "Reject");
   await expect(card.getByTestId("application-status")).toHaveText("Rejected");
   await expect(card.getByRole("button")).toHaveCount(0);
 });

@@ -8,7 +8,7 @@
  * screen reader reads them after the field's name rather than as part of it. Fields are required unless
  * marked "(optional)".
  */
-import { useContext, useId, type ReactNode } from "react";
+import { useContext, useId } from "react";
 import { FieldErrors, fieldId } from "@/components/action-form";
 import { INPUT, INPUT_INVALID, INVALID_EDGE } from "@/components/input-style";
 import { Select } from "@/components/select";
@@ -286,27 +286,5 @@ export function CheckboxGroup({
         </p>
       )}
     </fieldset>
-  );
-}
-
-/** The box to tick before a step that can't be undone. The browser asks for it, and the server checks it again. */
-export function Confirm({ children }: { children: ReactNode }) {
-  const f = useField("confirm", undefined);
-  return (
-    <div className="flex flex-col gap-1">
-      <label className="flex items-center gap-3">
-        <input
-          id={f.id}
-          type="checkbox"
-          name="confirm"
-          required
-          aria-invalid={f.invalid || undefined}
-          aria-describedby={f.describedBy}
-          className="size-5 shrink-0"
-        />
-        <span className="min-w-0">{children}</span>
-      </label>
-      <Notes field={f} hint={undefined} />
-    </div>
   );
 }

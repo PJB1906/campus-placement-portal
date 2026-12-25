@@ -2,6 +2,7 @@ import type { Metadata, Viewport } from "next";
 import { Inter } from "next/font/google";
 import { Suspense } from "react";
 import "./globals.css";
+import { Messages } from "@/components/messages";
 import { SkipLink } from "@/components/skip-link";
 import { THEME_SCRIPT } from "@/lib/theme";
 import { UsageBeacon } from "./usage-beacon";
@@ -38,8 +39,9 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
       <body className="flex min-h-full flex-col">
         <SkipLink />
         {children}
-        {/* It reads the current path, which is only known per request. */}
+        {/* Both read the current path, which is only known per request. */}
         <Suspense fallback={null}>
+          <Messages />
           <UsageBeacon />
         </Suspense>
       </body>

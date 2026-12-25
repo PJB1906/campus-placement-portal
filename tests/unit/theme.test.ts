@@ -10,7 +10,10 @@ const PAIRS = [...CSS.matchAll(/--([a-z-]+):\s*light-dark\((#[0-9a-f]{6}), (#[0-
 const LIGHT = Object.fromEntries(PAIRS.map(([, name, light]) => [name!, light!]));
 const DARK = Object.fromEntries(PAIRS.map(([, name, , dark]) => [name!, dark!]));
 
-/** Each text colour, and the surfaces it is written on. */
+/**
+ * Each text colour, and the surfaces it is written on. A pair turned round has the same contrast: `card` on `danger` in
+ * the window that asks before a step, and `background` on `foreground` in the message that confirms one.
+ */
 const TEXT: [string, string[]][] = [
   ["foreground", ["background", "card", "subtle", "primary-soft", "border", "band", "band-warm"]],
   ["muted", ["background", "card", "subtle", "border", "band", "band-warm"]],

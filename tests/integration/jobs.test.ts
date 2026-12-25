@@ -1,6 +1,7 @@
 // Jobs and drive requests (PR 3.1) against a database built from the real migrations: the domain
 // rules, world isolation between two visitors, and the real exported actions called as every role.
-// Only the request plumbing is replaced (getActor, getPrisma, refresh). All data is synthetic.
+// Only the request plumbing is replaced (getActor, getPrisma, refresh, the message for the next page). All data is
+// synthetic.
 import { randomUUID } from "node:crypto";
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import type { PrismaClient } from "@/generated/prisma/client";
@@ -10,13 +11,14 @@ import { createPrismaClient } from "@/lib/db";
 import type { ThrowawayDatabase } from "../../scripts/lib/throwaway-db";
 import { migratedDatabase } from "./helpers/db";
 
-const current = vi.hoisted(() => ({ prisma: null as unknown, actor: null as unknown }));
+const current = vi.hoisted(() => ({ prisma: null as unknown, actor: null as unknown, leaveMessage: vi.fn() }));
 vi.mock("@/lib/auth/actor", () => ({ getActor: async () => current.actor }));
 vi.mock("@/lib/db", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@/lib/db")>()),
   getPrisma: () => current.prisma,
 }));
 vi.mock("next/cache", () => ({ refresh: vi.fn() }));
+vi.mock("@/lib/messages-next", () => ({ leaveMessage: current.leaveMessage }));
 
 const { createOfficer, createRecruiter, createStudent, listWorldColleges, loadActor } =
   await import("@/lib/demo/world");
@@ -286,7 +288,9 @@ describe("the real job actions", () => {
 
   it("lets the recruiter create, update, request and delete through the actions", async () => {
     current.actor = actor.asha.RECRUITER;
+    current.leaveMessage.mockClear();
     await expect(actions.createJobAction(IDLE, form(jobFields))).rejects.toThrow(/NEXT_REDIRECT/);
+    expect(current.leaveMessage.mock.calls).toEqual([["posted"]]);
     const created = (await listCompanyJobs(prisma, actor.asha.RECRUITER)).find((j) => j.title === "Action Test Role");
     expect(created).toBeTruthy();
 
@@ -307,8 +311,11 @@ describe("the real job actions", () => {
     const unconfirmed = await actions.deleteJobAction(IDLE, form({ jobId: spare }));
     expect(unconfirmed).toMatchObject({ status: "error", fieldErrors: { confirm: [expect.any(String)] } });
     expect(await prisma.job.count({ where: { id: spare } })).toBe(1);
+    // A refusal leaves no message behind.
+    expect(current.leaveMessage).toHaveBeenCalledTimes(1);
     await expect(actions.deleteJobAction(IDLE, form({ jobId: spare, confirm: "on" }))).rejects.toThrow(/NEXT_REDIRECT/);
     expect(await prisma.job.count({ where: { id: spare } })).toBe(0);
+    expect(current.leaveMessage).toHaveBeenLastCalledWith("deleted");
   });
 
   it("returns field errors for bad input without writing anything", async () => {

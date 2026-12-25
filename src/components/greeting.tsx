@@ -49,9 +49,9 @@ function NextStepPart({ step }: { step: NextStep }) {
         <p className="text-sm text-muted">{step.text}</p>
       </div>
       {step.link && (
-        <Link href={step.link.href} className={BUTTON.primary}>
+        <Link href={step.link.href} className={`group ${BUTTON.primary}`}>
           {step.link.label}
-          <Icon name="arrow" />
+          <Icon name="arrow" className="size-5 transition-transform duration-200 group-hover:translate-x-1" />
         </Link>
       )}
     </section>

@@ -2,7 +2,8 @@ import type { Metadata } from "next";
 import { Suspense } from "react";
 import { TEXT_LINK } from "@/components/button-style";
 import { Icon } from "@/components/icons";
-import { CARD, Empty, Loading, PageHeader, Panel, Section } from "@/components/page-parts";
+import { Loading } from "@/components/loading";
+import { CARD, Empty, PageHeader, Panel, Section } from "@/components/page-parts";
 import { SitePage } from "@/components/site-page";
 import { cohortSummary, listBenchmarks, safeLink, type BenchmarkYear } from "@/lib/benchmarks-view";
 import { getPrisma } from "@/lib/db";
@@ -29,7 +30,7 @@ export default function BenchmarksPage() {
         </p>
       </Panel>
 
-      <Suspense fallback={<Loading />}>
+      <Suspense fallback={<Loading shape="panels" />}>
         <Figures />
       </Suspense>
     </SitePage>

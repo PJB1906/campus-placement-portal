@@ -4,7 +4,7 @@
 import { expect, test, type Page } from "@playwright/test";
 import { axeProblems } from "./axe";
 import { startServerWithCaptcha } from "./captcha-server";
-import { at } from "./demo-steps";
+import { at, confirmStep } from "./demo-steps";
 
 type Check = {
   sitekey: string;
@@ -85,10 +85,12 @@ test("the button waits for the check, then logs in", async ({ page }) => {
   await open(page, "/login/officer");
   await fillIn(page);
   await expect(button(page)).toBeDisabled();
-  await expect(page.getByRole("status")).toHaveText("Checking your browser. This usually takes a moment.");
+  await expect(page.getByRole("main").getByRole("status")).toHaveText(
+    "Checking your browser. This usually takes a moment.",
+  );
   await answer(page, "passes");
   expect(await page.evaluate(() => (window as WithCheck).check?.sitekey)).toBe("made-up-site-key");
-  await expect(page.getByRole("status")).toHaveText("");
+  await expect(page.getByRole("main").getByRole("status")).toHaveText("");
   await button(page).click();
   // The server refuses a first login without a token, so getting here shows that the token was sent.
   await expect(page).toHaveURL(at("/officer"));
@@ -117,7 +119,7 @@ test("only the first login asks for the check, and only its page contacts Cloudf
   // The visitor has a demo now, so another role opens without a check.
   await page.goto(`${server.url}/login/recruiter`);
   await expect(page.getByRole("button", { name: "Log in as recruiter" })).toBeEnabled();
-  await expect(page.getByRole("status")).toHaveText("");
+  await expect(page.getByRole("main").getByRole("status")).toHaveText("");
   expect(asked).toBe(1);
 });
 
@@ -160,7 +162,9 @@ test("a login page opened while the check is still loading gets its check too", 
   await page.goto(`${server.url}/login/officer`, { waitUntil: "domcontentloaded" });
   await expect(button(page)).toBeDisabled();
   await chooseRole(page, "recruiter");
-  await expect(page.getByRole("status")).toHaveText("Checking your browser. This usually takes a moment.");
+  await expect(page.getByRole("main").getByRole("status")).toHaveText(
+    "Checking your browser. This usually takes a moment.",
+  );
   deliver();
   await answer(page, "passes");
   await expect(page.getByRole("button", { name: "Log in as recruiter" })).toBeEnabled();
@@ -202,8 +206,7 @@ test("a login form left over from a demo that has ended gets a check, and keeps 
 
   await page.goto(`${server.url}/account`);
   const end = page.getByRole("region", { name: "End this demo" });
-  await end.getByLabel(/^Yes, end this demo/).check();
-  await end.getByRole("button", { name: "End this demo" }).click();
+  await confirmStep(end, "End this demo", "End this demo");
   await expect(page).toHaveURL(at("/"));
 
   await logIn.click();
@@ -295,7 +298,9 @@ test("coming back after a failed check starts afresh, without the old message", 
   await chooseRole(page, "officer");
   await page.waitForFunction(() => (window as WithCheck).checksShown === 2);
   await expect(alert(page)).toHaveCount(0);
-  await expect(page.getByRole("status")).toHaveText("Checking your browser. This usually takes a moment.");
+  await expect(page.getByRole("main").getByRole("status")).toHaveText(
+    "Checking your browser. This usually takes a moment.",
+  );
 });
 
 test("the login page passes the accessibility rules with the check on it", async ({ page }) => {

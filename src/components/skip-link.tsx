@@ -4,11 +4,11 @@
  * else, on the brand's colour, so its focus ring is white.
  */
 import type { MouseEvent } from "react";
+import { shownContent } from "@/lib/shown-content";
 
 export function SkipLink() {
   function skip(event: MouseEvent<HTMLAnchorElement>) {
-    // Next keeps recent pages in the document, hidden, so take the one that is shown.
-    const main = [...document.querySelectorAll("main")].find((el) => el.checkVisibility());
+    const main = shownContent();
     if (!main) return;
     event.preventDefault();
     main.focus();

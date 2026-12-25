@@ -6,11 +6,11 @@ import {
   applyTo,
   approveAsOfficer,
   at,
+  confirmStep,
   createOfficer,
   createRecruiter,
   createStudent,
   fillProfile,
-  open,
   postJob,
   requestDrive,
   soon,
@@ -168,8 +168,7 @@ test("the next step on each overview leads from an empty demo to an accepted off
   await logIn("student");
 
   await nextStep(page, "1 offer is waiting for your answer.", "Answer the offer");
-  await main.getByLabel(/^Yes, accept this offer/).check();
-  await main.getByRole("button", { name: /^Accept offer/ }).click();
+  await confirmStep(main, /^Accept offer/, "Accept offer");
   await expect(main.getByTestId("offer-status")).toHaveText("You accepted");
   await overview();
   await nextStep(page, "You have accepted an offer.", "Log in as officer");
@@ -198,9 +197,7 @@ test("the officer's overview counts applications by status, and each count leads
   await expect(page.getByRole("region", { name: "Drives open to you" })).toContainText("Graduate Engineer");
   await applyTo(page, "Graduate Engineer");
   const main = page.getByRole("main");
-  await open(main, "Withdraw");
-  await main.getByLabel(/^Yes, withdraw this application/).check();
-  await main.getByRole("button", { name: /^Withdraw from/ }).click();
+  await confirmStep(main, /^Withdraw from/, "Withdraw");
   await expect(main.getByTestId("application-status")).toHaveText("Withdrawn");
 
   // The student's own overview: what became of their applications. No drive is left that they could apply to.

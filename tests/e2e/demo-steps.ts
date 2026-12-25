@@ -7,10 +7,19 @@ export function at(path: string): RegExp {
   return new RegExp(`^https?://[^/]+${path}$`);
 }
 
-/** Opens a part of a page that stays closed until asked for, such as the step that rejects an applicant. */
+/** Opens a part of a page that stays closed until asked for, such as the form that sets a drive date. */
 export async function open(scope: Locator, label: string) {
   await scope.locator("summary").filter({ hasText: label }).click();
 }
+
+/** Presses the button of a step that can't be undone, and then the button in the window that asks about it. */
+export async function confirmStep(scope: Locator, button: string | RegExp, answer: string) {
+  await scope.getByRole("button", { name: button }).click();
+  await scope.getByRole("alertdialog").getByRole("button", { name: answer }).click();
+}
+
+/** The short message that confirms a step, at the bottom of the page. */
+export const message = (page: Page) => page.getByTestId("message");
 
 /** Goes from the home page to the login page, as a visitor does. A demo starts later, with the first login. */
 export async function openLogin(page: Page) {

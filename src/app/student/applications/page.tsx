@@ -2,7 +2,8 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { Suspense } from "react";
 import { TEXT_LINK } from "@/components/button-style";
-import { AreaHeader, Empty, Loading } from "@/components/page-parts";
+import { Loading } from "@/components/loading";
+import { AreaHeader, Empty } from "@/components/page-parts";
 import { StudentApplicationCard } from "@/components/student-application-card";
 import { requireActor } from "@/lib/auth/actor";
 import { getPrisma } from "@/lib/db";
@@ -14,7 +15,7 @@ export default function StudentApplicationsPage() {
   return (
     <>
       <AreaHeader title="Your applications" />
-      <Suspense fallback={<Loading />}>
+      <Suspense fallback={<Loading shape="cards" />}>
         <Applications />
       </Suspense>
     </>
@@ -34,7 +35,7 @@ async function Applications() {
           </Link>
         </Empty>
       ) : (
-        <ul className="flex flex-col gap-4">
+        <ul className="in-turn flex flex-col gap-4">
           {applications.map((a) => (
             <StudentApplicationCard key={a.id} application={a} />
           ))}

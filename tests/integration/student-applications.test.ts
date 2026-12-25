@@ -1,7 +1,8 @@
 // Applying, withdrawing and the student's applications (PR 4.2, D18) against a database built from
 // the real migrations. Drive approval is the officer's step (Phase 5), so drives are approved by a
 // direct update. The real exported actions are called as every role; only the request plumbing is
-// replaced (getActor, getPrisma, refresh). Each test makes its own visitors. All data is synthetic.
+// replaced (getActor, getPrisma, refresh, the message for the next page). Each test makes its own visitors. All data is
+// synthetic.
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import type { PrismaClient } from "@/generated/prisma/client";
 import type { DriveStatus } from "@/generated/prisma/enums";
@@ -14,13 +15,14 @@ import { migratedDatabase } from "./helpers/db";
 import { drive as makeDrive, JOB, visitor as makeVisitor, type Visitor } from "./helpers/demo-world";
 import { holdOpen as holdLock, outcome, pause, untilWaitingOrDone as untilLockWaitOrDone } from "./helpers/locks";
 
-const current = vi.hoisted(() => ({ prisma: null as unknown, actor: null as unknown }));
+const current = vi.hoisted(() => ({ prisma: null as unknown, actor: null as unknown, leaveMessage: vi.fn() }));
 vi.mock("@/lib/auth/actor", () => ({ getActor: async () => current.actor }));
 vi.mock("@/lib/db", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@/lib/db")>()),
   getPrisma: () => current.prisma,
 }));
 vi.mock("next/cache", () => ({ refresh: vi.fn() }));
+vi.mock("@/lib/messages-next", () => ({ leaveMessage: current.leaveMessage }));
 
 const { changeStage, createApplication, makeOffer } = await import("@/lib/demo/applications");
 const { getStudentProfile, listStudentDrives, lockOwnStudent, saveStudentDetail } = await import("@/lib/demo/students");
@@ -429,16 +431,18 @@ describe("the real actions", () => {
       status: "error",
       message: "You have already applied to this drive.",
     });
+    // Only the application that was sent is confirmed on the next page.
+    expect(current.leaveMessage.mock.calls).toEqual([["applied"]]);
     const bad = await actions.applyAction(IDLE, form({ driveId: "not-an-id" }));
     expect(bad.status === "error" && Object.keys(bad.fieldErrors ?? {})).toEqual(["driveId"]);
   });
 
-  it("withdraw only with the confirmation ticked", async () => {
+  it("withdraw only if that is confirmed", async () => {
     const v = await student();
     const id = await applied(v, await drive(v));
     current.actor = v.STUDENT;
-    const unticked = await actions.withdrawAction(IDLE, form({ applicationId: id }));
-    expect(unticked.status === "error" && Object.keys(unticked.fieldErrors ?? {})).toEqual(["confirm"]);
+    const unconfirmed = await actions.withdrawAction(IDLE, form({ applicationId: id }));
+    expect(unconfirmed.status === "error" && Object.keys(unconfirmed.fieldErrors ?? {})).toEqual(["confirm"]);
     expect((await prisma.application.findUniqueOrThrow({ where: { id } })).status).toBe("APPLIED");
     expect(await actions.withdrawAction(IDLE, form({ applicationId: id, confirm: "on" }))).toEqual({
       status: "ok",

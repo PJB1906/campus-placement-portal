@@ -408,12 +408,12 @@ describe("the real actions", () => {
     expect(await statusOf(id)).toEqual(["OFFERED", "OPEN"]);
   });
 
-  it("accept only with the confirmation ticked", async () => {
+  it("accept only if that is confirmed", async () => {
     const v = await student();
     const id = await offered(v);
     current.actor = v.STUDENT;
-    const unticked = await actions.acceptOfferAction(IDLE, form({ applicationId: id }));
-    expect(unticked.status === "error" && Object.keys(unticked.fieldErrors ?? {})).toEqual(["confirm"]);
+    const unconfirmed = await actions.acceptOfferAction(IDLE, form({ applicationId: id }));
+    expect(unconfirmed.status === "error" && Object.keys(unconfirmed.fieldErrors ?? {})).toEqual(["confirm"]);
     expect(await statusOf(id)).toEqual(["OFFERED", "OPEN"]);
     expect(await actions.acceptOfferAction(IDLE, form({ applicationId: id, confirm: "on" }))).toEqual(ACCEPTED);
     // Refusals come back as messages on the form.
@@ -423,12 +423,12 @@ describe("the real actions", () => {
     });
   });
 
-  it("decline only with the confirmation ticked", async () => {
+  it("decline only if that is confirmed", async () => {
     const v = await student();
     const id = await offered(v);
     current.actor = v.STUDENT;
-    const unticked = await actions.declineOfferAction(IDLE, form({ applicationId: id }));
-    expect(unticked.status === "error" && Object.keys(unticked.fieldErrors ?? {})).toEqual(["confirm"]);
+    const unconfirmed = await actions.declineOfferAction(IDLE, form({ applicationId: id }));
+    expect(unconfirmed.status === "error" && Object.keys(unconfirmed.fieldErrors ?? {})).toEqual(["confirm"]);
     expect(await statusOf(id)).toEqual(["OFFERED", "OPEN"]);
     expect(await actions.declineOfferAction(IDLE, form({ applicationId: id, confirm: "on" }))).toEqual(DECLINED);
     expect(await statusOf(id)).toEqual(["DECLINED", "DECLINED"]);

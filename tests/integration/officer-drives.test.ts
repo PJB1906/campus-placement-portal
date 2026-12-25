@@ -456,16 +456,16 @@ describe("the real actions", () => {
     });
   });
 
-  it("reject and close only with the confirmation ticked", async () => {
+  it("reject and close only if that is confirmed", async () => {
     const v = await visitor();
     const requested = await drive(v);
     const approved = await drive(v, "APPROVED");
     current.actor = v.OFFICER;
-    const unticked = [
+    const unconfirmed = [
       await actions.rejectDriveAction(IDLE, form({ driveId: requested })),
       await actions.closeDriveAction(IDLE, form({ driveId: approved })),
     ];
-    expect(unticked.map((s) => s.status === "error" && Object.keys(s.fieldErrors ?? {}))).toEqual([
+    expect(unconfirmed.map((s) => s.status === "error" && Object.keys(s.fieldErrors ?? {}))).toEqual([
       ["confirm"],
       ["confirm"],
     ]);

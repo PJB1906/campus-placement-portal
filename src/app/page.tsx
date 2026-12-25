@@ -29,9 +29,9 @@ export default function Home() {
             From a posted job to an accepted offer, in one place for students, placement officers and recruiters.
           </p>
           <div className="flex flex-wrap gap-3">
-            <Link href={LOGIN} className={BUTTON.primary}>
+            <Link href={LOGIN} className={`group ${BUTTON.primary}`}>
               Log in to the demo
-              <Icon name="arrow" />
+              <Icon name="arrow" className="size-5 transition-transform duration-200 group-hover:translate-x-1" />
             </Link>
             <Link href="/benchmarks" className={BUTTON.secondary}>
               See real placement figures
@@ -50,7 +50,7 @@ export default function Home() {
         icon="checklist"
         intro="Six moves, each by one role. In the demo you make all of them."
       >
-        <ol className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+        <ol className="in-turn grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
           {STEPS.map((step, i) => (
             <li key={step.title} className={`${CARD} flex items-start gap-4 p-5`}>
               <span className="flex size-12 shrink-0 items-center justify-center rounded-xl bg-primary-soft text-primary-strong">
@@ -69,7 +69,7 @@ export default function Home() {
       </Section>
 
       <Section title="A login for each role" icon="user">
-        <ul className="grid gap-4 lg:grid-cols-3">
+        <ul className="in-turn grid gap-4 lg:grid-cols-3">
           {ROLE_ORDER.map((role) => (
             <li key={role} className={`${CARD} flex flex-col items-start gap-3 p-5`}>
               <h3 className="flex items-center gap-3 text-lg">

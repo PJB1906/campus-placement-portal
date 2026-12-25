@@ -31,7 +31,7 @@ export function DayChart({
               </span>
               <span
                 aria-hidden="true"
-                className="w-full max-w-6 rounded-t bg-chart group-hover:bg-primary-strong"
+                className="w-full max-w-6 animate-rise rounded-t bg-chart transition-colors duration-150 group-hover:bg-primary-strong"
                 style={{ height: d.count === 0 ? 0 : `max(2px, ${(d.count / top) * 100}%)` }}
               />
               {/* It stands beside its day, on the side of the middle, so it never sticks out of the card. */}

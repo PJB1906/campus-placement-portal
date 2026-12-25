@@ -7,7 +7,8 @@ import { StatTiles } from "@/components/figures";
 import { Greeting } from "@/components/greeting";
 import { Icon } from "@/components/icons";
 import { JobFacts } from "@/components/job-facts";
-import { AreaHeader, Columns, Loading, Panel } from "@/components/page-parts";
+import { Loading } from "@/components/loading";
+import { AreaHeader, Columns, Panel } from "@/components/page-parts";
 import { DriveBadge } from "@/components/status-badge";
 import { totalOf, totalsByStatus } from "@/lib/application-state";
 import { requireActor } from "@/lib/auth/actor";
@@ -22,7 +23,7 @@ export default function RecruiterPage() {
   return (
     <>
       <AreaHeader title="Recruiter overview" />
-      <Suspense fallback={<Loading />}>
+      <Suspense fallback={<Loading shape="overview" />}>
         <RecruiterHome />
       </Suspense>
     </>

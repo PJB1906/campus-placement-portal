@@ -1,7 +1,8 @@
 import type { Metadata } from "next";
 import { Suspense } from "react";
 import { Icon } from "@/components/icons";
-import { AreaHeader, CARD, Loading, Notice, Panel, Section } from "@/components/page-parts";
+import { Loading } from "@/components/loading";
+import { AreaHeader, CARD, Notice, Panel, Section } from "@/components/page-parts";
 import { requireActor } from "@/lib/auth/actor";
 import { getPrisma } from "@/lib/db";
 import { worldReconciliation } from "@/lib/reconciliation";
@@ -16,7 +17,7 @@ export default function OfficerReconciliationPage() {
         These checks compare your college&apos;s records with each other each time you open this page. Problems show
         record ids only.
       </AreaHeader>
-      <Suspense fallback={<Loading label="Checking…" />}>
+      <Suspense fallback={<Loading shape="cards" label="Checking…" />}>
         <Reconciliation />
       </Suspense>
     </>

@@ -48,9 +48,12 @@ export const StudentFirstLogin = z.object({
 });
 export const LoginInput = z.object({ role: RoleInput });
 
-/** Ending a demo can't be undone, so it must be confirmed. */
+/**
+ * Ending a demo can't be undone, so it must be confirmed. The window that asks sends `confirm`, here and in the other
+ * steps of this kind (src/components/confirm-form.tsx).
+ */
 export const EndDemoInput = z.object({
-  confirm: z.literal("on", "Tick the box to confirm you end this demo."),
+  confirm: z.literal("on", "Please confirm that you want to end this demo."),
 });
 
 // Settings.
@@ -126,7 +129,7 @@ export const JobUpdate = withPackageOrder(JobFields.extend({ jobId: z.uuid("Unkn
 /** Deleting a job can't be undone, so it must be confirmed. */
 export const JobDelete = z.object({
   jobId: z.uuid("Unknown job."),
-  confirm: z.literal("on", "Tick the box to confirm you delete this job."),
+  confirm: z.literal("on", "Please confirm that you want to delete this job."),
 });
 // Stage changes and offers (PR 3.2).
 
@@ -156,11 +159,11 @@ export const StageChange = z
   .object({
     applicationId: z.uuid("Unknown application."),
     to: z.enum(["SHORTLISTED", "INTERVIEWED", "REJECTED"], "Choose a stage."),
-    /** The ticked box a browser sends as "on". A rejection can't be undone, so it must be confirmed. */
+    /** A rejection can't be undone, so it must be confirmed. */
     confirm: z.literal("on").optional(),
   })
   .refine((v) => v.to !== "REJECTED" || v.confirm === "on", {
-    message: "Tick the box to confirm the rejection.",
+    message: "Please confirm that you want to reject this applicant.",
     path: ["confirm"],
   });
 
@@ -194,13 +197,13 @@ export const ApproveDriveInput = z.object({ driveId: z.uuid("Unknown drive.") })
 /** Rejecting can't be undone (the recruiter may request again), so it must be confirmed. */
 export const RejectDriveInput = z.object({
   driveId: z.uuid("Unknown drive."),
-  confirm: z.literal("on", "Tick the box to confirm you reject this drive request."),
+  confirm: z.literal("on", "Please confirm that you want to reject this drive request."),
 });
 
 /** Closing can't be undone: students can't apply any more. */
 export const CloseDriveInput = z.object({
   driveId: z.uuid("Unknown drive."),
-  confirm: z.literal("on", "Tick the box to confirm you close this drive."),
+  confirm: z.literal("on", "Please confirm that you want to close this drive."),
 });
 
 /** A drive date in the same window as a joining date; an empty field clears it. */
@@ -301,19 +304,18 @@ export const ApplyInput = z.object({ driveId: z.uuid("Unknown drive.") });
 /** Withdrawing can't be undone (the student can't apply to that drive again), so it must be confirmed. */
 export const WithdrawInput = z.object({
   applicationId: z.uuid("Unknown application."),
-  /** The ticked box a browser sends as "on"; an unticked box sends nothing. */
-  confirm: z.literal("on", "Tick the box to confirm you want to withdraw."),
+  confirm: z.literal("on", "Please confirm that you want to withdraw."),
 });
 
 /** Answering an offer can't be undone (accepting also ends applying, D18), so it must be confirmed. */
 export const AcceptOfferInput = z.object({
   applicationId: z.uuid("Unknown application."),
-  confirm: z.literal("on", "Tick the box to confirm you accept this offer."),
+  confirm: z.literal("on", "Please confirm that you want to accept this offer."),
 });
 
 export const DeclineOfferInput = z.object({
   applicationId: z.uuid("Unknown application."),
-  confirm: z.literal("on", "Tick the box to confirm you decline this offer."),
+  confirm: z.literal("on", "Please confirm that you want to decline this offer."),
 });
 
 export const DriveRequest = z.object({

@@ -4,7 +4,8 @@ import { Suspense } from "react";
 import { BUTTON } from "@/components/button-style";
 import { Icon, ROLE_ICON } from "@/components/icons";
 import { NeedsJavaScript } from "@/components/needs-javascript";
-import { Banner, CARD, Loading, PageHeader } from "@/components/page-parts";
+import { Loading } from "@/components/loading";
+import { Banner, CARD, PageHeader } from "@/components/page-parts";
 import { ExistingLogin } from "@/components/role-login";
 import { SitePage } from "@/components/site-page";
 import type { Role } from "@/generated/prisma/enums";
@@ -29,7 +30,7 @@ export default function LoginPage() {
         </PageHeader>
       </Banner>
       <NeedsJavaScript />
-      <Suspense fallback={<Loading />}>
+      <Suspense fallback={<Loading shape="roles" />}>
         <Roles />
       </Suspense>
     </SitePage>
@@ -50,7 +51,7 @@ async function Roles() {
     return null;
   };
   return (
-    <div className="grid gap-4 lg:grid-cols-3">
+    <div className="in-turn grid gap-4 lg:grid-cols-3">
       {ROLE_ORDER.map((role) => {
         const persona = personas.find((p) => p.role === role);
         return (

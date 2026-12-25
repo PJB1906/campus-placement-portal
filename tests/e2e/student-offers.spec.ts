@@ -5,6 +5,7 @@ import { expect, test, type Page } from "@playwright/test";
 import {
   applyTo,
   approveAsOfficer,
+  confirmStep,
   createOfficer,
   createRecruiter,
   createStudent,
@@ -65,13 +66,14 @@ async function applyAndReceiveOffer(page: Page) {
 test("a student applies, is shortlisted, receives an offer and accepts it", async ({ page }) => {
   const { card, applicant } = await applyAndReceiveOffer(page);
 
-  // Accepting can't be undone, so the box must be ticked (the server checks it too).
-  const accept = card.getByRole("button", { name: "Accept offer for Graduate Engineer at Example Labs" });
-  const confirm = card.getByLabel("Yes, accept this offer. You can't change your answer or apply to more drives.");
-  await accept.click();
-  expect(await confirm.evaluate((el: HTMLInputElement) => el.validity.valueMissing)).toBe(true);
-  await confirm.check();
-  await accept.click();
+  // Accepting can't be undone, so a window asks first.
+  const accept = "Accept offer for Graduate Engineer at Example Labs";
+  await card.getByRole("button", { name: accept }).click();
+  const window = card.getByRole("alertdialog", { name: "Accept the offer for Graduate Engineer at Example Labs?" });
+  await expect(window).toHaveAccessibleDescription("You can't change your answer afterwards, or apply to more drives.");
+  await window.getByRole("button", { name: "Cancel" }).click();
+  await expect(card.getByTestId("offer-status")).toHaveText("Waiting for your answer");
+  await confirmStep(card, accept, "Accept offer");
   await expect(card.getByTestId("application-status")).toHaveText("Accepted");
   await expect(card.getByTestId("offer-status")).toHaveText("You accepted");
   await expect(card.getByRole("button")).toHaveCount(0);
@@ -99,12 +101,13 @@ test("a student applies, is shortlisted, receives an offer and accepts it", asyn
 test("a student declines an offer only after confirming", async ({ page }) => {
   const { card, applicant } = await applyAndReceiveOffer(page);
 
-  const decline = card.getByRole("button", { name: "Decline offer for Graduate Engineer at Example Labs" });
-  const confirm = card.getByLabel("Yes, decline this offer. You can't change your answer.");
-  await decline.click();
-  expect(await confirm.evaluate((el: HTMLInputElement) => el.validity.valueMissing)).toBe(true);
-  await confirm.check();
-  await decline.click();
+  const decline = "Decline offer for Graduate Engineer at Example Labs";
+  await card.getByRole("button", { name: decline }).click();
+  const window = card.getByRole("alertdialog", { name: "Decline the offer for Graduate Engineer at Example Labs?" });
+  await expect(window).toHaveAccessibleDescription("You can't change your answer afterwards.");
+  await window.getByRole("button", { name: "Cancel" }).click();
+  await expect(card.getByTestId("offer-status")).toHaveText("Waiting for your answer");
+  await confirmStep(card, decline, "Decline offer");
   await expect(card.getByTestId("application-status")).toHaveText("Declined");
   await expect(card.getByTestId("offer-status")).toHaveText("You declined");
   await expect(card.getByRole("button")).toHaveCount(0);
